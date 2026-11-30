@@ -1,4 +1,4 @@
-# Khôi phục:  powershell -ExecutionPolicy Bypass -File scripts\restore.ps1 -Dir backups\20261130_013000
+﻿# Khôi phục:  powershell -ExecutionPolicy Bypass -File scripts\restore.ps1 -Dir backups\20261130_013000
 param([Parameter(Mandatory=$true)][string]$Dir, [string]$PgUser = "postgres", [string]$PgPassword = $env:PGPASSWORD)
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot

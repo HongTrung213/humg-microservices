@@ -21,8 +21,9 @@ mọi service phải dùng **cùng một `JWT_SIGNING_KEY`**.
 ```powershell
 cd D:\CODE\humg-microservices
 git pull
-.\venv\Scripts\activate
-pip install -r requirements.txt          # một file chung cho cả 8 service
+# Nếu dùng môi trường ảo thì kích hoạt trước (vd .\venv\Scripts\activate); không có thì dùng Python của máy
+python --version                         # cần Python 3.10 – 3.13
+python -m pip install -r requirements.txt   # một file chung cho cả 8 service
 # Tạo CSDL + .env lần đầu: chạy các script trong _migration\ như trước
 foreach ($s in "api-gateway","student-service","training-service","exam-service","certificate-service","notification-service","cms-service","report-service") {
     Push-Location $s; python manage.py migrate; Pop-Location
@@ -76,7 +77,7 @@ Phạm vi khoa/lớp nằm trong JWT; Student Service và Report Service tự l�
 ## 6. Kiểm thử
 
 ```bash
-./scripts/run_tests.sh            # hoặc scripts\run_tests.ps1 – 50 kiểm thử đơn vị/API, SQLite trong bộ nhớ
+./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 67 kiểm thử, SQLite trong bộ nhớ
 python tests/integration_test.py --admin admin:MATKHAU --sv MSSV:MATKHAU     # tích hợp trên hệ thống đang chạy
 python tests/perf_test.py --admin admin:MATKHAU --users 20 --rounds 3         # hiệu năng (p50/p95)
 ```

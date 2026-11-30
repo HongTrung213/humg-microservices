@@ -1,4 +1,4 @@
-# Sao lưu 8 CSDL PostgreSQL + thư mục _media trên Windows (cài đặt không dùng Docker).
+﻿# Sao lưu 8 CSDL PostgreSQL + thư mục _media trên Windows (cài đặt không dùng Docker).
 #   powershell -ExecutionPolicy Bypass -File scripts\backup.ps1
 # Đặt lịch hằng ngày: Task Scheduler -> chạy lệnh trên lúc 1:30 sáng.
 param([int]$Keep = 14, [string]$PgUser = "postgres", [string]$PgPassword = $env:PGPASSWORD)

@@ -1,5 +1,6 @@
-# Chạy toàn bộ kiểm thử đơn vị / API (Windows):  powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1
+﻿# Chạy toàn bộ kiểm thử đơn vị / API (Windows):  powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1
 $Root = Split-Path -Parent $PSScriptRoot
+$env:PYTHONIOENCODING = "utf-8"; [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $env:DJANGO_TEST_SQLITE = "1"; if (-not $env:SECRET_KEY) { $env:SECRET_KEY = "test" }
 $env:MEDIA_ROOT = Join-Path $env:TEMP "humg_test_media"
 $loi = $false
