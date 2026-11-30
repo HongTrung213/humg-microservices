@@ -8,6 +8,7 @@ from . import views as gateway_views
 from . import cdr_views
 from . import support_views
 from . import cert_views
+from . import account_views
 from django.shortcuts import redirect
 
 # app_name = 'manager'  # removed: root URLconf khong dung namespace
@@ -102,6 +103,7 @@ urlpatterns = [
     path('admin/users/', gateway_views.user_list, name='user_list'),
     path('admin/users/add/', gateway_views.user_create, name='user_add'),
     path('admin/users/<int:pk>/edit/', gateway_views.user_edit, name='user_edit'),
+    path('admin/users/<int:pk>/reset-password/', gateway_views.user_reset_password, name='user_reset_password'),
     path('admin/groups/', gateway_views.group_list, name='group_list'),
     path('admin/groups/add/', gateway_views.group_create, name='group_add'),
     path('admin/groups/<int:pk>/edit/', gateway_views.group_edit, name='group_edit'),
@@ -131,6 +133,7 @@ urlpatterns = [
     path('admin/classes/import-schedule/', gateway_views.import_class_schedule, name='import_class_schedule'),
 
     # Portal students
+    path('doi-mat-khau/', account_views.doi_mat_khau, name='doi_mat_khau'),
     path('', include('gateway.portal_urls')),
     path('oauth/', include('social_django.urls', namespace='social')),
     path('sau-dang-nhap/', gateway_views.sau_dang_nhap, name='sau_dang_nhap'),

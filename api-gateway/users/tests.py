@@ -142,3 +142,104 @@ class AuditTests(TestCase):
         log = NhatKyHeThong.objects.filter(username='ad', duong_dan='/profile/password/').first()
         self.assertIsNotNone(log)
         self.assertNotIn('Ab#123456789x', log.chi_tiet)
+
+
+class BaoMatDangNhapTests(TestCase):
+    """Mật khẩu yếu phải đổi, khoá tạm khi sai nhiều lần, mật khẩu tạm của quản trị, quyền sở hữu chứng chỉ."""
+
+    def tao(self, username, role, password):
+        u = make_user(username, role)
+        u.set_password(password)
+        u.save()
+        return u
+
+    def test_mat_khau_yeu_bi_bat_doi(self):
+        self.tao('2521050285', 'student', '123456')
+        r = self.client.post('/dang-nhap/', {'mssv': '2521050285', 'password': '123456'})
+        self.assertTrue(r['Location'].startswith('/doi-mat-khau/'))
+        self.assertTrue(UserProfile.objects.get(user__username='2521050285').phai_doi_mat_khau)
+        r = self.client.get('/dashboard/')                         # chưa đổi thì không vào được trang khác
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r['Location'].startswith('/doi-mat-khau/'))
+        self.assertEqual(self.client.get('/doi-mat-khau/').status_code, 200)
+        r = self.client.post('/doi-mat-khau/', {'old_password': '123456', 'new_password1': '98765432',
+                                                'new_password2': '98765432'})
+        self.assertEqual(r.status_code, 200)                       # mật khẩu mới toàn số -> bị từ chối
+        self.assertTrue(UserProfile.objects.get(user__username='2521050285').phai_doi_mat_khau)
+        r = self.client.post('/doi-mat-khau/', {'old_password': '123456', 'new_password1': 'Humg#Mo2026',
+                                                'new_password2': 'Humg#Mo2026'})
+        self.assertEqual(r.status_code, 302)
+        self.assertFalse(UserProfile.objects.get(user__username='2521050285').phai_doi_mat_khau)
+
+    def test_admin_mat_khau_admin_cung_bi_bat_doi(self):
+        self.tao('quantri', 'admin', 'admin')
+        r = self.client.post('/dang-nhap/', {'mssv': 'quantri', 'password': 'admin'})
+        self.assertTrue(r['Location'].startswith('/doi-mat-khau/'))
+        self.assertEqual(self.client.get('/admin/users/').status_code, 302)
+
+    def test_mat_khau_manh_vao_thang(self):
+        self.tao('cb2', 'staff', 'Trung#Tam2026')
+        r = self.client.post('/dang-nhap/', {'mssv': 'cb2', 'password': 'Trung#Tam2026'})
+        self.assertNotIn('doi-mat-khau', r['Location'])
+
+    def test_khoa_tam_sau_5_lan_sai(self):
+        self.tao('cb3', 'staff', 'Trung#Tam2026')
+        for _ in range(5):
+            self.client.post('/dang-nhap/', {'mssv': 'cb3', 'password': 'sai'})
+        r = self.client.post('/dang-nhap/', {'mssv': 'cb3', 'password': 'Trung#Tam2026'})   # đúng nhưng đang khoá
+        self.assertEqual(r.status_code, 429)
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertTrue(NhatKyHeThong.objects.filter(hanh_dong='login_locked').exists())
+
+    def test_api_token_cung_bi_khoa(self):
+        self.tao('cb4', 'staff', 'Trung#Tam2026')
+        for _ in range(5):
+            self.client.post('/api/token/', {'username': 'cb4', 'password': 'sai'})
+        r = self.client.post('/api/token/', {'username': 'cb4', 'password': 'Trung#Tam2026'})
+        self.assertEqual(r.status_code, 429)
+
+    def test_quan_tri_dat_lai_mat_khau(self):
+        self.tao('root2', 'admin', 'Quan#Tri2026')
+        u = self.tao('cb5', 'staff', 'Trung#Tam2026')
+        self.client.login(username='root2', password='Quan#Tri2026')
+        with mock.patch('gateway.views._cached_get_json', return_value=[]):
+            r = self.client.post(f'/admin/users/{u.pk}/reset-password/', follow=True)
+        u.refresh_from_db()
+        self.assertFalse(u.check_password('Trung#Tam2026'))
+        self.assertTrue(u.profile.phai_doi_mat_khau)
+        self.assertIn('Mật khẩu tạm', r.content.decode())
+        self.assertTrue(NhatKyHeThong.objects.filter(hanh_dong='reset_password').exists())
+
+    def test_tao_tai_khoan_cap_mat_khau_tam(self):
+        self.tao('root3', 'admin', 'Quan#Tri2026')
+        self.client.login(username='root3', password='Quan#Tri2026')
+        with mock.patch('gateway.views._cached_get_json', return_value=[]):
+            self.client.post('/admin/users/add/', {'username': 'moi1', 'is_active': 'on', 'role': 'staff'})
+        u = User.objects.get(username='moi1')
+        self.assertFalse(u.check_password('Humg@123456'))
+        self.assertTrue(u.profile.phai_doi_mat_khau)
+
+    def test_sinh_vien_khong_xoa_duoc_chung_chi_nguoi_khac(self):
+        self.tao('2521050001', 'student', 'Sinh#Vien2026')
+        self.client.login(username='2521050001', password='Sinh#Vien2026')
+        cc_nguoi_khac = mock.Mock(status_code=200, json=lambda: {'id': 7, 'sinh_vien_id': 999, 'trang_thai': 'CHO'})
+        with mock.patch('gateway.cert_views._sinh_vien_cua', return_value={'id': 1}), \
+                mock.patch('gateway.views.call_api', return_value=cc_nguoi_khac) as api:
+            r = self.client.post('/cert/7/delete/')
+        self.assertEqual(r.status_code, 403)
+        self.assertNotIn('DELETE', [c.args[1] for c in api.call_args_list])
+
+    def test_sinh_vien_xoa_chung_chi_cua_minh_dang_cho(self):
+        self.tao('2521050002', 'student', 'Sinh#Vien2026')
+        self.client.login(username='2521050002', password='Sinh#Vien2026')
+        cua_minh = mock.Mock(status_code=200, json=lambda: {'id': 8, 'sinh_vien_id': 1, 'trang_thai': 'CHO'})
+        with mock.patch('gateway.cert_views._sinh_vien_cua', return_value={'id': 1}), \
+                mock.patch('gateway.views.call_api', side_effect=[cua_minh, mock.Mock(status_code=204)]) as api:
+            r = self.client.post('/cert/8/delete/')
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(api.call_args_list[1].args[1], 'DELETE')
+
+    def test_api_chuyen_tiep_chan_sinh_vien(self):
+        self.tao('2521050003', 'student', 'Sinh#Vien2026')
+        self.client.login(username='2521050003', password='Sinh#Vien2026')
+        self.assertEqual(self.client.get('/api/students/sinhvien/').status_code, 403)

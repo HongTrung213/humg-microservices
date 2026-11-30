@@ -45,6 +45,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',  # Táº M Táº®T
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'gateway.security.BatDoiMatKhauMiddleware',          # tài khoản mật khẩu yếu / mật khẩu tạm phải đổi trước
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'gateway.audit.AuditLogMiddleware',
 ]
@@ -91,11 +92,13 @@ DATABASES = {
     }
 }
 
+# Quy tắc mật khẩu – dùng khi đổi / đặt mật khẩu và khi kiểm tra mật khẩu yếu lúc đăng nhập (gateway/security.py)
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
-    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator', 'OPTIONS': {'min_length': 8}},
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
+    {'NAME': 'gateway.security.HumgPasswordValidator'},
 ]
 
 LANGUAGE_CODE = 'vi'

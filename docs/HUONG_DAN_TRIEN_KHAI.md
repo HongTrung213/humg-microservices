@@ -68,6 +68,20 @@ trước với đúng email đó và gán vai trò.
 
 Phạm vi khoa/lớp nằm trong JWT; Student Service và Report Service tự lọc dữ liệu theo phạm vi.
 
+## 4a. Bảo mật đăng nhập
+
+- **Quy tắc mật khẩu**: tối thiểu 8 ký tự, có chữ và số, không phổ biến, không chứa tên đăng nhập / MSSV,
+  không phải mật khẩu mặc định cũ (`Humg@123456`, `123456`, `admin`...).
+- **Bắt đổi mật khẩu**: ai đăng nhập bằng mật khẩu không đạt quy tắc (kể cả tài khoản cũ) hoặc bằng mật khẩu tạm
+  đều bị chuyển tới `/doi-mat-khau/` và không vào được trang nào khác cho tới khi đổi xong.
+- **Tạo tài khoản / quên mật khẩu**: hệ thống cấp **mật khẩu tạm ngẫu nhiên** (hiện một lần trên màn hình).
+  Quên mật khẩu: Hệ thống → Tài khoản → Sửa → *Đặt lại mật khẩu*. Bằng lệnh:
+  `python manage.py changepassword <tên đăng nhập>` (trong thư mục `api-gateway`).
+- **Tạm khoá**: sai 5 lần trong 15 phút → tài khoản bị khoá 15 phút (20 lần / IP); áp dụng cả `/api/token/`.
+  Mọi lần đăng nhập sai / bị khoá / đặt lại mật khẩu được ghi ở *Nhật ký hệ thống*.
+- **Quyền**: sinh viên chỉ thao tác dữ liệu của mình qua các trang Gateway (xoá chứng chỉ: chỉ chứng chỉ của mình,
+  đang chờ duyệt). API chuyển tiếp `/api/<service>/...` chỉ dành cho cán bộ.
+
 ## 5. Sao lưu – khôi phục
 
 - Docker: `./scripts/backup.sh` (đặt cron 1h30 hằng ngày), khôi phục `./scripts/restore.sh backups/<thời điểm>`.
@@ -77,7 +91,7 @@ Phạm vi khoa/lớp nằm trong JWT; Student Service và Report Service tự l�
 ## 6. Kiểm thử
 
 ```bash
-./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 67 kiểm thử, SQLite trong bộ nhớ
+./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 77 kiểm thử, SQLite trong bộ nhớ
 python tests/integration_test.py --admin admin:MATKHAU --sv MSSV:MATKHAU     # tích hợp trên hệ thống đang chạy
 python tests/perf_test.py --admin admin:MATKHAU --users 20 --rounds 3         # hiệu năng (p50/p95)
 ```

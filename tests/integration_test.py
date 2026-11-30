@@ -3,7 +3,8 @@ Kiểm thử TÍCH HỢP trên hệ thống đang chạy (8 service).
   python tests/integration_test.py --admin <tài khoản>:<mật khẩu> [--sv <MSSV>:<mật khẩu>] [--base http://127.0.0.1:8000]
 Ví dụ:  python tests/integration_test.py --admin admin:Abc@123 --sv 2121050001:Sv@2026
 Kiểm tra: đăng nhập, trang quản trị chính, chặn truy cập trực tiếp service, luồng CĐR qua Gateway,
-          xuất Excel, duyệt / nộp chứng chỉ, yêu cầu hỗ trợ của sinh viên.
+          xuất Excel, duyệt / nộp chứng chỉ, yêu cầu hỗ trợ, quyền của sinh viên (API, xoá chứng chỉ người khác).
+Lưu ý: tài khoản dùng mật khẩu yếu sẽ bị hệ thống bắt đổi mật khẩu – đổi trên web trước khi chạy.
 """
 import argparse
 import os
@@ -43,14 +44,21 @@ def cho_gateway(base, giay=90):
 
 
 def dang_nhap(base, user, pw, trang_kiem_tra):
-    """Đăng nhập; trả về session nếu thành công (trang kiểm tra trả 200, không bị chuyển về trang đăng nhập)."""
+    """Đăng nhập; trả về (session, lý do lỗi). Thành công khi trang kiểm tra trả 200 không chuyển hướng."""
     s = requests.Session()
     r = s.get(base + '/dang-nhap/', timeout=30)
     tok = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', r.text)
-    s.post(base + '/dang-nhap/', data={'mssv': user, 'password': pw, 'csrfmiddlewaretoken': tok.group(1) if tok else ''},
-           headers={'Referer': base + '/dang-nhap/'}, timeout=30)
+    r = s.post(base + '/dang-nhap/', data={'mssv': user, 'password': pw, 'csrfmiddlewaretoken': tok.group(1) if tok else ''},
+               headers={'Referer': base + '/dang-nhap/'}, timeout=30)
+    if r.status_code == 429:
+        return None, 'đang bị tạm khoá do nhập sai nhiều lần – đợi 15 phút'
     r = s.get(base + trang_kiem_tra, timeout=60, allow_redirects=False)
-    return s if r.status_code == 200 else None
+    if r.status_code == 200:
+        return s, ''
+    if '/doi-mat-khau/' in r.headers.get('Location', ''):
+        return None, 'mật khẩu yếu / mật khẩu tạm – đăng nhập trên web để đổi mật khẩu rồi chạy lại'
+    return None, 'sai tài khoản / mật khẩu hoặc không đủ quyền'
+
 
 
 def tach(tk, ten):
@@ -88,8 +96,8 @@ def main():
                 check(f'Không token: {svc}{path} bị chặn', r.status_code in (401, 403), str(r.status_code))
 
     print('2. Quản trị')
-    admin = dang_nhap(base, *admin_tk, '/admin/dashboard/')
-    check(f'Đăng nhập quản trị ({admin_tk[0]})', admin, 'sai tài khoản / mật khẩu hoặc tài khoản không phải cán bộ')
+    admin, ly_do = dang_nhap(base, *admin_tk, '/admin/dashboard/')
+    check(f'Đăng nhập quản trị ({admin_tk[0]})', admin, ly_do)
     if admin:
         for path in ('/admin/dashboard/', '/admin/students/', '/admin/bao-cao-cdr/', '/admin/phan-loai-sinh-vien/',
                      '/admin/danh-sach-canh-bao/', '/admin/xet-tot-nghiep/', '/admin/tieu-chi/', '/admin/dot-thi/',
@@ -108,8 +116,8 @@ def main():
 
     if sv_tk:
         print('3. Cổng sinh viên')
-        sv = dang_nhap(base, *sv_tk, '/dashboard/')
-        check(f'Đăng nhập sinh viên ({sv_tk[0]})', sv, 'sai MSSV / mật khẩu')
+        sv, ly_do = dang_nhap(base, *sv_tk, '/dashboard/')
+        check(f'Đăng nhập sinh viên ({sv_tk[0]})', sv, ly_do)
         if sv:
             r = sv.get(base + '/dashboard/', timeout=60)
             check('Trang của tôi', r.status_code == 200 and 'Chuẩn đầu ra' in r.text, str(r.status_code))
@@ -120,6 +128,12 @@ def main():
             check('Trang nộp chứng chỉ có danh mục', r.status_code == 200 and so_muc >= 10, f'{r.status_code}, {so_muc} mục')
             r = sv.get(base + '/yeu-cau-ho-tro/', timeout=30)
             check('Trang yêu cầu hỗ trợ', r.status_code == 200, str(r.status_code))
+            r = sv.get(base + '/api/students/sinhvien/', timeout=30)
+            check('Sinh viên không dùng được API chuyển tiếp', r.status_code in (401, 403), str(r.status_code))
+            tok = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', sv.get(base + '/nop-chung-chi/', timeout=30).text)
+            r = sv.post(base + '/cert/999999/delete/', data={'csrfmiddlewaretoken': tok.group(1) if tok else ''},
+                        headers={'Referer': base + '/nop-chung-chi/'}, timeout=30, allow_redirects=False)
+            check('Sinh viên không xoá được chứng chỉ không phải của mình', r.status_code == 403, str(r.status_code))
 
     tong, dat = len(ket_qua), sum(ket_qua)
     print(f'\nKết quả: {dat}/{tong} kiểm tra đạt')

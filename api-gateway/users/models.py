@@ -23,6 +23,7 @@ class UserProfile(models.Model):
     # Tài khoản sinh viên: MSSV gắn với hồ sơ ở Student Service
     ma_sv = models.CharField('MSSV', max_length=20, blank=True, default='', db_index=True)
     dang_nhap_microsoft = models.BooleanField('Đăng nhập bằng Microsoft 365', default=False)
+    phai_doi_mat_khau = models.BooleanField('Phải đổi mật khẩu khi đăng nhập', default=False)
 
     # Thông tin cá nhân
     phone = models.CharField('Số điện thoại', max_length=20, blank=True, default='')

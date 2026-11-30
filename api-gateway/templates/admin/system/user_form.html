@@ -25,7 +25,18 @@
                 {% if not instance %}
                 <div class="alert alert-info d-flex gap-2">
                     <i class="fa-solid fa-key mt-1"></i>
-                    <div>Tài khoản mới dùng mật khẩu mặc định <code>Humg@123456</code>. Nhắc người dùng đổi mật khẩu sau lần đăng nhập đầu.</div>
+                    <div>Hệ thống tự cấp <b>mật khẩu tạm ngẫu nhiên</b> (hiện một lần sau khi lưu). Người dùng phải đổi mật khẩu ở lần đăng nhập đầu.</div>
+                </div>
+                {% else %}
+                <div class="alert alert-light border d-flex flex-wrap align-items-center gap-2">
+                    <i class="fa-solid fa-key"></i>
+                    <div class="flex-grow-1">Người dùng quên mật khẩu: cấp mật khẩu tạm mới, người dùng phải đổi khi đăng nhập.
+                        {% if instance.profile.phai_doi_mat_khau %}<span class="badge bg-warning text-dark ms-1">Đang chờ đổi mật khẩu</span>{% endif %}</div>
+                    {% if instance.has_usable_password %}
+                    <form method="post" action="{% url 'user_reset_password' instance.pk %}" onsubmit="return confirm('Đặt lại mật khẩu cho {{ instance.username }}?');">
+                        {% csrf_token %}<button class="btn btn-outline-danger btn-sm"><i class="fa-solid fa-rotate"></i> Đặt lại mật khẩu</button>
+                    </form>
+                    {% else %}<span class="small text-muted">Tài khoản đăng nhập bằng Microsoft 365 – không dùng mật khẩu.</span>{% endif %}
                 </div>
                 {% endif %}
                 <form method="post" novalidate>

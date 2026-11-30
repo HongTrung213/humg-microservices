@@ -20,6 +20,8 @@ from django.views.decorators.http import require_POST
 from functools import wraps
 from django.core.exceptions import PermissionDenied
 import time as _time
+from urllib.parse import quote
+from django.urls import reverse
 
 
 # ================================================================
@@ -1956,8 +1958,9 @@ def _user_form_ctx(user=None):
 @superadmin_required
 def user_create(request):
     if request.method == 'POST':
+        from .security import dat_co_doi_mat_khau, tao_mat_khau_tam
         username = request.POST.get('username')
-        password = 'Humg@123456'
+        password = tao_mat_khau_tam()
         email = request.POST.get('email', '')
         first_name = request.POST.get('first_name', '')
         last_name = request.POST.get('last_name', '')
@@ -1974,11 +1977,30 @@ def user_create(request):
             if groups:
                 user.groups.set(groups)
             _luu_vai_tro(request, user)
-            messages.success(request, f'Tạo tài khoản {username} thành công! Mật khẩu mặc định: Humg@123456')
+            dat_co_doi_mat_khau(user, True)
+            ghi_nhat_ky(request, 'create', doi_tuong=f'user:{username}', chi_tiet='Tạo tài khoản, cấp mật khẩu tạm')
+            messages.success(request, f'Tạo tài khoản {username} thành công. Mật khẩu tạm: {password} – '
+                                      f'chỉ hiện một lần, người dùng phải đổi ở lần đăng nhập đầu.')
             return redirect('user_list')
     ctx = _user_form_ctx()
     ctx['instance'] = None
     return render(request, 'admin/system/user_form.html', ctx)
+
+@superadmin_required
+@require_POST
+def user_reset_password(request, pk):
+    """Quản trị đặt lại mật khẩu: cấp mật khẩu tạm ngẫu nhiên, người dùng phải đổi khi đăng nhập."""
+    from .security import dat_co_doi_mat_khau, tao_mat_khau_tam
+    user = get_object_or_404(User, pk=pk)
+    mat_khau = tao_mat_khau_tam()
+    user.set_password(mat_khau)
+    user.save(update_fields=['password'])
+    dat_co_doi_mat_khau(user, True)
+    ghi_nhat_ky(request, 'reset_password', doi_tuong=f'user:{user.username}', chi_tiet='Đặt lại mật khẩu tạm')
+    messages.success(request, f'Đã đặt lại mật khẩu cho {user.username}. Mật khẩu tạm: {mat_khau} – chỉ hiện một lần, '
+                              f'người dùng phải đổi ở lần đăng nhập tới.')
+    return redirect('user_edit', pk=pk)
+
 
 @superadmin_required
 def user_edit(request, pk):
@@ -2439,13 +2461,22 @@ def lich_thi(request):
 
 
 def dang_nhap(request):
+    from .security import PHUT_KHOA, bi_khoa, dat_co_doi_mat_khau, ip_cua, mat_khau_yeu, phai_doi_mat_khau
     if request.method == 'POST':
-        username = request.POST.get('mssv')
-        password = request.POST.get('password')
+        username = (request.POST.get('mssv') or '').strip()
+        password = request.POST.get('password') or ''
+
+        if bi_khoa(username, ip_cua(request)):
+            ghi_nhat_ky(request, 'login_locked', chi_tiet=f'username={username}')
+            messages.error(request, f'Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau {PHUT_KHOA} phút.')
+            from .ms_auth import ms_configured
+            return render(request, 'students/login.html', {'ms_enabled': ms_configured()}, status=429)
 
         user = authenticate(request, username=username, password=password)
         if user is not None:
             login(request, user)
+            if mat_khau_yeu(password, user):
+                dat_co_doi_mat_khau(user, True)
 
             # Cấp JWT ngay trong phiên (không tự gọi HTTP /api/token/ như trước)
             get_access_token(request, force_new=True)
@@ -2454,6 +2485,9 @@ def dang_nhap(request):
             _log_activity(request, 'login', 'Đăng nhập hệ thống')
             ghi_nhat_ky(request, 'login', user=user)
             next_url = request.POST.get('next') or request.GET.get('next')
+            if phai_doi_mat_khau(user):
+                messages.warning(request, 'Mật khẩu hiện tại chưa đủ an toàn hoặc là mật khẩu tạm. Vui lòng đổi mật khẩu mới.')
+                return redirect(f"{reverse('doi_mat_khau')}?next={quote(next_url or '')}")
             if next_url and next_url.startswith('/') and not next_url.startswith('//'):
                 return redirect(next_url)
             if vai_tro(user) in CAN_BO:
@@ -2984,14 +3018,26 @@ def registration_approve(request, pk):
 
 
 @login_required
+@require_POST
 def student_delete_cert(request, cert_id):
-    if request.method == 'POST':
-        resp = call_api(request, 'DELETE', CERT_SERVICE + f'chungchi/{cert_id}/')
-        if resp and resp.status_code in [200, 204]:
-            messages.success(request, 'Xóa chứng chỉ thành công.')
-        else:
-            messages.error(request, 'Xóa thất bại.')
-    return redirect('students:dashboard')
+    """Sinh viên chỉ được xoá chứng chỉ CỦA MÌNH và đang chờ duyệt (Gateway gọi service bằng token dịch vụ,
+    nên phải tự kiểm tra chủ sở hữu ở đây)."""
+    from .cert_views import _sinh_vien_cua
+    sv = _sinh_vien_cua(request)
+    r = call_api(request, 'GET', CERT_SERVICE + f'chungchi/{cert_id}/')
+    cc = r.json() if r is not None and r.status_code == 200 else None
+    if not sv or not cc or str(cc.get('sinh_vien_id')) != str(sv.get('id')):
+        ghi_nhat_ky(request, 'denied', doi_tuong=f'chungchi:{cert_id}', chi_tiet='Xoá chứng chỉ không thuộc sinh viên')
+        raise PermissionDenied('Không có quyền xoá chứng chỉ này.')
+    if cc.get('trang_thai') != 'CHO':
+        messages.error(request, 'Chỉ xoá được chứng chỉ đang chờ duyệt.')
+        return redirect('students:nop_chung_chi')
+    resp = call_api(request, 'DELETE', CERT_SERVICE + f'chungchi/{cert_id}/')
+    if resp is not None and resp.status_code in (200, 204):
+        messages.success(request, 'Đã xoá chứng chỉ.')
+    else:
+        messages.error(request, 'Xoá thất bại.')
+    return redirect('students:nop_chung_chi')
 
 
 @admin_required
@@ -3174,6 +3220,8 @@ def profile_change_password(request):
     if form.is_valid():
         user = form.save()
         update_session_auth_hash(request, user)
+        from .security import dat_co_doi_mat_khau
+        dat_co_doi_mat_khau(user, False)
         _log_activity(request, 'change_password', 'Đổi mật khẩu thành công')
         messages.success(request, 'Đổi mật khẩu thành công!')
     else:
