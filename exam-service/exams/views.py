@@ -50,9 +50,9 @@ class DotThiViewSet(viewsets.ModelViewSet):
         except Exception:
             pass
 
-        MON = [('TA_DAU_VAO', 'Tiếng Anh đầu vào', ['Nghe', 'Đọc', 'Viết', 'Nói']),
+        MON = [('TA_DAU_VAO', 'Trình độ ngoại ngữ', ['Nghe', 'Đọc', 'Viết', 'Nói']),
                ('CDR_NGOAI_NGU', 'CĐR Ngoại ngữ', ['Nghe', 'Đọc', 'Viết', 'Nói']),
-               ('CDR_TIN_HOC', 'CĐR Tin học', ['Trắc nghiệm', 'Thực hành'])]
+               ('CDR_TIN_HOC', 'CĐR CNTT', ['Trắc nghiệm', 'Thực hành'])]
         navy = PatternFill('solid', fgColor='0A3D91')
         thin = Side(style='thin', color='C9D6E8')
         wb = Workbook()
@@ -244,16 +244,13 @@ def _run_import(request, kind):
     if 'file' not in request.FILES:
         return Response({'error': 'Vui lòng chọn file Excel'}, status=400)
 
-    if kind == 'diem':
-        loai = request.data.get('loai', 'tdnn')
-        mon_thi = SCORE_MON.get(loai)
-        if not mon_thi:
-            return Response({'error': 'Loại không hợp lệ. Chọn: tdnn, cdr_nn, cntt'}, status=400)
-    else:
-        loai = None
-        mon_thi = request.data.get('mon_thi', 'CDR_NGOAI_NGU')
-        if mon_thi not in dict(LichSuThi.MON_THI_CHOICES):
-            return Response({'error': 'Môn thi không hợp lệ'}, status=400)
+    # Mỗi đợt một môn: môn thi lấy theo đợt, không theo tham số gửi lên
+    mon_thi = dot_thi.mon_thi
+    loai = {v: k for k, v in SCORE_MON.items()}[mon_thi] if kind == 'diem' else None
+    mon_gui = request.data.get('mon_thi') or SCORE_MON.get(request.data.get('loai') or '')
+    if mon_gui and mon_gui != mon_thi:
+        return Response({'error': f'Đợt "{dot_thi.ma_dot}" là đợt {dot_thi.get_loai_display()}, '
+                                  f'không import được dữ liệu môn khác vào đợt này.'}, status=400)
 
     dry_run = _truthy(request.data.get('dry_run'))
     tao_sv_moi = _truthy(request.data.get('tao_sv_moi'))

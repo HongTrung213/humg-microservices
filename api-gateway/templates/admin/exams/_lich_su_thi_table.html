@@ -1,5 +1,5 @@
 <div class="table-responsive">
-    <table class="table table-hover mb-0 align-middle">
+    <table class="table table-hover mb-0 align-middle lst-table">
         <thead>
             <tr>
                 <th>SBD</th>
@@ -13,10 +13,10 @@
         <tbody>
             {% for l in page %}
             <tr>
-                <td><strong>{{ l.sbd|default:"–" }}</strong></td>
-                <td class="text-nowrap">{{ l.ma_sv|default:"–" }}</td>
-                <td class="text-nowrap">{{ l.ho_ten }}{% if l.ghi_chu %}<span class="lst-parts" title="{{ l.ghi_chu }}">{{ l.ghi_chu|truncatechars:48 }}</span>{% endif %}</td>
-                <td>
+                <td data-label="SBD"><strong>{{ l.sbd|default:"–" }}</strong></td>
+                <td data-label="MSSV" class="text-nowrap">{{ l.ma_sv|default:"–" }}</td>
+                <td data-label="Họ tên" class="text-nowrap">{{ l.ho_ten }}{% if l.ghi_chu %}<span class="lst-parts" title="{{ l.ghi_chu }}">{{ l.ghi_chu|truncatechars:48 }}</span>{% endif %}</td>
+                <td data-label="Lịch thi">
                     {% if l.ngay_thi or l.phong_thi %}
                     <div class="text-nowrap">{{ l.ngay_thi|default:"–" }}{% if l.ca_thi %} · {{ l.ca_thi }}{% endif %}</div>
                     {% if l.phong_thi %}<div class="small text-muted">Phòng {{ l.phong_thi }}</div>{% endif %}
@@ -24,12 +24,12 @@
                     {% if l.ngay_thi_2 %}<div class="small text-muted text-nowrap"><i class="fa-solid fa-comments me-1"></i>VĐ {{ l.ngay_thi_2 }}{% if l.ca_thi_2 %} · {{ l.ca_thi_2 }}{% endif %}{% if l.phong_thi_2 %} · {{ l.phong_thi_2 }}{% endif %}</div>{% endif %}
                     {% if not l.ngay_thi and not l.phong_thi and not l.ngay_thi_2 %}<span class="text-muted">–</span>{% endif %}
                 </td>
-                <td>
+                <td data-label="Điểm">
                     {% if l.diem_tong is not None %}<strong>{{ l.diem_tong }}</strong>
                     <span class="lst-parts">{% if l.mon_thi == 'CDR_TIN_HOC' %}TN {{ l.diem_thanh_phan_1|default_if_none:"–" }} · TH {{ l.diem_thanh_phan_2|default_if_none:"–" }}{% else %}{{ l.diem_thanh_phan_1|default_if_none:"–" }} · {{ l.diem_thanh_phan_2|default_if_none:"–" }} · {{ l.diem_thanh_phan_3|default_if_none:"–" }} · {{ l.diem_thanh_phan_4|default_if_none:"–" }}{% endif %}</span>
                     {% else %}<span class="text-muted">Chưa có</span>{% endif %}
                 </td>
-                <td>
+                <td data-label="Kết quả">
                     {% if l.diem_tong is None and not l.xep_loai %}<span class="badge-status badge-secondary">Chờ điểm</span>
                     {% elif l.xep_loai == 'Vắng thi' %}<span class="badge-status badge-secondary">Vắng thi</span>
                     {% elif l.ket_qua_dat %}<span class="badge-status badge-success">Đạt</span>
@@ -39,7 +39,7 @@
                 </td>
             </tr>
             {% empty %}
-            <tr><td colspan="6"><div class="empty-state"><i class="feather-users"></i><strong>Chưa có thí sinh</strong>Import lịch thi hoặc điểm để thêm thí sinh vào đợt này.</div></td></tr>
+            <tr><td colspan="6"><div class="empty-state"><i class="feather-search"></i><strong>Không tìm thấy thí sinh</strong>Thử từ khoá khác (MSSV, họ tên, phòng thi).</div></td></tr>
             {% endfor %}
         </tbody>
     </table>
@@ -47,9 +47,9 @@
 {% if page.has_other_pages %}
 <nav class="d-flex justify-content-center py-3" aria-label="Phân trang">
     <ul class="pagination mb-0">
-        {% if page.has_previous %}<li class="page-item"><a class="page-link" href="?tab={{ active_tab }}&{{ pkey }}={{ page.previous_page_number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" aria-label="Trang trước">&laquo;</a></li>{% endif %}
+        {% if page.has_previous %}<li class="page-item"><a class="page-link" href="?{% if mon_tabs %}mon={{ mon_chon }}&{% endif %}sort={{ sort_by }}&p={{ page.previous_page_number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" aria-label="Trang trước">&laquo;</a></li>{% endif %}
         <li class="page-item active"><span class="page-link">{{ page.number }} / {{ page.paginator.num_pages }}</span></li>
-        {% if page.has_next %}<li class="page-item"><a class="page-link" href="?tab={{ active_tab }}&{{ pkey }}={{ page.next_page_number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" aria-label="Trang sau">&raquo;</a></li>{% endif %}
+        {% if page.has_next %}<li class="page-item"><a class="page-link" href="?{% if mon_tabs %}mon={{ mon_chon }}&{% endif %}sort={{ sort_by }}&p={{ page.next_page_number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" aria-label="Trang sau">&raquo;</a></li>{% endif %}
     </ul>
 </nav>
 {% endif %}

@@ -13,53 +13,21 @@
             </ol>
         </nav>
         <h1 class="h2 fw-bold mb-2">Lịch thi – Kiểm tra</h1>
-        <p class="mb-0">Các đợt thi chuẩn đầu ra Ngoại ngữ, Tin học và thi Tiếng Anh đầu vào do Trung tâm tổ chức.</p>
+        <p class="mb-0">Các đợt thi Chuẩn đầu ra CNTT, Chuẩn đầu ra Ngoại ngữ và Trình độ ngoại ngữ do Trung tâm tổ chức.</p>
     </div>
 </section>
 
 <div class="container py-4 py-lg-5">
 
     {% if request.user.is_authenticated %}
-    <div class="card student-section-card">
-        <div class="card-header">
-            <h2><i class="fa-regular fa-calendar-check"></i>Lịch thi của tôi</h2>
-            <span class="status-pill {% if lich_cua_toi %}status-warning{% else %}status-success{% endif %}">{{ lich_cua_toi|length }} ca sắp tới</span>
+    <div class="hu-panel" id="lich-cua-toi">
+        <div class="hu-panel-head">
+            <span class="hu-panel-icon is-orange"><i class="fa-regular fa-calendar-check"></i></span>
+            <div><h2>Lịch thi của tôi</h2><p>Ngày thi, giờ thi, phòng thi do Trung tâm xếp theo từng đợt</p></div>
+            <div class="hu-panel-actions"><span class="hu-pill {% if lich_cua_toi %}is-orange{% else %}is-gray{% endif %}">{{ lich_cua_toi|length }} lịch thi</span></div>
         </div>
-        <div class="card-body">
-            {% if lich_cua_toi %}
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead>
-                        <tr>
-                            <th>Đợt thi</th>
-                            <th>Môn thi</th>
-                            <th>Ngày thi</th>
-                            <th>Ca thi</th>
-                            <th>Phòng thi</th>
-                            <th>SBD</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for item in lich_cua_toi %}
-                        <tr>
-                            <td>{{ item.dot_thi_ten|default:"-" }}</td>
-                            <td><strong>{{ item.mon_thi_display }}</strong></td>
-                            <td>{{ item.ngay_thi|default:"-" }}</td>
-                            <td>{{ item.ca_thi|default:"-" }}</td>
-                            <td>{{ item.phong_thi|default:"-" }}</td>
-                            <td><span class="badge bg-primary">{{ item.sbd|default:"-" }}</span></td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% else %}
-            <div class="empty-state py-4">
-                <i class="fa-regular fa-calendar"></i>
-                <strong>Bạn chưa có lịch thi sắp tới</strong>
-                Khi được xếp phòng thi, thông tin sẽ hiển thị tại đây.
-            </div>
-            {% endif %}
+        <div class="hu-panel-body">
+            {% include 'students/partials/_lich_thi_cua_toi.html' with lich_list=lich_cua_toi %}
         </div>
     </div>
     {% else %}
@@ -79,7 +47,7 @@
                 {% for dot in dot_sap_toi %}
                 <div class="col-md-6 col-xl-4">
                     <div class="exam-round h-100">
-                        <span class="badge bg-primary mb-2">{{ dot.loai_display|default:"Đợt thi" }}</span>
+                        <span class="badge bg-primary mb-2">{{ dot.loai_display|default:"Đợt thi" }}</span>{% if dot.thi_thu %} <span class="badge bg-warning text-dark mb-2">Thi thử</span>{% endif %}
                         <h3 class="h6 fw-bold mb-2">{{ dot.ten_dot }}</h3>
                         <p class="small text-muted mb-2"><i class="fa-regular fa-calendar me-1"></i>{{ dot.ngay_bat_dau|date:"d/m/Y" }} – {{ dot.ngay_ket_thuc|date:"d/m/Y" }}</p>
                         <p class="small text-muted mb-0"><i class="fa-solid fa-hashtag me-1"></i>Mã đợt: {{ dot.ma_dot }}</p>
@@ -110,7 +78,7 @@
             <div class="table-responsive">
                 <table class="table align-middle mb-0">
                     <thead>
-                        <tr><th>Đợt thi</th><th>Loại</th><th>Thời gian</th></tr>
+                        <tr><th>Đợt thi</th><th>Môn thi</th><th>Thời gian</th></tr>
                     </thead>
                     <tbody>
                         {% for dot in dot_da_qua %}

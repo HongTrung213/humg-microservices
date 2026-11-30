@@ -40,18 +40,26 @@
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label" for="dot_thi">Đợt thi <span class="text-danger">*</span></label>
+                            {% if dot_co_dinh %}
+                            <input type="hidden" name="dot_thi" value="{{ dot_co_dinh.id }}">
+                            <div class="import-dot">
+                                <strong>{{ dot_co_dinh.ten_dot }}</strong>
+                                <small><code>{{ dot_co_dinh.ma_dot }}</code> · {{ dot_co_dinh.ngay_bat_dau|date:"d/m/Y" }}{% if dot_co_dinh.thi_thu %} · Thi thử{% endif %}</small>
+                            </div>
+                            {% else %}
                             <select class="form-select" id="dot_thi" name="dot_thi" required>
                                 <option value="">— Chọn đợt thi —</option>
                                 {% for dot in dot_this %}
                                 <option value="{{ dot.id }}" {% if selected == dot.id|stringformat:"s" %}selected{% endif %}>
-                                    {{ dot.ma_dot }} – {{ dot.ten_dot }}{% if dot.ngay_bat_dau %} ({{ dot.ngay_bat_dau|date:"d/m/Y" }}){% endif %}{% if not dot.goi_y %} · {{ dot.loai_display }}{% endif %}
+                                    {{ dot.ma_dot }} – {{ dot.ten_dot }}{% if dot.ngay_bat_dau %} ({{ dot.ngay_bat_dau|date:"d/m/Y" }}){% endif %}
                                 </option>
                                 {% endfor %}
                             </select>
                             {% if not dot_this %}
-                            <div class="form-text text-danger">Chưa có đợt thi. <a href="{% url 'dot_thi_create' %}">Tạo đợt thi trước</a>.</div>
+                            <div class="form-text text-danger">Chưa có đợt thi môn “{{ cfg.mon }}”. <a href="{% url 'dot_thi_list' %}?tao=1">Tạo đợt thi trước</a>.</div>
                             {% else %}
-                            <div class="form-text">Đợt cùng loại “{{ cfg.mon }}” được xếp lên đầu.</div>
+                            <div class="form-text">Chỉ hiện các đợt thi môn “{{ cfg.mon }}”.</div>
+                            {% endif %}
                             {% endif %}
                         </div>
                         <div class="col-md-6">
@@ -252,7 +260,7 @@
                     <ul class="import-notes">
                         <li>MSSV phải đủ <strong>10 chữ số</strong>; dòng ghi “Sai mã sinh viên”, “Thiếu mã sinh viên” bị bỏ qua.</li>
                         {% if cfg.kind == 'diem' %}
-                        <li><strong>Đạt khi điểm đánh giá từ {{ diem_dat }}/100</strong> (TĐNN 50 · CĐR Ngoại ngữ 90 · CĐR Tin học 50). Cột Xếp loại trong file chỉ để tham khảo.</li>
+                        <li><strong>Đạt khi điểm đánh giá từ {{ diem_dat }}/100</strong> (TĐNN 50 · CĐR Ngoại ngữ 90 · CĐR CNTT 50). Cột Xếp loại trong file chỉ để tham khảo.</li>
                         <li>Ghi chú “Vắng thi” hoặc “VPQC (Hủy KQ)” → Chưa đạt; “Vắng TM/VĐ” vẫn tính theo điểm.</li>
                         <li>Bảo lưu: hiện chỉ ghi nhận cột “Bảo lưu” của file, chưa tự tạo bảo lưu.</li>
                         {% else %}
