@@ -21,9 +21,9 @@
             <div class="card-header">
                 <h4>Thông tin sinh viên</h4>
                 <div>
-                    <a href="{% url 'student_edit' student.id %}" class="btn btn-warning btn-sm">
+                    {% if la_quan_tri %}<a href="{% url 'student_edit' student.id %}" class="btn btn-warning btn-sm">
                         <i class="feather-edit me-1"></i> Sửa
-                    </a>
+                    </a>{% endif %}
                     <a href="{% url 'student_list' %}" class="btn btn-secondary btn-sm">
                         <i class="feather-arrow-left me-1"></i> Quay lại
                     </a>
@@ -114,77 +114,97 @@
         </div>
 
         <!-- Kết quả chuẩn đầu ra -->
-        <div class="card instructor-card">
+        <div class="card instructor-card" id="cdr">
             <div class="card-header">
-                <h4>Kết quả chuẩn đầu ra</h4>
+                <h4>Chuẩn đầu ra</h4>
+                <span class="small text-muted">Tiêu chí: <strong>{{ cdr.tieu_chi|default:"Mặc định" }}</strong> · bậc NN {{ cdr.bac_yeu_cau_ngoai_ngu|default:3 }} · hiệu lực {{ cdr.hieu_luc_thang|default:60 }} tháng</span>
             </div>
             <div class="card-body">
-                <div class="row">
-                    <div class="col-md-4">
-                        <div class="card bg-light-subtle border-0">
-                            <div class="card-body text-center">
-                                <h6 class="text-muted">Ngoại ngữ</h6>
-                                <h3 class="{% if student.dat_ngoai_ngu %}text-success{% else %}text-danger{% endif %}">
-                                    {% if student.dat_ngoai_ngu %}Đạt{% else %}Chưa đạt{% endif %}
-                                </h3>
-                                <p class="text-muted small">{{ student.diem_ngoai_ngu|default:"Chưa có điểm" }}</p>
-                            </div>
-                        </div>
+                <div class="cdr-status">
+                    <div>
+                        <h6>Ngoại ngữ (bậc {{ cdr.bac_yeu_cau_ngoai_ngu|default:3 }})</h6>
+                        <span class="badge-status badge-{{ cdr.tone_nn }}">{{ cdr.trang_thai_nn_label|default:"Chưa có dữ liệu" }}</span>
+                        <div class="src">{{ cdr.nguon_nn|default:"—" }}{% if cdr.han_nn %} · hạn {{ cdr.han_nn|date:"d/m/Y" }}{% endif %}</div>
+                        <div class="src">Đã thi {{ cdr.so_lan_thi_nn|default:0 }} lần, trượt {{ cdr.so_lan_truot_nn|default:0 }}{% if cdr.cc_nn_cho_duyet %} · có chứng chỉ chờ duyệt{% endif %}</div>
                     </div>
-                    <div class="col-md-4">
-                        <div class="card bg-light-subtle border-0">
-                            <div class="card-body text-center">
-                                <h6 class="text-muted">Tin học</h6>
-                                <h3 class="{% if student.dat_tin_hoc %}text-success{% else %}text-danger{% endif %}">
-                                    {% if student.dat_tin_hoc %}Đạt{% else %}Chưa đạt{% endif %}
-                                </h3>
-                                <p class="text-muted small">{{ student.diem_tin_hoc|default:"Chưa có điểm" }}</p>
-                            </div>
-                        </div>
+                    <div>
+                        <h6>Công nghệ thông tin</h6>
+                        <span class="badge-status badge-{{ cdr.tone_th }}">{{ cdr.trang_thai_th_label|default:"Chưa có dữ liệu" }}</span>
+                        <div class="src">{{ cdr.nguon_th|default:"—" }}{% if cdr.han_th %} · hạn {{ cdr.han_th|date:"d/m/Y" }}{% endif %}</div>
+                        <div class="src">Đã thi {{ cdr.so_lan_thi_th|default:0 }} lần, trượt {{ cdr.so_lan_truot_th|default:0 }}{% if cdr.cc_th_cho_duyet %} · có chứng chỉ chờ duyệt{% endif %}</div>
                     </div>
-                    <div class="col-md-4">
-                        <div class="card bg-light-subtle border-0">
-                            <div class="card-body text-center">
-                                <h6 class="text-muted">Chuẩn đầu ra tổng hợp</h6>
-                                <h3 class="{% if student.dat_chuan_dau_ra %}text-success{% else %}text-danger{% endif %}">
-                                    {% if student.dat_chuan_dau_ra %}Đạt{% else %}Chưa đạt{% endif %}
-                                </h3>
-                            </div>
-                        </div>
+                    <div>
+                        <h6>Kết luận</h6>
+                        {% if cdr.dat_chuan_dau_ra %}<span class="badge-status badge-success">Đủ điều kiện CĐR</span>{% else %}<span class="badge-status badge-danger">Chưa đạt</span>{% endif %}
+                        <div class="src">Năm thứ {{ cdr.nam_thu|default:"?" }}{% if cdr.nam_cuoi %} (năm cuối){% endif %}</div>
+                        {% if cdr.ly_do_nguy_co %}<ul class="cdr-reasons mt-1">{% for x in cdr.ly_do_nguy_co %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+                        {% if student.da_mien_cdr or student.mien_ngoai_ngu or student.mien_tin_hoc %}<div class="src">Miễn: {{ student.ly_do_mien|default:"có" }} {% if student.so_qd_mien %}(QĐ {{ student.so_qd_mien }}){% endif %}</div>{% endif %}
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Lịch sử hoạt động -->
-        <div class="card instructor-card">
-            <div class="card-header">
-                <h4>Lịch sử hoạt động</h4>
+        <!-- Lịch sử thi + chứng chỉ -->
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="card instructor-card h-100">
+                    <div class="card-header"><h4>Lịch sử thi</h4><span class="badge-status badge-primary">{{ lich_su_thi|length }} lượt</span></div>
+                    <div class="card-body p-0"><div class="table-responsive">
+                        <table class="table table-sm mb-0 align-middle">
+                            <thead><tr><th>Đợt</th><th>Môn</th><th class="text-center">Điểm</th><th>Xếp loại</th><th>Kết quả</th></tr></thead>
+                            <tbody>
+                            {% for e in lich_su_thi %}
+                            <tr><td class="small">{{ e.dot_thi_ten }}{% if e.thi_thu %} <span class="hu-pill is-orange">Thi thử</span>{% endif %}</td><td class="small">{{ e.mon_thi_display }}</td>
+                                <td class="text-center">{{ e.diem_tong|default_if_none:"—" }}</td><td class="small">{{ e.xep_loai|default:"" }}</td>
+                                <td>{% if e.diem_tong is None and not e.xep_loai %}<span class="badge-status badge-secondary">Chưa có điểm</span>{% elif e.ket_qua_dat %}<span class="badge-status badge-success">Đạt</span>{% else %}<span class="badge-status badge-danger">Chưa đạt</span>{% endif %}</td></tr>
+                            {% empty %}<tr><td colspan="5" class="text-center text-muted py-3">Chưa thi đợt nào</td></tr>{% endfor %}
+                            </tbody>
+                        </table>
+                    </div></div>
+                </div>
             </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-nowrap mb-0">
-                        <thead>
-                            <tr>
-                                <th>Thời gian</th>
-                                <th>Hành động</th>
-                                <th>Nội dung</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for log in student_logs|slice:":10" %}
-                            <tr>
-                                <td>{{ log.thoi_gian|date:"H:i d/m/Y" }}</td>
-                                <td><span class="badge bg-light text-dark">{{ log.hanh_dong }}</span></td>
-                                <td>{{ log.noi_dung|truncatechars:50 }}</td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="3" class="text-center py-3 text-muted">Chưa có hoạt động nào</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+            <div class="col-lg-5">
+                <div class="card instructor-card h-100">
+                    <div class="card-header"><h4>Chứng chỉ</h4></div>
+                    <div class="card-body">
+                        {% for c in chung_chi %}
+                        <div class="d-flex justify-content-between border-bottom py-2"><div><strong>{{ c.danh_muc.ten_danh_muc }}</strong><div class="small text-muted">Số {{ c.so_chung_chi }} · cấp {{ c.ngay_cap|date:"d/m/Y" }}{% if c.ngay_het_han %} · hạn {{ c.ngay_het_han|date:"d/m/Y" }}{% endif %}{% if c.hinh_thuc_thi %} · {{ c.hinh_thuc_thi }}{% endif %}</div></div>
+                            <span class="badge-status badge-{% if c.trang_thai == 'DAT' %}success{% elif c.trang_thai == 'CHO' %}warning{% else %}secondary{% endif %}">{{ c.trang_thai }}</span></div>
+                        {% empty %}<p class="text-muted mb-0">Chưa nộp chứng chỉ.</p>{% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tư vấn & cảnh báo -->
+        <div class="row g-4 mt-1" id="tu-van">
+            <div class="col-lg-7">
+                <div class="card instructor-card h-100">
+                    <div class="card-header"><h4>Ý kiến tư vấn (CVHT, khoa, Trung tâm)</h4></div>
+                    <div class="card-body">
+                        {% if co_the_tu_van %}
+                        <form method="post" action="{% url 'ghi_chu_tu_van' student.id %}" class="mb-3">{% csrf_token %}
+                            <textarea name="noi_dung" rows="3" class="form-control mb-2" required placeholder="Ghi nhận trao đổi, hướng dẫn, kế hoạch thi của sinh viên…" aria-label="Ý kiến tư vấn"></textarea>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div class="form-check"><input class="form-check-input" type="checkbox" name="sinh_vien_xem_duoc" id="svx"><label class="form-check-label small" for="svx">Cho sinh viên xem</label></div>
+                                <button class="btn btn-primary btn-sm"><i class="feather-save"></i> Lưu ý kiến</button>
+                            </div>
+                        </form>
+                        {% endif %}
+                        {% for g in tu_van %}
+                        <div class="tu-van-item"><div class="small text-muted">{{ g.nguoi_tao }} ({{ g.vai_tro }}) · {{ g.created_at|date:"d/m/Y H:i" }}{% if g.sinh_vien_xem_duoc %} · SV xem được{% endif %}</div>{{ g.noi_dung|linebreaksbr }}</div>
+                        {% empty %}<p class="text-muted small mb-0">Chưa có ý kiến tư vấn.</p>{% endfor %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="card instructor-card h-100">
+                    <div class="card-header"><h4>Cảnh báo đã gửi</h4></div>
+                    <div class="card-body">
+                        {% for c in canh_bao %}
+                        <div class="border-bottom py-2"><strong class="small">{{ c.tieu_de }}</strong><div class="small text-muted">{{ c.created_at|date:"d/m/Y H:i" }} · {{ c.muc_do }} · {% if c.da_gui %}đã gửi email{% elif c.loi_gui %}lỗi email{% else %}trên cổng SV{% endif %}{% if c.da_xem %} · SV đã xem{% endif %}</div></div>
+                        {% empty %}<p class="text-muted small mb-0">Chưa có cảnh báo.</p>{% endfor %}
+                    </div>
                 </div>
             </div>
         </div>

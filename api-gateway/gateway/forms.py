@@ -68,6 +68,27 @@ class StudentForm(forms.Form):
         choices=[], widget=forms.Select(attrs={'class': 'form-select'})
     )
 
+    chuong_trinh = forms.ChoiceField(
+        label='Chương trình', required=False, initial='DAI_TRA',
+        choices=[('DAI_TRA', 'Đại trà'), ('CLC', 'Chất lượng cao'), ('TIEN_TIEN', 'Tiên tiến')],
+        widget=forms.Select(attrs={'class': 'form-select'})
+    )
+    he_dao_tao = forms.ChoiceField(
+        label='Hệ đào tạo', required=False, initial='CHINH_QUY',
+        choices=[('CHINH_QUY', 'Chính quy'), ('VLVH', 'Vừa làm vừa học'), ('VB2', 'Văn bằng 2'), ('LIEN_THONG', 'Liên thông')],
+        widget=forms.Select(attrs={'class': 'form-select'})
+    )
+    da_mien_cdr = forms.BooleanField(label='Miễn cả hai chuẩn', required=False,
+                                     widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
+    mien_ngoai_ngu = forms.BooleanField(label='Miễn CĐR ngoại ngữ', required=False,
+                                        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
+    mien_tin_hoc = forms.BooleanField(label='Miễn CĐR CNTT', required=False,
+                                      widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
+    ly_do_mien = forms.CharField(label='Lý do miễn', required=False, max_length=255,
+                                 widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'VD: Có bằng ĐH ngôn ngữ Anh'}))
+    so_qd_mien = forms.CharField(label='Số quyết định miễn', required=False, max_length=100,
+                                 widget=forms.TextInput(attrs={'class': 'form-control'}))
+
     anh_dai_dien = forms.ImageField(
         label='Ảnh đại diện', required=False,
         widget=forms.FileInput(attrs={'class': 'form-control', 'accept': 'image/*'})

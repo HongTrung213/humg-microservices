@@ -103,12 +103,15 @@ from datetime import timedelta
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': ['certificates.authentication.CustomJWTAuthentication'],
     'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.AllowAny',
+        'certificates.authentication.HumgAccessPolicy',
     ]
 }
 
 # Khoá ký JWT DÙNG CHUNG cho cả 8 service (token do Gateway cấp phải được mọi service chấp nhận).
 # Mặc định giống nhau kể cả khi thiếu .env; production: đặt JWT_SIGNING_KEY giống nhau trong .env của 8 service.
+# Đường dẫn API được GET không cần token (dữ liệu công khai). Mọi API khác cần token hợp lệ.
+PUBLIC_READ_PATTERNS = [r'^/api/danhmuc/']
+
 SIMPLE_JWT = {
     'SIGNING_KEY': os.getenv('JWT_SIGNING_KEY', 'humg-microservices-jwt-shared-key-2026'),
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
@@ -168,3 +171,11 @@ SESSION_COOKIE_SECURE = not DEBUG
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
 CSRF_TRUSTED_ORIGINS = os.getenv('CSRF_TRUSTED_ORIGINS', 'http://localhost:8000').split(',')
+
+MEDIA_URL = '/media/'
+MEDIA_ROOT = os.getenv('MEDIA_ROOT', str(BASE_DIR.parent / '_media'))
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# Chạy test nhanh không cần PostgreSQL:  DJANGO_TEST_SQLITE=1 python manage.py test
+if os.getenv('DJANGO_TEST_SQLITE') == '1':
+    DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}}

@@ -31,6 +31,16 @@
             <div class="col-6 col-lg-3"><span>Thời gian</span><strong>{{ dot_thi.ngay_bat_dau|date:"d/m/Y" }}{% if dot_thi.ngay_ket_thuc != dot_thi.ngay_bat_dau %} – {{ dot_thi.ngay_ket_thuc|date:"d/m/Y" }}{% endif %}</strong></div>
             <div class="col-6 col-lg-2"><span>Trạng thái</span><strong><span class="badge-status badge-{{ dot_thi.trang_thai_tone }}">{{ dot_thi.trang_thai_label }}</span></strong></div>
         </div>
+        {% if not dot_thi.thi_thu and dot_thi.loai != 'TDNN' %}
+        <form method="post" action="{% url 'dot_thi_qd_cong_nhan' dot_thi.id %}" class="cdr-filter mt-3 p-2 rounded-3" style="background:var(--hu-sky-2,#f2f7fd)">
+            {% csrf_token %}
+            <span class="small fw-semibold"><i class="fa-regular fa-file-lines"></i> QĐ công nhận kết quả:</span>
+            <input name="so_qd_cong_nhan" value="{{ dot_thi.so_qd_cong_nhan|default:'' }}" class="form-control form-control-sm" placeholder="Số QĐ, vd 1234/QĐ-MĐC" aria-label="Số quyết định công nhận" {% if not la_quan_tri %}disabled{% endif %}>
+            <input type="date" name="ngay_qd_cong_nhan" value="{{ dot_thi.ngay_qd_cong_nhan|default:'' }}" class="form-control form-control-sm" aria-label="Ngày quyết định" {% if not la_quan_tri %}disabled{% endif %}>
+            {% if la_quan_tri %}<button class="btn btn-outline-primary btn-sm">Lưu</button>{% endif %}
+            <span class="small text-muted">Kết quả đạt có hiệu lực 60 tháng kể từ ngày QĐ{% if not dot_thi.ngay_qd_cong_nhan %} (chưa nhập: tính từ ngày kết thúc đợt){% endif %}.</span>
+        </form>
+        {% endif %}
         <div class="hu-mini-stats mt-3 mb-0">
             <div><strong>{{ thong_ke.tong }}</strong><span>thí sinh</span></div>
             <div class="is-blue"><strong>{{ thong_ke.co_lich }}</strong><span>đã có lịch thi</span></div>

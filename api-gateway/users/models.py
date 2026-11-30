@@ -6,13 +6,23 @@ from django.dispatch import receiver
 
 class UserProfile(models.Model):
     ROLE_CHOICES = (
-        ('admin', 'Admin'),
-        ('teacher', 'Giảng viên'),
+        ('admin', 'Quản trị hệ thống'),
+        ('staff', 'Cán bộ Trung tâm NN-TH'),
+        ('teacher', 'Cố vấn học tập / Giảng viên'),
+        ('khoa', 'Cán bộ khoa'),
+        ('phong_dt', 'Phòng Đào tạo'),
+        ('ctsv', 'Phòng CTCT-SV'),
         ('student', 'Sinh viên'),
     )
-
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='student')
+    # Phạm vi dữ liệu: cán bộ khoa thấy SV của khoa; CVHT thấy SV các lớp phụ trách
+    khoa_id = models.IntegerField('Khoa (id ở Student Service)', null=True, blank=True)
+    ten_khoa = models.CharField('Tên khoa', max_length=200, blank=True, default='')
+    lop_phu_trach = models.CharField('Lớp phụ trách (cách nhau bởi dấu phẩy)', max_length=1000, blank=True, default='')
+    # Tài khoản sinh viên: MSSV gắn với hồ sơ ở Student Service
+    ma_sv = models.CharField('MSSV', max_length=20, blank=True, default='', db_index=True)
+    dang_nhap_microsoft = models.BooleanField('Đăng nhập bằng Microsoft 365', default=False)
 
     # Thông tin cá nhân
     phone = models.CharField('Số điện thoại', max_length=20, blank=True, default='')
@@ -103,3 +113,27 @@ def create_user_profile(sender, instance, created, **kwargs):
 def save_user_profile(sender, instance, **kwargs):
     if hasattr(instance, 'profile'):
         instance.profile.save()
+
+
+class NhatKyHeThong(models.Model):
+    """Nhật ký thao tác (audit log): ai, làm gì, lúc nào, từ đâu."""
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='nhat_ky')
+    username = models.CharField(max_length=150, blank=True, default='')
+    vai_tro = models.CharField(max_length=20, blank=True, default='')
+    hanh_dong = models.CharField(max_length=40)            # create / update / delete / import / export / login / ...
+    duong_dan = models.CharField(max_length=500)
+    phuong_thuc = models.CharField(max_length=10, default='POST')
+    ten_url = models.CharField(max_length=100, blank=True, default='')
+    doi_tuong = models.CharField(max_length=200, blank=True, default='')
+    chi_tiet = models.TextField(blank=True, default='')
+    ma_trang_thai = models.PositiveSmallIntegerField(null=True, blank=True)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    thoi_gian = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-thoi_gian']
+        verbose_name = 'Nhật ký hệ thống'
+        verbose_name_plural = 'Nhật ký hệ thống'
+
+    def __str__(self):
+        return f'{self.thoi_gian:%d/%m/%Y %H:%M} {self.username} {self.hanh_dong} {self.duong_dan}'

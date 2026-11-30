@@ -48,6 +48,9 @@ class DotThi(models.Model):
     so_dot = models.PositiveSmallIntegerField('Đợt số', null=True, blank=True)
     nam_hoc = models.CharField('Năm học', max_length=9, blank=True, default='')
     thi_thu = models.BooleanField('Thi thử', default=False)
+    so_qd_cong_nhan = models.CharField('Số QĐ công nhận kết quả', max_length=100, blank=True, default='')
+    ngay_qd_cong_nhan = models.DateField('Ngày QĐ công nhận kết quả', null=True, blank=True,
+                                         help_text='Kết quả có hiệu lực 60 tháng kể từ ngày này (QĐ 2323)')
 
     # Điểm chuẩn (giữ để tương thích; điểm đạt thực tế lấy theo DIEM_DAT)
     diem_chuan_ngoai_ngu = models.FloatField(default=90.0)

@@ -29,27 +29,79 @@ import time as _time
 # (gọi không kèm token) vẫn có dữ liệu. Luôn lấy token qua get_access_token().
 # ================================================================
 def _jwt_exp(token):
+    return int(_jwt_payload(token).get('exp') or 0) if token else 0
+
+
+STAFF_ROLES = ('admin', 'staff', 'teacher', 'khoa', 'phong_dt', 'ctsv')
+_SERVICE_TOKEN = {'token': None, 'exp': 0}
+
+
+def _jwt_payload(token):
     try:
         payload = token.split('.')[1]
         payload += '=' * (-len(payload) % 4)
-        return int(json.loads(base64.urlsafe_b64decode(payload)).get('exp') or 0)
+        return json.loads(base64.urlsafe_b64decode(payload))
     except Exception:
-        return 0
+        return {}
+
+
+def user_role(user):
+    """Vai trò của user Django: superuser coi như admin; không có profile = sinh viên."""
+    if not (user and user.is_authenticated):
+        return ''
+    if user.is_superuser:
+        return 'admin'
+    profile = getattr(user, 'profile', None)
+    return getattr(profile, 'role', '') or 'student'
+
+
+def service_token():
+    """Token nội bộ (role=service): Gateway gọi service thay mặt sinh viên / khách.
+    Gateway tự kiểm soát sinh viên chỉ thấy dữ liệu của mình."""
+    if not _SERVICE_TOKEN['token'] or _SERVICE_TOKEN['exp'] - 120 < _time.time():
+        from rest_framework_simplejwt.tokens import AccessToken
+        token = AccessToken()
+        token['user_id'] = 0
+        token['role'] = 'service'
+        _SERVICE_TOKEN.update(token=str(token), exp=int(token['exp']))
+    return _SERVICE_TOKEN['token']
+
+
+def _svc_headers():
+    return {'Authorization': f'Bearer {service_token()}'}
+
+
+def _mint_user_token(user):
+    from rest_framework_simplejwt.tokens import RefreshToken
+    refresh = RefreshToken.for_user(user)
+    profile = getattr(user, 'profile', None)
+    refresh['role'] = user_role(user)
+    refresh['username'] = user.username
+    if profile is not None:
+        if getattr(profile, 'khoa_id', None):
+            refresh['khoa_id'] = profile.khoa_id
+        lops = getattr(profile, 'lop_phu_trach', '') or ''
+        if lops:
+            refresh['lops'] = [x.strip() for x in lops.split(',') if x.strip()]
+    return refresh
 
 
 def get_access_token(request, force_new=False):
-    """Access token còn hạn của user đang đăng nhập; sắp/đã hết hạn thì tự cấp lại."""
+    """Token gọi các service cho request hiện tại.
+    - Cán bộ (admin, staff, CVHT, khoa, phòng ban): token riêng có claim role, tự cấp lại khi sắp hết hạn.
+    - Sinh viên / khách: token dịch vụ (service tự từ chối token sinh viên)."""
+    user = getattr(request, 'user', None)
+    if user_role(user) not in STAFF_ROLES:
+        return service_token()
     session = getattr(request, 'session', None)
     if session is None:
         return None
     token = session.get('access_token')
-    if not force_new and token and _jwt_exp(token) - 60 > _time.time():
+    claims = _jwt_payload(token) if token else {}
+    if (not force_new and token and int(claims.get('exp') or 0) - 60 > _time.time()
+            and claims.get('role') == user_role(user)):
         return token
-    user = getattr(request, 'user', None)
-    if not (user and user.is_authenticated):
-        return None
-    from rest_framework_simplejwt.tokens import RefreshToken
-    refresh = RefreshToken.for_user(user)
+    refresh = _mint_user_token(user)
     session['access_token'] = str(refresh.access_token)
     session['refresh_token'] = str(refresh)
     session['token_obtained_at'] = datetime.now().isoformat()
@@ -149,32 +201,9 @@ def _auth_headers(request):
     return {'Authorization': f'Bearer {token}'} if token else {}
 
 
-def admin_required(view_func):
-    """Chỉ cho phép user có profile.role == 'admin'."""
-    @wraps(view_func)
-    def _wrapped(request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            from django.urls import reverse
-            from urllib.parse import quote
-            return redirect(f"{reverse('students:dang_nhap')}?next={quote(request.get_full_path())}")
-        profile = getattr(request.user, "profile", None)
-        if not profile or profile.role != "admin":
-            raise PermissionDenied("Chỉ admin được truy cập")
-        return view_func(request, *args, **kwargs)
-    return _wrapped
-
-
-def teacher_required(view_func):
-    """Cho phép admin hoặc teacher."""
-    @wraps(view_func)
-    def _wrapped(request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            return redirect("students:dang_nhap")
-        profile = getattr(request.user, "profile", None)
-        if not profile or profile.role not in ("admin", "teacher"):
-            raise PermissionDenied("Chỉ admin/giảng viên được truy cập")
-        return view_func(request, *args, **kwargs)
-    return _wrapped
+from .access import (admin_required, backoffice_required, superadmin_required, teacher_required,  # noqa: E402
+                     vai_tro, QUAN_TRI, CAN_BO)
+from .audit import ghi_nhat_ky  # noqa: E402
 
 
 # ----- CẤU HÌNH SERVICE URLs (DÙNG BIẾN MÔI TRƯỜNG) -----
@@ -197,11 +226,12 @@ def _cached_get_json(url, ttl=60, timeout=8):
     if val is not None:
         return val
     try:
-        r = requests.get(url, timeout=timeout)
+        r = requests.get(url, headers=_svc_headers(), timeout=timeout)
         val = r.json() if r.status_code == 200 else None
     except Exception:
         val = None
-    _cache.set(key, val, ttl)
+    if val is not None:
+        _cache.set(key, val, ttl)
     return val
 
 
@@ -218,7 +248,7 @@ def parallel_get_json(urls, ttl=60, timeout=8):
             to_fetch.append(url)
     if to_fetch:
         with ThreadPoolExecutor(max_workers=min(8, len(to_fetch))) as ex:
-            futures = {ex.submit(requests.get, u, timeout=timeout): u for u in to_fetch}
+            futures = {ex.submit(requests.get, u, headers=_svc_headers(), timeout=timeout): u for u in to_fetch}
             for fu in _as_completed(futures):
                 u = futures[fu]
                 try:
@@ -231,13 +261,26 @@ def parallel_get_json(urls, ttl=60, timeout=8):
     return results
 
 
-def parallel_api_get(request, urls, ttl=60, timeout=8):
+def _scope_key(request):
+    """Khoá cache theo phạm vi dữ liệu: cán bộ khoa / CVHT không dùng chung cache với toàn trường."""
+    user = getattr(request, 'user', None)
+    role = vai_tro(user)
+    profile = getattr(user, 'profile', None) if role else None
+    if role == 'khoa':
+        return f'khoa{getattr(profile, "khoa_id", "")}'
+    if role == 'teacher':
+        return 'lop' + str(abs(hash(getattr(profile, 'lop_phu_trach', '') or '')))
+    return 'all'
+
+
+def parallel_api_get(request, urls, ttl=60, timeout=30):
     """Parallel API GET co JWT auth (cho admin views). Return {url: data}."""
     headers = _auth_headers(request)
+    scope = _scope_key(request)
     results = {}
     to_fetch = []
     for url in urls:
-        key = f"api_cache:{url}"
+        key = f"api_cache:{scope}:{url}"
         cached = _cache.get(key)
         if cached is not None:
             results[url] = cached
@@ -254,7 +297,7 @@ def parallel_api_get(request, urls, ttl=60, timeout=8):
                 except Exception:
                     data = None
                 if data is not None:          # không cache lỗi (401/timeout) -> lần sau gọi lại
-                    _cache.set(f"api_cache:{u}", data, ttl)
+                    _cache.set(f"api_cache:{scope}:{u}", data, ttl)
                 results[u] = data
     return results
 
@@ -272,7 +315,7 @@ def call_api(request, method, url, data=None, files=None, params=None):
             headers['Authorization'] = f'Bearer {token}'
         m = method.upper()
         if m == 'GET':
-            return requests.get(url, headers=headers, params=params, timeout=10)
+            return requests.get(url, headers=headers, params=params, timeout=90)
         if m == 'DELETE':
             return requests.delete(url, headers=headers, timeout=10)
         if m not in ('POST', 'PUT', 'PATCH'):
@@ -364,7 +407,7 @@ def _enrich_registrations(request, registrations, lops=None):
 
 
 # ----- DASHBOARD -----
-@admin_required
+@backoffice_required
 def admin_mofi_dashboard(request):
     """Admin dashboard - parallel + cache."""
     urls = [
@@ -471,7 +514,7 @@ def admin_mofi_dashboard(request):
     return render(request, 'admin/admin_dashboard.html', context)
 
 
-@admin_required
+@backoffice_required
 def report_dashboard(request):
     """Trang báo cáo thống kê chi tiết"""
     import json as _json
@@ -780,12 +823,6 @@ def chungchi_delete(request, pk):
 
 
 # ----- TIÊU CHÍ CĐR -----
-@admin_required
-def tieu_chi_list(request):
-    resp = call_api(request, 'GET', STUDENT_SERVICE + 'tieu-chi/')
-    tieu_chi_list = resp.json() if resp and resp.status_code == 200 else []
-    return render(request, 'admin/system/tieu_chi_list.html', {'tieu_chi_list': tieu_chi_list, 'tong': len(tieu_chi_list)})
-
 
 # ----- QUẢN LÝ ĐỢT THI -----
 @admin_required
@@ -974,6 +1011,60 @@ def dot_thi_import(request, pk, kind):
 
 # ----- IMPORT DỮ LIỆU (Excel) -----
 @admin_required
+def mau_import_sinh_vien(request):
+    """Tải file Excel mẫu import sinh viên (cột bắt buộc + tùy chọn, có sheet hướng dẫn)."""
+    import io
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.worksheet.datavalidation import DataValidation
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'DanhSach'
+    cols = [('STT', 6), ('MSSV', 14), ('Họ đệm', 22), ('Tên', 12), ('Ngày sinh', 13), ('Giới tính', 10),
+            ('Lớp', 16), ('Ngành', 30), ('Email', 32), ('SĐT', 14), ('Chương trình', 16), ('Hệ đào tạo', 16), ('Miễn CĐR', 12)]
+    fill = PatternFill('solid', fgColor='102B4E')
+    for i, (name, width) in enumerate(cols, 1):
+        c = ws.cell(row=1, column=i, value=name)
+        c.font = Font(bold=True, color='FFFFFF')
+        c.fill = fill
+        c.alignment = Alignment(horizontal='center', vertical='center')
+        ws.column_dimensions[c.column_letter].width = width
+    ws.append([1, '2121050001', 'Nguyễn Văn', 'An', '15/03/2003', 'Nam', 'DCCTKT66A', 'Kỹ thuật phần mềm',
+               '2121050001@student.humg.edu.vn', '0912345678', 'Đại trà', 'Chính quy', ''])
+    ws.append([2, '2121050002', 'Trần Thị', 'Bình', '02/11/2003', 'Nữ', 'DCCTKT66A', 'Kỹ thuật phần mềm',
+               '', '', 'Chất lượng cao', 'Chính quy', 'NN'])
+    ws.freeze_panes = 'A2'
+    for col, values in (('K', '"Đại trà,Chất lượng cao,Tiên tiến"'), ('L', '"Chính quy,Vừa làm vừa học,Văn bằng 2,Liên thông"'),
+                        ('M', '"NN,CNTT,Cả hai"'), ('F', '"Nam,Nữ"')):
+        dv = DataValidation(type='list', formula1=values, allow_blank=True)
+        ws.add_data_validation(dv)
+        dv.add(f'{col}2:{col}5000')
+    hd = wb.create_sheet('HuongDan')
+    huong_dan = [
+        ('Cột', 'Bắt buộc', 'Ghi chú'),
+        ('MSSV', 'Có', '10 chữ số. Trùng MSSV sẽ cập nhật thông tin, không tạo bản ghi mới.'),
+        ('Họ đệm + Tên', 'Có', 'Hoặc dùng một cột "Họ và tên".'),
+        ('Lớp', 'Nên có', 'Mã lớp sinh hoạt – dùng để phân quyền cố vấn học tập và báo cáo theo lớp.'),
+        ('Ngành', 'Nên có', 'Tên ngành; ngành chưa có sẽ được tạo trong khoa suy ra từ MSSV.'),
+        ('Email', 'Không', 'Bỏ trống: hệ thống dùng MSSV@student.humg.edu.vn (dùng để đăng nhập Microsoft 365).'),
+        ('Chương trình', 'Không', 'Đại trà (bậc 3) / Chất lượng cao (bậc 4) / Tiên tiến – quyết định bậc ngoại ngữ yêu cầu.'),
+        ('Hệ đào tạo', 'Không', 'Chính quy / Vừa làm vừa học / Văn bằng 2 / Liên thông.'),
+        ('Miễn CĐR', 'Không', 'NN, CNTT hoặc Cả hai – chỉ ghi khi đã có quyết định miễn.'),
+        ('Khóa', '', 'Tự suy ra từ mã lớp hoặc MSSV (năm nhập học); không cần nhập.'),
+    ]
+    for r in huong_dan:
+        hd.append(r)
+    for c in hd[1]:
+        c.font = Font(bold=True)
+    hd.column_dimensions['A'].width, hd.column_dimensions['B'].width, hd.column_dimensions['C'].width = 18, 10, 100
+    buf = io.BytesIO()
+    wb.save(buf)
+    resp = HttpResponse(buf.getvalue(), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    resp['Content-Disposition'] = 'attachment; filename="mau_import_sinh_vien.xlsx"'
+    return resp
+
+
+@admin_required
 def import_excel_student(request):
     if request.method == 'POST':
         # Form gửi trường "file" (bản cũ dùng "excel_file") -> nhận cả hai
@@ -1006,6 +1097,18 @@ def import_excel_student(request):
 # Điểm đạt (thang 100) – khớp exams.models.DIEM_DAT của exam-service
 DIEM_DAT = {'TA_DAU_VAO': 50, 'CDR_NGOAI_NGU': 90, 'CDR_TIN_HOC': 50}
 DIEM_DAT_LOAI = {'tdnn': 50, 'cdr_nn': 90, 'cntt': 50}
+
+
+@admin_required
+@require_POST
+def dot_thi_qd_cong_nhan(request, pk):
+    """Lưu số / ngày QĐ công nhận kết quả của đợt thi (mốc tính hiệu lực 60 tháng)."""
+    data = {'so_qd_cong_nhan': request.POST.get('so_qd_cong_nhan', '').strip(),
+            'ngay_qd_cong_nhan': request.POST.get('ngay_qd_cong_nhan') or None}
+    resp = call_api(request, 'PATCH', EXAM_SERVICE + f'dotthi/{pk}/', data=data)
+    ok = resp is not None and resp.status_code == 200
+    (messages.success if ok else messages.error)(request, 'Đã lưu quyết định công nhận kết quả.' if ok else 'Lưu thất bại.')
+    return redirect('dot_thi_detail', pk=pk)
 
 
 @admin_required
@@ -1374,7 +1477,7 @@ def post_list_portal(request):
         params = {}
         if query:
             params['search'] = query
-        resp = requests.get(url, params=params, timeout=5)
+        resp = requests.get(url, params=params, timeout=5, headers=_svc_headers())
         if resp.status_code == 200:
             data = resp.json()
             posts = data if isinstance(data, list) else data.get('results', [])
@@ -1384,7 +1487,7 @@ def post_list_portal(request):
     # --- Lấy danh mục cho sidebar ---
     categories = []
     try:
-        resp_cat = requests.get(CMS_SERVICE + 'danhmuc/?is_active=true', timeout=5)
+        resp_cat = requests.get(CMS_SERVICE + 'danhmuc/?is_active=true', timeout=5, headers=_svc_headers())
         if resp_cat.status_code == 200:
             data_cat = resp_cat.json()
             categories = data_cat if isinstance(data_cat, list) else data_cat.get('results', [])
@@ -1403,7 +1506,7 @@ def post_list_portal(request):
 def post_detail(request, slug):
     """Portal: chi tiết bài viết."""
     try:
-        resp = requests.get(CMS_SERVICE + f'baiviet/?slug={slug}', timeout=5)
+        resp = requests.get(CMS_SERVICE + f'baiviet/?slug={slug}', timeout=5, headers=_svc_headers())
         if resp.status_code == 200:
             data = resp.json()
             posts = data if isinstance(data, list) else data.get('results', [])
@@ -1418,7 +1521,7 @@ def post_detail(request, slug):
 
     # Lấy bài viết liên quan (5 bài mới nhất khác slug)
     try:
-        resp2 = requests.get(CMS_SERVICE + 'baiviet/', timeout=5)
+        resp2 = requests.get(CMS_SERVICE + 'baiviet/', timeout=5, headers=_svc_headers())
         if resp2.status_code == 200:
             data2 = resp2.json()
             all_posts = data2 if isinstance(data2, list) else data2.get('results', [])
@@ -1430,7 +1533,7 @@ def post_detail(request, slug):
 
     # Quick links sidebar
     try:
-        resp3 = requests.get(CMS_SERVICE + 'quicklink/', timeout=5)
+        resp3 = requests.get(CMS_SERVICE + 'quicklink/', timeout=5, headers=_svc_headers())
         quick_links = resp3.json() if resp3.status_code == 200 else []
     except Exception:
         quick_links = []
@@ -1448,7 +1551,7 @@ def post_list_by_category(request, slug):
     # --- Lấy thông tin danh mục ---
     category = None
     try:
-        resp_cat = requests.get(CMS_SERVICE + f'danhmuc/?slug={slug}', timeout=5)
+        resp_cat = requests.get(CMS_SERVICE + f'danhmuc/?slug={slug}', timeout=5, headers=_svc_headers())
         if resp_cat.status_code == 200:
             data_cat = resp_cat.json()
             cat_list = data_cat if isinstance(data_cat, list) else data_cat.get('results', [])
@@ -1462,6 +1565,7 @@ def post_list_by_category(request, slug):
         try:
             resp = requests.get(
                 CMS_SERVICE + f'baiviet/?category__slug={slug}',
+                headers=_svc_headers(),
                 timeout=5,
             )
             if resp.status_code == 200:
@@ -1473,7 +1577,7 @@ def post_list_by_category(request, slug):
     # --- Lấy tất cả danh mục cho sidebar ---
     categories = []
     try:
-        resp_cat2 = requests.get(CMS_SERVICE + 'danhmuc/?is_active=true', timeout=5)
+        resp_cat2 = requests.get(CMS_SERVICE + 'danhmuc/?is_active=true', timeout=5, headers=_svc_headers())
         if resp_cat2.status_code == 200:
             data_cat2 = resp_cat2.json()
             categories = data_cat2 if isinstance(data_cat2, list) else data_cat2.get('results', [])
@@ -1799,19 +1903,62 @@ def thongbao_delete(request, pk):
 
 
 # ----- QUẢN LÝ TÀI KHOẢN VÀ NHÓM QUYỀN -----
-@admin_required
+@superadmin_required
 def user_list(request):
-    users = User.objects.all()
-    return render(request, 'admin/system/user_list.html', {'users': users})
+    users = User.objects.select_related('profile').prefetch_related('groups').order_by('-is_superuser', 'username')
+    role = request.GET.get('role')
+    if role:
+        users = users.filter(profile__role=role)
+    else:
+        users = users.exclude(profile__role='student')       # mặc định ẩn hàng nghìn tài khoản sinh viên
+    q = (request.GET.get('q') or '').strip()
+    if q:
+        from django.db.models import Q
+        users = users.filter(Q(username__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(email__icontains=q))
+    return render(request, 'admin/system/user_list.html', {'users': users[:500]})
 
-@admin_required
+
+def _luu_vai_tro(request, user):
+    from users.models import UserProfile
+    try:
+        profile = user.profile          # dùng đúng instance đã cache: signal post_save(User) lưu lại user.profile
+    except UserProfile.DoesNotExist:
+        profile = UserProfile.objects.create(user=user)
+    role = request.POST.get('role') or profile.role or 'student'
+    if role not in dict(UserProfile.ROLE_CHOICES):
+        role = 'student'
+    profile.role = role
+    khoa_id = request.POST.get('khoa_id')
+    profile.khoa_id = int(khoa_id) if role == 'khoa' and khoa_id and khoa_id.isdigit() else None
+    profile.ten_khoa = ''
+    if profile.khoa_id:
+        khoas = _cached_get_json(STUDENT_SERVICE + 'khoa/', ttl=300) or []
+        profile.ten_khoa = next((k.get('ten_khoa', '') for k in khoas if k.get('id') == profile.khoa_id), '')
+    profile.lop_phu_trach = (request.POST.get('lop_phu_trach') or '').strip() if role == 'teacher' else ''
+    profile.save()
+    User.objects.filter(pk=user.pk).update(is_staff=role in CAN_BO)
+
+
+def _user_form_ctx(user=None):
+    from users.models import UserProfile
+    profile = getattr(user, 'profile', None) if user else None
+    return {
+        'groups': Group.objects.all(),
+        'role_choices': UserProfile.ROLE_CHOICES,
+        'khoas': _cached_get_json(STUDENT_SERVICE + 'khoa/', ttl=300) or [],
+        'prof_role': getattr(profile, 'role', 'staff') if user else 'staff',
+        'prof_khoa_id': getattr(profile, 'khoa_id', None),
+        'prof_lops': getattr(profile, 'lop_phu_trach', ''),
+    }
+
+@superadmin_required
 def user_create(request):
     if request.method == 'POST':
         username = request.POST.get('username')
         password = 'Humg@123456'
-        email = request.POST.get('email')
-        first_name = request.POST.get('first_name')
-        last_name = request.POST.get('last_name')
+        email = request.POST.get('email', '')
+        first_name = request.POST.get('first_name', '')
+        last_name = request.POST.get('last_name', '')
         is_active = request.POST.get('is_active') == 'on'
         groups = request.POST.getlist('groups')
         username = (username or '').strip()
@@ -1824,36 +1971,38 @@ def user_create(request):
                                             first_name=first_name, last_name=last_name, is_active=is_active)
             if groups:
                 user.groups.set(groups)
+            _luu_vai_tro(request, user)
             messages.success(request, f'Tạo tài khoản {username} thành công! Mật khẩu mặc định: Humg@123456')
             return redirect('user_list')
-    groups = Group.objects.all()
-    return render(request, 'admin/system/user_form.html', {'instance': None, 'groups': groups})
+    ctx = _user_form_ctx()
+    ctx['instance'] = None
+    return render(request, 'admin/system/user_form.html', ctx)
 
-@admin_required
+@superadmin_required
 def user_edit(request, pk):
     user = get_object_or_404(User, pk=pk)
     if request.method == 'POST':
-        user.username = request.POST.get('username')
-        user.email = request.POST.get('email')
-        user.first_name = request.POST.get('first_name')
-        user.last_name = request.POST.get('last_name')
+        user.username = (request.POST.get('username') or user.username).strip()
+        user.email = request.POST.get('email', '')
+        user.first_name = request.POST.get('first_name', '')
+        user.last_name = request.POST.get('last_name', '')
         user.is_active = request.POST.get('is_active') == 'on'
         user.groups.set(request.POST.getlist('groups'))
         user.save()
+        _luu_vai_tro(request, user)
+        get_access_token(request, force_new=True) if user == request.user else None
         messages.success(request, 'Cập nhật tài khoản thành công!')
         return redirect('user_list')
-    groups = Group.objects.all()
-    return render(request, 'admin/system/user_form.html', {
-        'instance': user, 'groups': groups,
-        'selected_group_ids': list(user.groups.values_list('id', flat=True)),
-    })
+    ctx = _user_form_ctx(user)
+    ctx.update({'instance': user, 'selected_group_ids': list(user.groups.values_list('id', flat=True))})
+    return render(request, 'admin/system/user_form.html', ctx)
 
-@admin_required
+@superadmin_required
 def group_list(request):
     groups = Group.objects.all()
     return render(request, 'admin/system/group_list.html', {'groups': groups})
 
-@admin_required
+@superadmin_required
 def group_create(request):
     if request.method == 'POST':
         name = request.POST.get('name')
@@ -1865,7 +2014,7 @@ def group_create(request):
     permissions = Permission.objects.select_related('content_type').all()
     return render(request, 'admin/system/group_form.html', {'instance': None, 'permissions': permissions})
 
-@admin_required
+@superadmin_required
 def group_edit(request, pk):
     group = get_object_or_404(Group, pk=pk)
     if request.method == 'POST':
@@ -2008,6 +2157,23 @@ def student_dashboard(request):
         'thongbao':  NOTIFICATION_SERVICE + f'thongbao/?sinh_vien_id={sinh_vien_id}&is_active=true',
     }
     res = parallel_get_json(list(urls.values()), ttl=60)
+    # Dữ liệu riêng tư thay đổi thường xuyên -> không cache
+    rieng = {
+        'canhbao': NOTIFICATION_SERVICE + f'canhbao/?sinh_vien_id={sinh_vien_id}&limit=5',
+        'tuvan': STUDENT_SERVICE + f'ghi-chu-tu-van/?sinh_vien_id={sinh_vien_id}&sinh_vien_xem_duoc=1',
+        'yeucau': NOTIFICATION_SERVICE + f'yeucau/?sinh_vien_id={sinh_vien_id}',
+    }
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        futs = {k: ex.submit(requests.get, u, headers=_svc_headers(), timeout=8) for k, u in rieng.items()}
+        for k, fu in futs.items():
+            try:
+                r = fu.result()
+                res[rieng[k]] = r.json() if r.status_code == 200 else []
+            except Exception:
+                res[rieng[k]] = []
+    canh_bao_sv = _as_list_of(res.get(rieng['canhbao']), sinh_vien_id)
+    tu_van_sv = [x for x in (res.get(rieng['tuvan']) or []) if isinstance(x, dict) and str(x.get('sinh_vien')) == str(sinh_vien_id)]
+    yeu_cau_sv = _as_list_of(res.get(rieng['yeucau']), sinh_vien_id)
     d = {k: res.get(v) for k, v in urls.items()}
     if not d['cdr']:
         # cdr-status của student-service yêu cầu JWT -> gọi lại kèm token phiên đăng nhập
@@ -2113,6 +2279,10 @@ def student_dashboard(request):
         'dat_chuan_dau_ra': check_cdr,
         'da_mien_cdr': cdr.get('da_mien_cdr', False),
         'bac_yeu_cau_nn': cdr.get('bac_yeu_cau_ngoai_ngu') or 3,
+        'cdr': cdr,
+        'canh_bao_sv': canh_bao_sv,
+        'tu_van_sv': tu_van_sv,
+        'yeu_cau_dang_mo': [y for y in yeu_cau_sv if y.get('trang_thai') in ('MOI', 'DANG_XU_LY', 'DA_TRA_LOI')],
         'today': today,
     }
     return render(request, 'students/dashboard.html', context)
@@ -2129,7 +2299,7 @@ def tra_cuu(request):
 
     # Sinh viên chỉ được tra cứu kết quả của CHÍNH MÌNH; admin tra cứu được mọi MSSV
     profile = getattr(request.user, 'profile', None)
-    la_admin = request.user.is_superuser or bool(profile and profile.role == 'admin')
+    la_admin = vai_tro(request.user) in CAN_BO
     if not la_admin:
         if mssv and mssv != request.user.username:
             thong_bao = 'Bạn chỉ được xem kết quả của chính mình. Đã hiển thị kết quả theo MSSV của bạn.'
@@ -2142,7 +2312,7 @@ def tra_cuu(request):
 
     if mssv:
         try:
-            resp = requests.get(STUDENT_SERVICE + 'sinhvien/', params={'ma_sv': mssv}, timeout=5)
+            resp = requests.get(STUDENT_SERVICE + 'sinhvien/', params={'ma_sv': mssv}, timeout=5, headers=_svc_headers())
             if resp.status_code == 200:
                 results = _lst(resp.json())
                 # Lọc chính xác theo MSSV (phòng khi API bỏ qua tham số lọc)
@@ -2280,19 +2450,34 @@ def dang_nhap(request):
 
             messages.success(request, f'Chào mừng {user.get_full_name() or user.username}!')
             _log_activity(request, 'login', 'Đăng nhập hệ thống')
+            ghi_nhat_ky(request, 'login', user=user)
             next_url = request.POST.get('next') or request.GET.get('next')
             if next_url and next_url.startswith('/') and not next_url.startswith('//'):
                 return redirect(next_url)
-            if getattr(getattr(user, 'profile', None), 'role', None) == 'admin':
+            if vai_tro(user) in CAN_BO:
                 return redirect('admin_dashboard')
             return redirect('students:dashboard')
         else:
+            ghi_nhat_ky(request, 'login_failed', chi_tiet=f'username={username}')
             messages.error(request, 'Sai tài khoản hoặc mật khẩu. Vui lòng thử lại.')
 
-    return render(request, 'students/login.html')
+    from .ms_auth import ms_configured
+    return render(request, 'students/login.html', {'ms_enabled': ms_configured()})
+
+
+def sau_dang_nhap(request):
+    """Điểm đến sau khi đăng nhập Microsoft 365: cán bộ vào trang quản trị, sinh viên vào trang cá nhân."""
+    if not request.user.is_authenticated:
+        return redirect('students:dang_nhap')
+    get_access_token(request, force_new=True)
+    if vai_tro(request.user) in CAN_BO:
+        return redirect('admin_dashboard')
+    return redirect('students:dashboard')
 
 
 def dang_xuat(request):
+    if request.user.is_authenticated:
+        ghi_nhat_ky(request, 'logout')
     logout(request)
     messages.info(request, 'Bạn đã đăng xuất thành công.')
     return redirect('students:home')
@@ -2415,7 +2600,7 @@ def import_class_schedule(request):
 
 # ========== QUẢN LÝ SINH VIÊN (ADMIN) ==========
 
-@admin_required
+@backoffice_required
 def student_list(request):
     search = request.GET.get('q', '')
     page = request.GET.get('page', 1)
@@ -2468,7 +2653,7 @@ def student_list(request):
         'paginator': paginator,
     })
 
-@admin_required
+@backoffice_required
 def student_detail(request, student_id):
     resp = call_api(request, 'GET', STUDENT_SERVICE + f'sinhvien/{student_id}/')
     if resp and resp.status_code == 200:
@@ -2503,11 +2688,36 @@ def student_detail(request, student_id):
         'dat_chuan_dau_ra': cdr.get('dat_chuan_dau_ra', student.get('dat_chuan_dau_ra', False)),
     })
 
+    dot_resp = parallel_api_get(request, [EXAM_SERVICE + 'dotthi/'], ttl=120)
+    dots = dot_resp.get(EXAM_SERVICE + 'dotthi/') or []
+    dot_map = {d.get('id'): d for d in (dots if isinstance(dots, list) else [])}
+    for item in lich_su_thi:
+        dot = dot_map.get(item.get('dot_thi'), {})
+        item['dot_thi_ten'] = dot.get('ten_dot', '')
+        item['thi_thu'] = dot.get('thi_thu', False)
+        item['mon_thi_display'] = TEN_MON.get(item.get('mon_thi'), item.get('mon_thi', ''))
+    lich_su_thi.sort(key=lambda x: x.get('dot_thi') or 0, reverse=True)
+    cc_resp = call_api(request, 'GET', CERT_SERVICE + f'chungchi/?sinh_vien_id={student_id}')
+    chung_chi = _as_list_of(cc_resp.json() if cc_resp is not None and cc_resp.status_code == 200 else [], student_id)
+    tv_resp = call_api(request, 'GET', STUDENT_SERVICE + f'ghi-chu-tu-van/?sinh_vien_id={student_id}')
+    tu_van = tv_resp.json() if tv_resp is not None and tv_resp.status_code == 200 else []
+    cb_resp = call_api(request, 'GET', NOTIFICATION_SERVICE + f'canhbao/?sinh_vien_id={student_id}&limit=10')
+    canh_bao = _as_list_of(cb_resp.json() if cb_resp is not None and cb_resp.status_code == 200 else [], student_id)
+    tone = {'DAT': 'success', 'MIEN': 'info', 'KHONG_YEU_CAU': 'secondary', 'HET_HAN': 'warning',
+            'CHUA_DAT': 'danger', 'CHUA_THI': 'secondary'}
+    cdr['tone_nn'] = tone.get(cdr.get('trang_thai_nn'), 'secondary')
+    cdr['tone_th'] = tone.get(cdr.get('trang_thai_th'), 'secondary')
+
     return render(request, 'admin/students/student_detail.html', {
         'student': student,
         'danh_muc_cc': danh_muc_cc,
         'ds_dang_ky': ds_dang_ky,
         'lich_su_thi': lich_su_thi,
+        'chung_chi': chung_chi,
+        'cdr': cdr,
+        'tu_van': tu_van if isinstance(tu_van, list) else [],
+        'canh_bao': canh_bao,
+        'co_the_tu_van': vai_tro(request.user) in CAN_BO,
     })
 
 @admin_required
@@ -2538,6 +2748,13 @@ def student_create(request):
                 'khoa_hoc': d.get('khoa_hoc') or '',
                 'nam_nhap_hoc': d.get('nam_nhap_hoc') or None,
                 'lop': d.get('lop') or '',
+                'chuong_trinh': d.get('chuong_trinh') or 'DAI_TRA',
+                'he_dao_tao': d.get('he_dao_tao') or 'CHINH_QUY',
+                'da_mien_cdr': bool(d.get('da_mien_cdr')),
+                'mien_ngoai_ngu': bool(d.get('mien_ngoai_ngu')),
+                'mien_tin_hoc': bool(d.get('mien_tin_hoc')),
+                'ly_do_mien': d.get('ly_do_mien') or '',
+                'so_qd_mien': d.get('so_qd_mien') or '',
             }
             files = None
             if 'anh_dai_dien' in request.FILES:
@@ -2592,6 +2809,13 @@ def student_edit(request, student_id):
         'khoa_hoc': student.get('khoa_hoc', ''),
         'nam_nhap_hoc': student.get('nam_nhap_hoc'),
         'lop': student.get('lop', ''),
+        'chuong_trinh': student.get('chuong_trinh', 'DAI_TRA'),
+        'he_dao_tao': student.get('he_dao_tao', 'CHINH_QUY'),
+        'da_mien_cdr': student.get('da_mien_cdr', False),
+        'mien_ngoai_ngu': student.get('mien_ngoai_ngu', False),
+        'mien_tin_hoc': student.get('mien_tin_hoc', False),
+        'ly_do_mien': student.get('ly_do_mien', ''),
+        'so_qd_mien': student.get('so_qd_mien', ''),
         'khoa_id': student.get('khoa'),
         'nganh_id': student.get('nganh'),
     }
@@ -2613,6 +2837,13 @@ def student_edit(request, student_id):
                 'khoa_hoc': d.get('khoa_hoc') or '',
                 'nam_nhap_hoc': d.get('nam_nhap_hoc') or None,
                 'lop': d.get('lop') or '',
+                'chuong_trinh': d.get('chuong_trinh') or 'DAI_TRA',
+                'he_dao_tao': d.get('he_dao_tao') or 'CHINH_QUY',
+                'da_mien_cdr': bool(d.get('da_mien_cdr')),
+                'mien_ngoai_ngu': bool(d.get('mien_ngoai_ngu')),
+                'mien_tin_hoc': bool(d.get('mien_tin_hoc')),
+                'ly_do_mien': d.get('ly_do_mien') or '',
+                'so_qd_mien': d.get('so_qd_mien') or '',
             }
             files = None
             if 'anh_dai_dien' in request.FILES:
@@ -2647,170 +2878,6 @@ def student_delete(request, student_id):
     return redirect('student_list')
 
 
-# ========== PHÂN LOẠI SINH VIÊN ==========
-@admin_required
-def phan_loai_sinh_vien(request):
-    headers = _auth_headers(request)
-
-    loai = request.GET.get('loai', 'tat_ca')
-    khoa_id = request.GET.get('khoa_id')
-    khoa_hoc = request.GET.get('khoa_hoc')
-    search = request.GET.get('search', '')
-
-    students = []
-    resp = call_api(request, 'GET', STUDENT_SERVICE + 'sinhvien/')
-    if resp and resp.status_code == 200:
-        students = resp.json()
-
-    chua_dat_list = []
-    resp2 = call_api(request, 'GET', REPORT_SERVICE + 'chua-dat-chuan/?loai=all')
-    if resp2 and resp2.status_code == 200:
-        chua_dat_list = resp2.json().get('results', [])
-
-    cdr_status = {}
-    for sv in chua_dat_list:
-        cdr_status[sv.get('ma_sv')] = {
-            'dat_ngoai_ngu': sv.get('dat_ngoai_ngu', False),
-            'dat_tin_hoc': sv.get('dat_tin_hoc', False),
-            'dat_chuan_dau_ra': sv.get('dat_chuan_dau_ra', False)
-        }
-
-    filtered = []
-    for sv in students:
-        ma_sv = sv.get('ma_sv')
-        status = cdr_status.get(ma_sv, {'dat_ngoai_ngu': False, 'dat_tin_hoc': False, 'dat_chuan_dau_ra': False})
-        sv['dat_ngoai_ngu'] = status['dat_ngoai_ngu']
-        sv['dat_tin_hoc'] = status['dat_tin_hoc']
-        sv['dat_chuan_dau_ra'] = status['dat_chuan_dau_ra']
-
-        if search and search.lower() not in sv.get('ho_ten', '').lower() and search not in ma_sv:
-            continue
-        if khoa_id and str(sv.get('khoa_info', {}).get('id')) != khoa_id:
-            continue
-        if khoa_hoc and sv.get('khoa_hoc') != khoa_hoc:
-            continue
-        if loai == 'da_dat' and not sv['dat_chuan_dau_ra']:
-            continue
-        if loai == 'chua_dat' and sv['dat_chuan_dau_ra']:
-            continue
-        if loai == 'canh_bao' and (sv['dat_chuan_dau_ra'] or sv.get('khoa_hoc', '') not in ['K63', 'K64', 'K65']):
-            continue
-
-        filtered.append(sv)
-
-    dat = sum(1 for sv in filtered if sv['dat_chuan_dau_ra'])
-    chua_dat = len(filtered) - dat
-    canh_bao = sum(1 for sv in filtered if sv.get('khoa_hoc', '') in ['K63', 'K64', 'K65'] and not sv['dat_chuan_dau_ra'])
-
-    khoas = []
-    resp3 = call_api(request, 'GET', STUDENT_SERVICE + 'khoa/')
-    if resp3 and resp3.status_code == 200:
-        khoas = resp3.json()
-
-    context = {
-        'students': filtered,
-        'tong': len(filtered),
-        'dat': dat,
-        'chua_dat': chua_dat,
-        'canh_bao': canh_bao,
-        'loai': loai,
-        'khoa_id': khoa_id,
-        'khoa_hoc': khoa_hoc,
-        'search': search,
-        'khoas': khoas,
-    }
-    return render(request, 'admin/reports/phan_loai_sv.html', context)
-
-
-# ========== DANH SÁCH CẢNH BÁO ==========
-@admin_required
-def danh_sach_canh_bao(request):
-    resp = call_api(request, 'GET', REPORT_SERVICE + 'chua-dat-chuan/?loai=all')
-    students = []
-    if resp and resp.status_code == 200:
-        all_results = resp.json().get('results', [])
-        final_year_codes = ['K63', 'K64', 'K65']
-        students = [sv for sv in all_results if sv.get('khoa_hoc', '') in final_year_codes]
-
-    tong = len(students)
-    chua_dat_nn = sum(1 for sv in students if not sv.get('dat_ngoai_ngu', False))
-    chua_dat_th = sum(1 for sv in students if not sv.get('dat_tin_hoc', False))
-    chua_dat_ca_2 = sum(1 for sv in students if not sv.get('dat_ngoai_ngu', False) and not sv.get('dat_tin_hoc', False))
-
-    context = {
-        'students': students,
-        'tong': tong,
-        'chua_dat_nn': chua_dat_nn,
-        'chua_dat_th': chua_dat_th,
-        'chua_dat_ca_2': chua_dat_ca_2,
-    }
-    return render(request, 'admin/reports/danh_sach_canh_bao.html', context)
-
-
-# ========== GỬI CẢNH BÁO ==========
-@admin_required
-def gui_canh_bao(request):
-    stats = {'tat_ca': 0, 'nam_cuoi': 0, 'chua_dat_nn': 0, 'chua_dat_th': 0}
-    resp = call_api(request, 'GET', REPORT_SERVICE + 'chua-dat-chuan/?loai=all')
-    if resp and resp.status_code == 200:
-        data = resp.json()
-        all_results = data.get('results', [])
-        stats['tat_ca'] = len(all_results)
-        stats['chua_dat_nn'] = sum(1 for sv in all_results if not sv.get('dat_ngoai_ngu', False))
-        stats['chua_dat_th'] = sum(1 for sv in all_results if not sv.get('dat_tin_hoc', False))
-        final_year_codes = ['K63', 'K64', 'K65']
-        stats['nam_cuoi'] = sum(1 for sv in all_results if sv.get('khoa_hoc', '') in final_year_codes and not sv.get('dat_chuan_dau_ra', False))
-
-    if request.method == 'POST':
-        loai_canh_bao = request.POST.get('loai_canh_bao')
-        noi_dung = request.POST.get('noi_dung')
-        gui_email = request.POST.get('gui_email') == 'on'
-
-        if not loai_canh_bao or not noi_dung:
-            messages.error(request, 'Vui lòng chọn đối tượng và nhập nội dung')
-            return redirect('gui_canh_bao')
-
-        students_to_notify = []
-        if loai_canh_bao == 'tat_ca':
-            resp = call_api(request, 'GET', REPORT_SERVICE + 'chua-dat-chuan/?loai=all')
-            if resp and resp.status_code == 200:
-                students_to_notify = resp.json().get('results', [])
-        elif loai_canh_bao == 'nam_cuoi':
-            resp = call_api(request, 'GET', REPORT_SERVICE + 'chua-dat-chuan/?loai=all')
-            if resp and resp.status_code == 200:
-                all_results = resp.json().get('results', [])
-                final_year_codes = ['K63', 'K64', 'K65']
-                students_to_notify = [sv for sv in all_results if sv.get('khoa_hoc', '') in final_year_codes and not sv.get('dat_chuan_dau_ra', False)]
-        elif loai_canh_bao == 'chua_dat_nn':
-            resp = call_api(request, 'GET', REPORT_SERVICE + 'chua-dat-chuan/?loai=nn')
-            if resp and resp.status_code == 200:
-                students_to_notify = resp.json().get('results', [])
-        elif loai_canh_bao == 'chua_dat_th':
-            resp = call_api(request, 'GET', REPORT_SERVICE + 'chua-dat-chuan/?loai=th')
-            if resp and resp.status_code == 200:
-                students_to_notify = resp.json().get('results', [])
-
-        created = 0
-        for sv in students_to_notify:
-            data = {
-                'sinh_vien_id': sv.get('id'),
-                'tieu_de': 'Cảnh báo chưa đạt Chuẩn đầu ra',
-                'noi_dung': noi_dung,
-                'muc_do': 'HIGH'
-            }
-            try:
-                resp = call_api(request, 'POST', NOTIFICATION_SERVICE + 'canhbao/', data=data)
-                if resp and resp.status_code in [200, 201]:
-                    created += 1
-            except:
-                pass
-
-        messages.success(request, f'Đã gửi cảnh báo đến {created} sinh viên')
-        return redirect('danh_sach_canh_bao')
-
-    context = {'stats': stats}
-    return render(request, 'admin/reports/gui_canh_bao.html', context)
-
 
 # ========== VIEW CHO ADMIN: CÁC CHỨC NĂNG BỔ SUNG ==========
 
@@ -2825,7 +2892,7 @@ def cert_list(request):
         'search_query': request.GET.get('q', '')
     })
 
-@admin_required
+@backoffice_required
 def bao_luu_diem_list(request):
     resp = call_api(request, 'GET', EXAM_SERVICE + 'baoluudiem/')
     bao_luus = resp.json() if resp and resp.status_code == 200 else []
@@ -2834,7 +2901,7 @@ def bao_luu_diem_list(request):
         'tong': len(bao_luus)
     })
 
-@admin_required
+@backoffice_required
 def export_chua_dat_chuan(request):
     resp = call_api(request, 'GET', REPORT_SERVICE + 'export-chua-dat-chuan/')
     if resp and resp.status_code == 200:
@@ -3079,7 +3146,7 @@ def cap_nhat_ho_so(request):
     if request.method == 'POST':
         username = request.user.username
         try:
-            resp = requests.get(STUDENT_SERVICE + f'sinhvien/?ma_sv={username}', timeout=5)
+            resp = requests.get(STUDENT_SERVICE + f'sinhvien/?ma_sv={username}', timeout=5, headers=_svc_headers())
             if resp.status_code == 200:
                 students = resp.json()
                 sinh_vien = students[0] if students else None
@@ -3122,17 +3189,6 @@ from users.forms import (
 from users.models import UserActivity, UserProfile as _UserProfile
 
 
-def teacher_required(view_func):
-    """Cho phép admin hoặc teacher."""
-    @wraps(view_func)
-    def _wrapped(request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            return redirect("students:dang_nhap")
-        profile = getattr(request.user, "profile", None)
-        if not profile or profile.role not in ("admin", "teacher"):
-            raise PermissionDenied("Chỉ admin/giảng viên được truy cập")
-        return view_func(request, *args, **kwargs)
-    return _wrapped
 
 
 
@@ -3185,9 +3241,8 @@ def admin_profile(request):
     """Trang profile cho ADMIN — layout DreamLMS."""
     if not request.user.is_authenticated:
         return redirect('students:dang_nhap')
-    profile = getattr(request.user, 'profile', None)
-    if not profile or profile.role != 'admin':
-        # Sinh viên/giảng viên dùng trang hồ sơ của cổng sinh viên
+    if vai_tro(request.user) not in CAN_BO:
+        # Sinh viên dùng trang hồ sơ của cổng sinh viên
         return redirect('students:student_profile')
     context = _get_profile_context(request)
     return render(request, 'admin/profile/index.html', context)

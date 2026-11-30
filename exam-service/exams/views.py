@@ -1,6 +1,8 @@
+import os
 from rest_framework import viewsets
 from rest_framework.decorators import action, api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated  # noqa: F401
+from .authentication import HumgAccessPolicy, service_headers
 from rest_framework.response import Response
 from .models import DIEM_DAT, DotThi, LichSuThi, BaoLuuDiem, tinh_ket_qua_dat
 from .serializers import DotThiSerializer, LichSuThiSerializer, BaoLuuDiemSerializer
@@ -42,7 +44,7 @@ class DotThiViewSet(viewsets.ModelViewSet):
         dot = self.get_object()
         sv_info = {}
         try:
-            resp = requests.get(STUDENT_API + 'sinhvien/', timeout=60)
+            resp = requests.get(STUDENT_API + 'sinhvien/', headers=service_headers(), timeout=60)
             data = resp.json() if resp.status_code == 200 else []
             if isinstance(data, dict):
                 data = data.get('results', [])
@@ -159,13 +161,13 @@ class BaoLuuDiemViewSet(viewsets.ModelViewSet):
         return qs
 
 
-STUDENT_API = 'http://127.0.0.1:8001/api/'
+STUDENT_API = os.getenv('STUDENT_SERVICE_URL', 'http://127.0.0.1:8001/api/')
 
 
 def _build_mssv_map():
     """Lấy toàn bộ MSSV -> id sinh viên trong MỘT lần gọi (thay vì gọi lại cho từng dòng Excel)."""
     try:
-        resp = requests.get(STUDENT_API + 'sinhvien/', timeout=30)
+        resp = requests.get(STUDENT_API + 'sinhvien/', headers=service_headers(), timeout=30)
         if resp.status_code == 200:
             data = resp.json()
             if isinstance(data, dict):
@@ -181,7 +183,7 @@ def _find_sinh_vien_id(mssv, mssv_map):
     if mssv in mssv_map:
         return mssv_map[mssv], None
     try:
-        resp = requests.get(STUDENT_API + 'sinhvien/', params={'ma_sv': mssv}, timeout=5)
+        resp = requests.get(STUDENT_API + 'sinhvien/', params={'ma_sv': mssv}, headers=service_headers(), timeout=5)
         if resp.status_code == 200:
             data = resp.json()
             if isinstance(data, dict):
@@ -208,12 +210,9 @@ def _ensure_students(request, students):
     """Nhờ Student Service tạo các sinh viên còn thiếu (MSSV + họ tên). Trả về {ma_sv: id}."""
     if not students:
         return {}, None
-    headers = {}
-    if request.headers.get('Authorization'):
-        headers['Authorization'] = request.headers['Authorization']
     try:
         resp = requests.post(STUDENT_API + 'ensure-students/', json={'students': students},
-                             headers=headers, timeout=120)
+                             headers=service_headers(), timeout=120)
         if resp.status_code == 200:
             return {str(k): v for k, v in (resp.json().get('map') or {}).items()}, None
         return {}, f'Student Service trả lỗi {resp.status_code}'
@@ -400,12 +399,12 @@ def _run_import(request, kind):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([HumgAccessPolicy])
 def import_exam_scores(request):
     return _run_import(request, 'diem')
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([HumgAccessPolicy])
 def import_exam_schedule(request):
     return _run_import(request, 'lich')

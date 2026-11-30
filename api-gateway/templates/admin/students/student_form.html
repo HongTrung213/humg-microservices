@@ -122,6 +122,24 @@
                                 {% endif %}
                             </div>
 
+                            <div class="row g-2 mb-3">
+                                <div class="col-6"><label for="{{ form.chuong_trinh.id_for_label }}" class="fw-bold small">Chương trình</label>{{ form.chuong_trinh }}</div>
+                                <div class="col-6"><label for="{{ form.he_dao_tao.id_for_label }}" class="fw-bold small">Hệ đào tạo</label>{{ form.he_dao_tao }}</div>
+                            </div>
+                            <fieldset class="border rounded-3 p-3 mb-3">
+                                <legend class="fs-6 fw-bold w-auto px-1 mb-1">Miễn chuẩn đầu ra</legend>
+                                <div class="d-flex flex-wrap gap-3 mb-2">
+                                    <div class="form-check">{{ form.mien_ngoai_ngu }}<label class="form-check-label" for="{{ form.mien_ngoai_ngu.id_for_label }}">Ngoại ngữ</label></div>
+                                    <div class="form-check">{{ form.mien_tin_hoc }}<label class="form-check-label" for="{{ form.mien_tin_hoc.id_for_label }}">CNTT</label></div>
+                                    <div class="form-check">{{ form.da_mien_cdr }}<label class="form-check-label" for="{{ form.da_mien_cdr.id_for_label }}">Cả hai</label></div>
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-7">{{ form.ly_do_mien }}</div>
+                                    <div class="col-5">{{ form.so_qd_mien }}</div>
+                                </div>
+                                <div class="form-text">Ví dụ: có bằng ĐH ngôn ngữ Anh, SV quốc tế học bằng tiếng Anh, văn bằng 2 đã đạt chuẩn (QĐ 2323).</div>
+                            </fieldset>
+
                             <div class="form-group mb-3">
                                 <label for="{{ form.anh_dai_dien.id_for_label }}" class="fw-bold small">Ảnh đại diện</label>
                                 {{ form.anh_dai_dien }}

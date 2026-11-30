@@ -1,0 +1,48 @@
+{% extends 'students/base.html' %}
+{% block title %}Yêu cầu hỗ trợ - Trung tâm Ngoại ngữ – Tin học HUMG{% endblock %}
+{% block content %}
+<section class="student-page-hero">
+    <div class="container">
+        <nav aria-label="Breadcrumb"><ol class="breadcrumb bg-transparent p-0 mb-2">
+            <li class="breadcrumb-item"><a href="{% url 'students:dashboard' %}">Trang của tôi</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Yêu cầu hỗ trợ</li></ol></nav>
+        <h1 class="h2 fw-bold mb-2">Yêu cầu hỗ trợ</h1>
+        <p class="mb-0">Gửi câu hỏi về chứng chỉ, điểm thi, lịch thi, xét miễn chuẩn đầu ra… Trung tâm trả lời ngay tại đây và qua email trường.</p>
+    </div>
+</section>
+<div class="container py-4 py-lg-5">
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <form method="post" enctype="multipart/form-data" class="hu-panel">
+                {% csrf_token %}
+                <div class="hu-panel-head"><span class="hu-panel-icon"><i class="fa-regular fa-paper-plane"></i></span><div><h2>Gửi yêu cầu mới</h2><p>{{ sinh_vien.ho_ten }} · {{ sinh_vien.ma_sv }}</p></div></div>
+                <div class="hu-panel-body">
+                    <div class="mb-3"><label class="form-label" for="ycLoai">Loại yêu cầu</label>
+                        <select id="ycLoai" name="loai" class="form-select">{% for c, l in loai_choices %}<option value="{{ c }}" {% if loai_chon == c %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+                    <div class="mb-3"><label class="form-label" for="ycTd">Tiêu đề *</label><input id="ycTd" name="tieu_de" class="form-control" maxlength="200" required></div>
+                    <div class="mb-3"><label class="form-label" for="ycNd">Nội dung *</label><textarea id="ycNd" name="noi_dung" rows="6" class="form-control" required placeholder="Mô tả cụ thể: đợt thi, số chứng chỉ, ngày thi…"></textarea></div>
+                    <div class="mb-3"><label class="form-label" for="ycTep">Tệp đính kèm (không bắt buộc)</label><input id="ycTep" type="file" name="tep_dinh_kem" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.zip">
+                        <div class="form-text">PDF, ảnh, Word, Excel, ZIP – tối đa 10 MB.</div></div>
+                    <button class="btn btn-primary w-100" type="submit"><i class="fa-regular fa-paper-plane"></i> Gửi yêu cầu</button>
+                </div>
+            </form>
+        </div>
+        <div class="col-lg-7">
+            <div class="hu-panel">
+                <div class="hu-panel-head"><span class="hu-panel-icon"><i class="fa-regular fa-rectangle-list"></i></span><div><h2>Yêu cầu của tôi</h2></div>
+                    <div class="hu-panel-actions"><span class="hu-pill">{{ ds|length }} yêu cầu</span></div></div>
+                <div class="hu-panel-body">
+                    {% for y in ds %}
+                    <a href="{% url 'students:yeu_cau_chi_tiet' y.id %}" class="d-block border rounded-3 p-3 mb-2 text-decoration-none">
+                        <div class="d-flex justify-content-between gap-2"><strong>#{{ y.id }} · {{ y.tieu_de }}</strong><span class="badge-status badge-{{ y.tone }}">{{ y.trang_thai_display }}</span></div>
+                        <div class="small text-muted">{{ y.loai_display }} · gửi {{ y.created_at|date:"d/m/Y H:i" }}{% if y.so_phan_hoi %} · {{ y.so_phan_hoi }} phản hồi{% endif %}</div>
+                    </a>
+                    {% empty %}
+                    <div class="hu-empty"><i class="fa-regular fa-comments"></i><p>Bạn chưa gửi yêu cầu nào.</p></div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

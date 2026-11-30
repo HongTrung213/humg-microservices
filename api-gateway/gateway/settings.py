@@ -46,6 +46,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'gateway.audit.AuditLogMiddleware',
 ]
 
 ROOT_URLCONF = 'gateway.urls'
@@ -61,6 +62,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'gateway.access.context',
             ],
             'libraries': {
                 'avatar_filters': 'gateway.templatetags.avatar_filters',
@@ -123,7 +125,7 @@ SIMPLE_JWT = {
 }
 
 # ThÃªm vÃ o cuá»‘i file settings.py
-CSRF_TRUSTED_ORIGINS = ['http://localhost:8000']
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.getenv('CSRF_TRUSTED_ORIGINS', 'http://localhost:8000,http://127.0.0.1:8000').split(',') if o.strip()]
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [
     BASE_DIR / 'static',
@@ -147,16 +149,23 @@ STORAGES = {
 
 # MEDIA FILES
 MEDIA_URL = '/media/'
-MEDIA_ROOT = Path(r'D:\CODE\humg-microservices\_media')
+MEDIA_ROOT = Path(os.getenv('MEDIA_ROOT', str(BASE_DIR.parent / '_media')))
 AUTHENTICATION_BACKENDS = (
-    'social_core.backends.microsoft.MicrosoftOAuth2',
+    'gateway.ms_auth.HumgMicrosoftOAuth2',
     'django.contrib.auth.backends.ModelBackend',
 )
-# ===== MICROSOFT OAUTH2 CONFIG =====
-# L?y Client ID và Secret t? Azure AD App Registration
-SOCIAL_AUTH_MICROSOFT_GRAPH_KEY = 'your-client-id'
-SOCIAL_AUTH_MICROSOFT_GRAPH_SECRET = 'your-client-secret'
-SOCIAL_AUTH_MICROSOFT_GRAPH_WHITELISTED_DOMAINS = ['student.humg.edu.vn', 'humg.edu.vn']
+# ===== ĐĂNG NHẬP MICROSOFT 365 (xem gateway/ms_auth.py) =====
+SOCIAL_AUTH_MICROSOFT_GRAPH_KEY = os.getenv('MS_CLIENT_ID', '')
+SOCIAL_AUTH_MICROSOFT_GRAPH_SECRET = os.getenv('MS_CLIENT_SECRET', '')
+SOCIAL_AUTH_MICROSOFT_GRAPH_WHITELISTED_DOMAINS = [
+    d.strip() for d in (os.getenv('MS_STUDENT_DOMAIN', 'student.humg.edu.vn') + ',' +
+                        os.getenv('MS_STAFF_DOMAINS', 'humg.edu.vn')).split(',') if d.strip()]
+SOCIAL_AUTH_REDIRECT_IS_HTTPS = os.getenv('SOCIAL_AUTH_REDIRECT_IS_HTTPS', 'False') == 'True'
+SOCIAL_AUTH_LOGIN_REDIRECT_URL = '/sau-dang-nhap/'
+SOCIAL_AUTH_LOGIN_ERROR_URL = '/dang-nhap/'
+SOCIAL_AUTH_RAISE_EXCEPTIONS = False
+SOCIAL_AUTH_PROTECTED_USER_FIELDS = ['username', 'email', 'first_name', 'last_name']
+SOCIAL_AUTH_CLEAN_USERNAMES = False
 
 LOGIN_URL = '/dang-nhap/'
 LOGIN_REDIRECT_URL = '/dashboard/'
@@ -167,11 +176,13 @@ SOCIAL_AUTH_PIPELINE = (
     'social_core.pipeline.social_auth.social_uid',
     'social_core.pipeline.social_auth.auth_allowed',
     'social_core.pipeline.social_auth.social_user',
+    'gateway.ms_auth.phan_loai_tai_khoan',
     'social_core.pipeline.user.get_username',
     'social_core.pipeline.user.create_user',
     'social_core.pipeline.social_auth.associate_user',
     'social_core.pipeline.social_auth.load_extra_data',
     'social_core.pipeline.user.user_details',
+    'gateway.ms_auth.dong_bo_ho_so',
 )
 
 LOGGING = {
@@ -227,3 +238,9 @@ SESSION_COOKIE_SECURE = not DEBUG
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
 CSRF_TRUSTED_ORIGINS = os.getenv('CSRF_TRUSTED_ORIGINS', 'http://localhost:8000').split(',')
+
+# Chạy test nhanh không cần PostgreSQL:  DJANGO_TEST_SQLITE=1 python manage.py test
+if os.getenv('DJANGO_TEST_SQLITE') == '1':
+    DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}}
+    STORAGES = {'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+                'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}}

@@ -2,14 +2,17 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.views import TokenRefreshView
+from .token_api import HumgTokenView
 from . import views as gateway_views
+from . import cdr_views
+from . import support_views
 from django.shortcuts import redirect
 
 # app_name = 'manager'  # removed: root URLconf khong dung namespace
 urlpatterns = [
     # JWT
-    path('api/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('api/token/', HumgTokenView.as_view(), name='token_obtain_pair'),
     path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('api/users/', include('users.urls')),
     path('api/', include('proxy.urls')),
@@ -26,6 +29,7 @@ urlpatterns = [
     path('admin/students/<int:student_id>/delete/', gateway_views.student_delete, name='student_delete'),
     path('admin/students/<int:student_id>/edit/', gateway_views.student_edit, name='student_edit'),
     path('admin/students/import/', gateway_views.import_excel_student, name='import_excel_student'),
+    path('admin/students/import/mau.xlsx', gateway_views.mau_import_sinh_vien, name='mau_import_sinh_vien'),
 
     # Qu?n lý khoa, ngành
     path('admin/khoa/', gateway_views.khoa_list, name='khoa_list'),
@@ -44,13 +48,14 @@ urlpatterns = [
     path('admin/chungchi/<int:pk>/delete/', gateway_views.chungchi_delete, name='chungchi_delete'),
 
     # Tiêu chí CÐR
-    path('admin/tieu-chi/', gateway_views.tieu_chi_list, name='tieu_chi_list'),
+    path('admin/tieu-chi/', cdr_views.tieu_chi_list, name='tieu_chi_list'),
 
     # Qu?n lý d?t thi
     path('admin/dot-thi/', gateway_views.dot_thi_list, name='dot_thi_list'),
     path('admin/dot-thi/create/', gateway_views.dot_thi_create, name='dot_thi_create'),
     path('admin/dot-thi/<int:pk>/', gateway_views.dot_thi_detail, name='dot_thi_detail'),
     path('admin/dot-thi/<int:pk>/tinh-lai/', gateway_views.dot_thi_tinh_lai, name='dot_thi_tinh_lai'),
+    path('admin/dot-thi/<int:pk>/qd-cong-nhan/', gateway_views.dot_thi_qd_cong_nhan, name='dot_thi_qd_cong_nhan'),
     path('admin/dot-thi/<int:pk>/import/<str:kind>/', gateway_views.dot_thi_import, name='dot_thi_import'),
 
     # Import Excel
@@ -101,9 +106,20 @@ urlpatterns = [
     path('admin/groups/<int:pk>/edit/', gateway_views.group_edit, name='group_edit'),
 
     # Các báo cáo & ch?c nang khác
-    path('admin/phan-loai-sinh-vien/', gateway_views.phan_loai_sinh_vien, name='phan_loai_sinh_vien'),
-    path('admin/danh-sach-canh-bao/', gateway_views.danh_sach_canh_bao, name='danh_sach_canh_bao'),
-    path('admin/gui-canh-bao/', gateway_views.gui_canh_bao, name='gui_canh_bao'),
+    path('admin/phan-loai-sinh-vien/', cdr_views.phan_loai_sinh_vien, name='phan_loai_sinh_vien'),
+    path('admin/danh-sach-canh-bao/', cdr_views.danh_sach_canh_bao, name='danh_sach_canh_bao'),
+    path('admin/gui-canh-bao/', cdr_views.gui_canh_bao, name='gui_canh_bao'),
+    path('admin/canh-bao/cau-hinh/', cdr_views.canh_bao_cau_hinh, name='canh_bao_cau_hinh'),
+    path('admin/canh-bao/lich-su/', cdr_views.canh_bao_lich_su, name='canh_bao_lich_su'),
+    path('admin/bao-cao-cdr/', cdr_views.bao_cao_cdr, name='bao_cao_cdr'),
+    path('admin/xet-tot-nghiep/', cdr_views.xet_tot_nghiep, name='xet_tot_nghiep'),
+    path('admin/bao-cao/xuat/<str:loai>/', cdr_views.export_bao_cao, name='export_bao_cao'),
+    path('admin/students/<int:student_id>/tu-van/', cdr_views.ghi_chu_tu_van, name='ghi_chu_tu_van'),
+    path('admin/nhat-ky/', cdr_views.nhat_ky, name='nhat_ky'),
+    path('admin/yeu-cau/', support_views.yeu_cau_list, name='yeu_cau_list'),
+    path('admin/yeu-cau/<int:pk>/', support_views.yeu_cau_chi_tiet, name='yeu_cau_chi_tiet'),
+    path('admin/yeu-cau/<int:pk>/tep/', support_views.yeu_cau_tep, name='yeu_cau_tep'),
+    path('admin/yeu-cau/<int:pk>/tep/<int:ph_id>/', support_views.yeu_cau_tep, name='yeu_cau_tep_ph'),
     path('admin/bao-luu/', gateway_views.bao_luu_diem_list, name='bao_luu_diem_list'),
     path('admin/certificates/', gateway_views.cert_list, name='cert_list'),
     path('admin/classes/registration/', gateway_views.registration_list, name='registration_list'),
@@ -116,6 +132,7 @@ urlpatterns = [
     # Portal students
     path('', include('gateway.portal_urls')),
     path('oauth/', include('social_django.urls', namespace='social')),
+    path('sau-dang-nhap/', gateway_views.sau_dang_nhap, name='sau_dang_nhap'),
 
     # C?p nh?t h? so (portal)
     path('cap-nhat-ho-so/', gateway_views.cap_nhat_ho_so, name='cap_nhat_ho_so'),

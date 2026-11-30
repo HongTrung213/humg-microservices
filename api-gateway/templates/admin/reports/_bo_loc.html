@@ -1,0 +1,23 @@
+{# Bộ lọc sinh viên dùng chung. Biến: khoas, khoa_hocs, loc, an (danh sách trường ẩn), them (block thêm) #}
+<form method="get" class="cdr-filter" role="search" aria-label="Lọc sinh viên">
+    {% for k, v in giu_lai.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <input type="search" name="search" value="{{ loc.search }}" class="form-control form-control-sm" placeholder="MSSV, họ tên, lớp…" aria-label="Tìm sinh viên">
+    {% if vai_tro != 'khoa' and vai_tro != 'teacher' %}
+    <select name="khoa_id" class="form-select form-select-sm" aria-label="Khoa">
+        <option value="">Tất cả khoa</option>
+        {% for k in khoas %}<option value="{{ k.id }}" {% if loc.khoa_id == k.id|stringformat:"s" %}selected{% endif %}>{{ k.ten_khoa }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <select name="khoa_hoc" class="form-select form-select-sm" aria-label="Khóa">
+        <option value="">Mọi khóa</option>
+        {% for kh in khoa_hocs %}<option value="{{ kh }}" {% if loc.khoa_hoc == kh %}selected{% endif %}>{{ kh }}</option>{% endfor %}
+    </select>
+    <input type="text" name="lop" value="{{ loc.lop }}" class="form-control form-control-sm" placeholder="Lớp" aria-label="Lớp" style="max-width:130px">
+    <select name="chuong_trinh" class="form-select form-select-sm" aria-label="Chương trình">
+        <option value="">Mọi chương trình</option>
+        {% for c, l in chuong_trinh_choices %}<option value="{{ c }}" {% if loc.chuong_trinh == c %}selected{% endif %}>{{ l }}</option>{% endfor %}
+    </select>
+    {{ them|default:"" }}
+    <button class="btn btn-primary btn-sm" type="submit"><i class="feather-filter"></i> Lọc</button>
+    <a href="{{ request.path }}" class="btn btn-outline-secondary btn-sm">Bỏ lọc</a>
+</form>

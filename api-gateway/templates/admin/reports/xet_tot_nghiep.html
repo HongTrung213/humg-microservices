@@ -1,0 +1,39 @@
+{% extends "admin/base.html" %}
+{% block title %}Rà soát điều kiện CĐR xét tốt nghiệp{% endblock %}
+{% block page_title %}<i class="fas fa-user-graduate"></i>Rà soát điều kiện chuẩn đầu ra (giao đồ án / xét tốt nghiệp){% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Xét điều kiện CĐR</li>{% endblock %}
+{% block page_actions %}
+<a href="{% url 'export_bao_cao' 'xet-tot-nghiep' %}?{{ qs }}" class="btn btn-primary"><i class="fa-solid fa-file-excel"></i> Xuất Excel (đủ / chưa đủ)</a>
+{% endblock %}
+{% block content %}
+<p class="text-muted">Mặc định lấy sinh viên <b>năm cuối trở lên</b>; chọn khóa hoặc lớp để rà soát cả lớp. Sinh viên phải đạt chuẩn đầu ra trước khi nhận Đồ án/Khóa luận tốt nghiệp (QĐ 2323).</p>
+<div class="hu-mini-stats">
+    <a class="text-decoration-none" href="?{{ qs }}&trang_thai="><div><strong>{{ tong }}</strong><span>Sinh viên rà soát</span></div></a>
+    <a class="text-decoration-none" href="?{{ qs }}&trang_thai=du"><div class="is-green"><strong>{{ du }}</strong><span>Đủ điều kiện CĐR</span></div></a>
+    <a class="text-decoration-none" href="?{{ qs }}&trang_thai=chua"><div class="is-red"><strong>{{ chua }}</strong><span>Chưa đủ điều kiện</span></div></a>
+</div>
+<div class="card">
+    <div class="card-header d-block">{% include "admin/reports/_bo_loc.html" %}</div>
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr><th>Sinh viên</th><th>Lớp / Khóa</th><th>Bậc NN YC</th><th>Ngoại ngữ</th><th>CNTT</th><th>Kết luận</th><th></th></tr></thead>
+            <tbody>
+            {% for r in page %}
+            <tr>
+                <td><strong>{{ r.ho_ten }}</strong><div class="small text-muted">{{ r.ma_sv }} · {{ r.ten_nganh|default:r.ten_khoa|default:"—" }}</div></td>
+                <td>{{ r.lop|default:"—" }}<div class="small text-muted">{{ r.khoa_hoc }}</div></td>
+                <td class="text-center">{{ r.bac_yeu_cau_ngoai_ngu }}</td>
+                {% include "admin/reports/_cdr_cells.html" %}
+                <td>{% if r.dat_chuan_dau_ra %}<span class="badge-status badge-success">Đủ điều kiện</span>{% else %}<span class="badge-status badge-danger">Chưa đủ</span>{% endif %}</td>
+                <td class="text-end"><a href="{% url 'student_detail' r.id %}" class="btn btn-info btn-sm" aria-label="Chi tiết {{ r.ho_ten }}"><i class="feather-eye"></i></a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7"><div class="empty-state"><i class="feather-users"></i><strong>Không có sinh viên</strong>Chọn khóa / lớp cần rà soát.</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include "admin/reports/_phan_trang.html" %}
+    </div>
+</div>
+{% endblock %}

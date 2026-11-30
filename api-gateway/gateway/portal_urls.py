@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views as gateway_views
+from . import support_views
 
 app_name = 'students'
 
@@ -30,6 +31,12 @@ urlpatterns = [
 
     # Lịch thi
     path('lich-thi/', gateway_views.lich_thi, name='lich_thi'),
+
+    # Yêu cầu hỗ trợ
+    path('yeu-cau-ho-tro/', support_views.yeu_cau_ho_tro, name='yeu_cau_ho_tro'),
+    path('yeu-cau-ho-tro/<int:pk>/', support_views.yeu_cau_chi_tiet_sv, name='yeu_cau_chi_tiet'),
+    path('yeu-cau-ho-tro/<int:pk>/tep/', support_views.yeu_cau_tep_sv, name='yeu_cau_tep'),
+    path('yeu-cau-ho-tro/<int:pk>/tep/<int:ph_id>/', support_views.yeu_cau_tep_sv, name='yeu_cau_tep_ph'),
 
     # Profile
     path('dashboard/profile/', gateway_views.student_profile, name='student_profile'),
