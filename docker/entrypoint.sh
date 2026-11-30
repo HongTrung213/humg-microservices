@@ -15,6 +15,8 @@ if [ "${RUN_MIGRATE:-1}" = "1" ]; then
   python manage.py migrate --noinput
 fi
 if [ "$SERVICE_DIR" = "api-gateway" ]; then
+  # Không khởi động khi SECRET_KEY / JWT_SIGNING_KEY còn là giá trị mặc định / mẫu (xem users/checks.py)
+  python manage.py check --deploy --fail-level ERROR
   python manage.py collectstatic --noinput -v 0
 fi
 

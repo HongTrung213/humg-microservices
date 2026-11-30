@@ -22,6 +22,13 @@ class DanhMucViewSet(viewsets.ModelViewSet):
         return qs
 
 
+def _xem_ban_nhap(request):
+    """Chỉ cán bộ (trang quản trị CMS) thấy bài chưa xuất bản / văn bản đã ẩn. Khách và cổng thông tin
+    (Gateway gọi bằng token dịch vụ) chỉ thấy nội dung đang công khai."""
+    from .authentication import STAFF_ROLES
+    return (getattr(getattr(request, 'user', None), 'role', '') or '') in STAFF_ROLES
+
+
 class BaiVietViewSet(viewsets.ModelViewSet):
     # ✅ BẮT BUỘC
     queryset = BaiViet.objects.select_related('category').all()
@@ -29,6 +36,8 @@ class BaiVietViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
+        if not _xem_ban_nhap(self.request):
+            qs = qs.filter(is_published=True)
         slug = self.request.query_params.get('slug')
         if slug:
             qs = qs.filter(slug=slug)
@@ -58,7 +67,7 @@ class VanBanQuyCheViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        if not (self.request.user and self.request.user.is_authenticated):
+        if not _xem_ban_nhap(self.request):
             qs = qs.filter(is_active=True)
         slug = self.request.query_params.get('slug')
         if slug:

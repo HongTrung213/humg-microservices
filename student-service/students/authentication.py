@@ -119,3 +119,43 @@ def service_headers(extra=None):
     if extra:
         headers.update(extra)
     return headers
+
+
+# ---------- Phạm vi dữ liệu ở các service KHÔNG có bảng sinh viên (điểm thi, chứng chỉ, cảnh báo, lớp bồi dưỡng) ----------
+_PV_CACHE = {}
+PV_CACHE_GIAY = 300
+
+
+def _student_api():
+    import os
+    base = os.getenv('STUDENT_SERVICE_URL', 'http://127.0.0.1:8001/api/').rstrip('/')
+    return base if base.endswith('/api') else base + '/api'
+
+
+def sinh_vien_ids_trong_pham_vi(request):
+    """None = toàn trường (admin, staff, phong_dt, ctsv, service). Cán bộ khoa / CVHT: tập id SV trong phạm vi,
+    hỏi Student Service bằng CHÍNH token của người gọi. Lỗi kết nối -> tập rỗng (chặn, không mở)."""
+    user = getattr(request, 'user', None)
+    pv = pham_vi(user)
+    if not pv:
+        return None
+    key = (getattr(user, 'role', ''), pv.get('khoa_id'), tuple(sorted(pv.get('lops', []))))
+    hit = _PV_CACHE.get(key)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    ids = set()
+    try:
+        import requests
+        r = requests.get(_student_api() + '/sinhvien/pham-vi-ids/', timeout=20,
+                         headers={'Authorization': request.headers.get('Authorization', '')})
+        if r.status_code == 200:
+            ids = {int(i) for i in r.json().get('ids', [])}
+    except Exception:
+        ids = set()
+    _PV_CACHE[key] = (time.time() + PV_CACHE_GIAY, ids)
+    return ids
+
+
+def loc_theo_pham_vi(qs, request, field='sinh_vien_id'):
+    ids = sinh_vien_ids_trong_pham_vi(request)
+    return qs if ids is None else qs.filter(**{f'{field}__in': ids})

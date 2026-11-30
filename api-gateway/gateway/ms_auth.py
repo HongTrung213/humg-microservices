@@ -25,7 +25,10 @@ try:                                   # social-auth-core >= 7
 except ImportError:                    # bản cũ
     from social_core.exceptions import AuthForbidden
 
-TENANT = os.getenv('MS_TENANT_ID', '').strip() or 'organizations'
+# BẮT BUỘC tenant của trường: để trống (hoặc organizations/common) thì mọi tổ chức dùng Microsoft đều đăng nhập được,
+# kết hợp thuộc tính mail do quản trị tổ chức khác tự đặt -> giả danh SV / cán bộ (lỗ hổng "nOAuth"). Khi đó tắt đăng nhập M365.
+_TENANT_RAW = os.getenv('MS_TENANT_ID', '').strip()
+TENANT = _TENANT_RAW if _TENANT_RAW.lower() not in ('', 'organizations', 'common', 'consumers') else ''
 STUDENT_DOMAIN = os.getenv('MS_STUDENT_DOMAIN', 'student.humg.edu.vn').lower()
 STAFF_DOMAINS = [d.strip().lower() for d in os.getenv('MS_STAFF_DOMAINS', 'humg.edu.vn').split(',') if d.strip()]
 
@@ -33,8 +36,13 @@ STAFF_DOMAINS = [d.strip().lower() for d in os.getenv('MS_STAFF_DOMAINS', 'humg.
 class HumgMicrosoftOAuth2(MicrosoftOAuth2):
     """Microsoft Graph giới hạn theo tenant của trường (không dùng endpoint /common)."""
     name = 'microsoft-graph'
-    AUTHORIZATION_URL = f'https://login.microsoftonline.com/{TENANT}/oauth2/v2.0/authorize'
-    ACCESS_TOKEN_URL = f'https://login.microsoftonline.com/{TENANT}/oauth2/v2.0/token'
+    AUTHORIZATION_URL = f'https://login.microsoftonline.com/{TENANT or "invalid-tenant"}/oauth2/v2.0/authorize'
+    ACCESS_TOKEN_URL = f'https://login.microsoftonline.com/{TENANT or "invalid-tenant"}/oauth2/v2.0/token'
+
+    def get_user_details(self, response):
+        details = super().get_user_details(response)
+        details['email'] = _email(details, response)      # dùng UPN cho cả bước kiểm tra domain của social-auth
+        return details
 
     def user_data(self, access_token, *args, **kwargs):
         return self.get_json(
@@ -46,11 +54,16 @@ class HumgMicrosoftOAuth2(MicrosoftOAuth2):
 
 
 def ms_configured():
-    return bool(os.getenv('MS_CLIENT_ID') and os.getenv('MS_CLIENT_SECRET'))
+    return bool(os.getenv('MS_CLIENT_ID') and os.getenv('MS_CLIENT_SECRET') and TENANT)
 
 
 def _email(details, response):
-    return (details.get('email') or response.get('mail') or response.get('userPrincipalName') or '').strip().lower()
+    """Định danh = userPrincipalName (tên đăng nhập M365, luôn thuộc domain đã xác minh của tenant).
+    KHÔNG dùng thuộc tính mail / claim email: có thể bị đặt tuỳ ý, không được Microsoft xác minh."""
+    upn = (response.get('userPrincipalName') or '').strip().lower()
+    if '#ext#' in upn:                     # tài khoản khách (B2B) mời từ tổ chức khác
+        return ''
+    return upn
 
 
 def mssv_tu_email(email, response=None):
@@ -64,6 +77,8 @@ def mssv_tu_email(email, response=None):
 
 def phan_loai_tai_khoan(backend, details, response, user=None, *args, **kwargs):
     """Bước pipeline: xác định SV / cán bộ, chặn tài khoản không hợp lệ."""
+    if not TENANT:
+        raise AuthForbidden(backend, 'Đăng nhập Microsoft 365 chưa được cấu hình (thiếu MS_TENANT_ID).')
     email = _email(details, response)
     domain = email.rsplit('@', 1)[-1] if '@' in email else ''
     if domain == STUDENT_DOMAIN:
@@ -75,6 +90,9 @@ def phan_loai_tai_khoan(backend, details, response, user=None, *args, **kwargs):
         if user is None:
             existing = User.objects.filter(username=mssv).first()
             if existing:
+                from .access import vai_tro
+                if not existing.is_active or vai_tro(existing) != 'student':
+                    raise AuthForbidden(backend, 'Tài khoản này không phải tài khoản sinh viên. Liên hệ quản trị.')
                 out['user'] = existing
         return out
     if domain in STAFF_DOMAINS:
@@ -84,7 +102,7 @@ def phan_loai_tai_khoan(backend, details, response, user=None, *args, **kwargs):
         if not existing:
             raise AuthForbidden(backend, 'Tài khoản cán bộ chưa được cấp quyền trên hệ thống. Liên hệ quản trị.')
         return {'user': existing, 'la_sinh_vien': False}
-    raise AuthForbidden(backend, 'Chỉ chấp nhận email của Trường Đại học Mỏ - Địa chất.')
+    raise AuthForbidden(backend, 'Chỉ chấp nhận tài khoản Microsoft 365 của Trường Đại học Mỏ - Địa chất.')
 
 
 def dong_bo_ho_so(strategy, backend, user=None, response=None, details=None, la_sinh_vien=False, ma_sv='', is_new=False,

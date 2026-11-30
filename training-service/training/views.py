@@ -11,6 +11,7 @@ from django.db import IntegrityError
 from .models import LopBoiDuong, DangKyLop, LichHoc
 from .serializers import LopBoiDuongSerializer, DangKyLopSerializer, LichHocSerializer
 from .authentication import service_headers
+from .authentication import loc_theo_pham_vi
 
 
 class LopBoiDuongViewSet(viewsets.ModelViewSet):
@@ -277,7 +278,7 @@ class DangKyLopViewSet(viewsets.ModelViewSet):
     serializer_class = DangKyLopSerializer
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = loc_theo_pham_vi(super().get_queryset(), self.request)
         params = self.request.query_params
         for field in ('sinh_vien_id', 'lop'):
             value = params.get(field)

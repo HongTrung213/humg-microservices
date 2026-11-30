@@ -69,6 +69,19 @@ def _du_lieu_chung_chi(request, sinh_vien_id, trang_thai='CHO'):
     return data, files
 
 
+def _loi_file(request):
+    """Kiểm tra nhanh file minh chứng trước khi gửi (Certificate Service kiểm tra lại cả nội dung)."""
+    import os
+    f = request.FILES.get('file_minh_chung')
+    if not f:
+        return ''
+    if os.path.splitext(f.name)[1].lower() not in ('.jpg', '.jpeg', '.png', '.webp', '.pdf'):
+        return 'Chỉ nhận ảnh JPG, PNG, WEBP hoặc file PDF.'
+    if f.size > 10 * 1024 * 1024:
+        return 'File tối đa 10 MB.'
+    return ''
+
+
 def _danh_muc(khoa=None):
     url = CERT_SERVICE + 'danhmuc/?is_active=true' + (f'&khoa={khoa}' if khoa else '')
     ds = _cached_get_json(url, ttl=300) or []
@@ -92,6 +105,10 @@ def nop_chung_chi(request):
         messages.error(request, 'Tài khoản chưa gắn hồ sơ sinh viên.')
         return redirect('students:dashboard')
     if request.method == 'POST':
+        loi = _loi_file(request)
+        if loi:
+            messages.error(request, loi)
+            return redirect('students:nop_chung_chi')
         data, files = _du_lieu_chung_chi(request, sv['id'])
         if not data['so_chung_chi'] or not data['danh_muc_id'] or not data['ngay_cap'] or not files:
             messages.error(request, 'Vui lòng chọn loại chứng chỉ, nhập số hiệu, ngày cấp và tải ảnh/bản scan chứng chỉ.')
@@ -140,11 +157,8 @@ def cert_file_sv(request, pk):
 
 
 def _proxy(resp):
-    if resp is None or resp.status_code != 200:
-        raise Http404
-    out = HttpResponse(resp.content, content_type=resp.headers.get('Content-Type', 'application/octet-stream'))
-    out['Content-Disposition'] = resp.headers.get('Content-Disposition', 'inline')
-    return out
+    from .security import tra_file_an_toan
+    return tra_file_an_toan(resp, inline_ok=True)
 
 
 # ---------------------------------------------------------------- QUẢN TRỊ
@@ -218,7 +232,8 @@ def cert_list(request):
 def verify_certificate(request, pk):
     action = request.POST.get('action')
     ghi_chu = request.POST.get('ghi_chu', '').strip()
-    back = request.POST.get('next') or reverse('cert_list')
+    from .security import url_an_toan
+    back = url_an_toan(request, request.POST.get('next'), reverse('cert_list'))
     if action == 'approve':
         hinh_thuc = request.POST.get('hinh_thuc_xac_thuc', '')
         if hinh_thuc not in dict(XAC_THUC):

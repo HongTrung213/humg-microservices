@@ -8,6 +8,7 @@ from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from .models import DanhMucChungChi, ChungChi
 from .serializers import DanhMucChungChiSerializer, ChungChiSerializer
+from .authentication import loc_theo_pham_vi
 
 
 class DanhMucChungChiViewSet(viewsets.ModelViewSet):
@@ -36,8 +37,8 @@ class ChungChiViewSet(viewsets.ModelViewSet):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_queryset(self):
-        """Filter theo query params: sinh_vien_id, trang_thai, danh_muc."""
-        qs = super().get_queryset()
+        """Filter theo query params: sinh_vien_id, trang_thai, danh_muc. Cán bộ khoa / CVHT chỉ thấy SV trong phạm vi."""
+        qs = loc_theo_pham_vi(super().get_queryset(), self.request)
 
         sinh_vien_id = self.request.query_params.get('sinh_vien_id')
         if sinh_vien_id:
@@ -63,4 +64,9 @@ class ChungChiViewSet(viewsets.ModelViewSet):
         except (FileNotFoundError, ValueError):
             raise Http404
         name = os.path.basename(cc.file_minh_chung.name)
-        return FileResponse(fh, filename=name, content_type=mimetypes.guess_type(name)[0] or 'application/octet-stream')
+        ctype = mimetypes.guess_type(name)[0] or 'application/octet-stream'
+        inline = ctype in ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')
+        resp = FileResponse(fh, filename=name, as_attachment=not inline,
+                            content_type=ctype if inline else 'application/octet-stream')
+        resp['X-Content-Type-Options'] = 'nosniff'
+        return resp

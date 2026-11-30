@@ -80,7 +80,11 @@ Phạm vi khoa/lớp nằm trong JWT; Student Service và Report Service tự l�
 - **Tạm khoá**: sai 5 lần trong 15 phút → tài khoản bị khoá 15 phút (20 lần / IP); áp dụng cả `/api/token/`.
   Mọi lần đăng nhập sai / bị khoá / đặt lại mật khẩu được ghi ở *Nhật ký hệ thống*.
 - **Quyền**: sinh viên chỉ thao tác dữ liệu của mình qua các trang Gateway (xoá chứng chỉ: chỉ chứng chỉ của mình,
-  đang chờ duyệt). API chuyển tiếp `/api/<service>/...` chỉ dành cho cán bộ.
+  đang chờ duyệt). API chuyển tiếp `/api/<service>/...` chỉ dành cho cán bộ. Cán bộ khoa / CVHT chỉ thấy sinh viên
+  trong phạm vi ở mọi service. Chi tiết và bảng vai trò: `docs/PHAN_QUYEN_VA_BAO_MAT.md`.
+- **Khoá bí mật**: `SECRET_KEY`, `JWT_SIGNING_KEY` còn là giá trị mặc định thì `runserver` cảnh báo `humg.W001`,
+  `python manage.py check --deploy` báo lỗi `humg.E001` và Docker không khởi động Gateway.
+- **Microsoft 365**: bắt buộc `MS_TENANT_ID`; thiếu thì nút đăng nhập M365 tự ẩn.
 
 ## 5. Sao lưu – khôi phục
 
@@ -91,7 +95,7 @@ Phạm vi khoa/lớp nằm trong JWT; Student Service và Report Service tự l�
 ## 6. Kiểm thử
 
 ```bash
-./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 77 kiểm thử, SQLite trong bộ nhớ
+./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 97 kiểm thử, SQLite trong bộ nhớ
 python tests/integration_test.py --admin admin:MATKHAU --sv MSSV:MATKHAU     # tích hợp trên hệ thống đang chạy
 python tests/perf_test.py --admin admin:MATKHAU --users 20 --rounds 3         # hiệu năng (p50/p95)
 ```

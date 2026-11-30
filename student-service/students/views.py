@@ -1,5 +1,5 @@
 from rest_framework import serializers, viewsets
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated  # noqa: F401
 from .authentication import HumgAccessPolicy, pham_vi, service_headers  # noqa: F401
 from . import cdr_engine
@@ -36,6 +36,12 @@ class SinhVienViewSet(viewsets.ModelViewSet):
     # ✅ Cần queryset cho DRF router
     queryset = SinhVien.objects.all()
     serializer_class = SinhVienSerializer
+
+    @action(detail=False, methods=['get'], url_path='pham-vi-ids')
+    def pham_vi_ids(self, request):
+        """Danh sách id sinh viên trong phạm vi của người gọi (các service khác dùng để lọc theo khoa / lớp)."""
+        ids = list(_ap_dung_pham_vi(SinhVien.objects.all(), request.user).values_list('id', flat=True))
+        return Response({'ids': ids, 'tong': len(ids)})
 
     def get_queryset(self):
         qs = _ap_dung_pham_vi(SinhVien.objects.select_related('khoa', 'nganh').all(), self.request.user)
@@ -374,8 +380,27 @@ class GhiChuTuVanViewSet(viewsets.ModelViewSet):
         if not _ap_dung_pham_vi(SinhVien.objects.filter(id=sv.id), self.request.user).exists():
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied('Sinh viên ngoài phạm vi phụ trách.')
-        serializer.save(nguoi_tao=self.request.data.get('nguoi_tao') or self.request.user.username,
-                        vai_tro=self.request.user.role)
+        u = self.request.user
+        # Tên hiển thị do Gateway gửi kèm; tài khoản thực hiện luôn lấy từ token (không giả mạo được)
+        ten = (self.request.data.get('nguoi_tao') or '').strip()
+        nguoi_tao = f'{ten} ({u.username})' if ten and ten != u.username else u.username
+        serializer.save(nguoi_tao=nguoi_tao[:150], vai_tro=u.role)
+
+    def _chi_cua_minh(self, obj):
+        u = self.request.user
+        if getattr(u, 'role', '') in ('admin', 'staff', 'service'):
+            return
+        if not (obj.nguoi_tao == u.username or obj.nguoi_tao.endswith(f'({u.username})')):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('Chỉ sửa / xoá được ý kiến tư vấn do chính mình ghi.')
+
+    def perform_update(self, serializer):
+        self._chi_cua_minh(serializer.instance)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._chi_cua_minh(instance)
+        instance.delete()
 
 
 @api_view(['POST'])

@@ -232,6 +232,28 @@ class ApiScopeTests(TestCase):
     def test_khong_token_bi_tu_choi(self):
         self.assertEqual(self.client.get('/api/sinhvien/').status_code, 401)
 
+    def test_cvht_chi_sua_xoa_ghi_chu_cua_minh(self):
+        from .models import GhiChuTuVan
+        g = GhiChuTuVan.objects.create(sinh_vien=self.a, noi_dung='Của người khác', nguoi_tao='cvht_khac', vai_tro='teacher')
+        self.client.credentials(HTTP_AUTHORIZATION=token('teacher', lops=['CNTT66A'], username='cvht1'))
+        self.assertEqual(self.client.patch(f'/api/ghi-chu-tu-van/{g.id}/', {'noi_dung': 'sửa'}, format='json').status_code, 403)
+        self.assertEqual(self.client.delete(f'/api/ghi-chu-tu-van/{g.id}/').status_code, 403)
+        r = self.client.post('/api/ghi-chu-tu-van/', {'sinh_vien': self.a.id, 'noi_dung': 'Của tôi',
+                                                     'nguoi_tao': 'quan_tri_gia'}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        moi = GhiChuTuVan.objects.get(pk=r.json()['id'])
+        self.assertTrue(moi.nguoi_tao.endswith('(cvht1)'))                 # không giả được tài khoản ghi
+        self.assertEqual(self.client.delete(f'/api/ghi-chu-tu-van/{moi.id}/').status_code, 204)
+
+    def test_pham_vi_ids_theo_vai_tro(self):
+        def ids(tok):
+            self.client.credentials(HTTP_AUTHORIZATION=tok)
+            return set(self.client.get('/api/sinhvien/pham-vi-ids/').json()['ids'])
+        self.assertEqual(ids(token('khoa', khoa_id=self.k1.id)), {self.a.id})
+        self.assertEqual(ids(token('teacher', lops=['MO67B'])), {self.b.id})
+        self.assertEqual(ids(token('teacher')), set())                       # CVHT chưa được gán lớp: không thấy ai
+        self.assertEqual(ids(token('staff')), {self.a.id, self.b.id})
+
     def test_token_sinh_vien_bi_tu_choi(self):
         self.client.credentials(HTTP_AUTHORIZATION=token('student'))
         self.assertEqual(self.client.get('/api/sinhvien/').status_code, 403)

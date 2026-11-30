@@ -15,6 +15,7 @@ from .utils.import_utils import (
 )
 from .utils.bao_luu_utils import tao_bao_luu_tu_lich_su_thi
 import requests
+from .authentication import loc_theo_pham_vi
 
 
 class DotThiViewSet(viewsets.ModelViewSet):
@@ -128,7 +129,7 @@ class LichSuThiViewSet(viewsets.ModelViewSet):
     serializer_class = LichSuThiSerializer
 
     def get_queryset(self):
-        qs = super().get_queryset().select_related('dot_thi')
+        qs = loc_theo_pham_vi(super().get_queryset().select_related('dot_thi'), self.request)
         sinh_vien_id = _int_param(self.request, 'sinh_vien_id')
         if sinh_vien_id is not None:
             qs = qs.filter(sinh_vien_id=sinh_vien_id)
@@ -150,7 +151,7 @@ class BaoLuuDiemViewSet(viewsets.ModelViewSet):
     serializer_class = BaoLuuDiemSerializer
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = loc_theo_pham_vi(super().get_queryset(), self.request)
         sinh_vien_id = _int_param(self.request, 'sinh_vien_id')
         if sinh_vien_id is not None:
             qs = qs.filter(sinh_vien_id=sinh_vien_id)

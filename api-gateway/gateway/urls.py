@@ -2,8 +2,7 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
-from rest_framework_simplejwt.views import TokenRefreshView
-from .token_api import HumgTokenView
+from .token_api import HumgTokenRefreshView, HumgTokenView
 from . import views as gateway_views
 from . import cdr_views
 from . import support_views
@@ -15,7 +14,7 @@ from django.shortcuts import redirect
 urlpatterns = [
     # JWT
     path('api/token/', HumgTokenView.as_view(), name='token_obtain_pair'),
-    path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('api/token/refresh/', HumgTokenRefreshView.as_view(), name='token_refresh'),
     path('api/users/', include('users.urls')),
     path('api/', include('proxy.urls')),
 

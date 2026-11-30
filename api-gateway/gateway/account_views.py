@@ -13,10 +13,12 @@ from .security import dat_co_doi_mat_khau, phai_doi_mat_khau
 
 
 def _dich_den(request, user):
+    from .security import url_an_toan
+    mac_dinh = '/admin/dashboard/' if vai_tro(user) in CAN_BO else '/dashboard/'
     nxt = request.POST.get('next') or request.GET.get('next') or ''
-    if nxt.startswith('/') and not nxt.startswith('//') and not nxt.startswith('/doi-mat-khau/'):
-        return nxt
-    return '/admin/dashboard/' if vai_tro(user) in CAN_BO else '/dashboard/'
+    if nxt.startswith('/doi-mat-khau/'):
+        return mac_dinh
+    return url_an_toan(request, nxt, mac_dinh)
 
 
 @login_required

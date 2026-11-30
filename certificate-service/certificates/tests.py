@@ -4,6 +4,7 @@ không công nhận bản Home Edition, chứng chỉ cấp trước ngày đư�
 Chạy:  DJANGO_TEST_SQLITE=1 python manage.py test certificates
 """
 from datetime import date
+from unittest import mock
 
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -12,10 +13,12 @@ from rest_framework_simplejwt.tokens import AccessToken
 from .models import ChungChi, DanhMucChungChi
 
 
-def bearer(role='staff'):
+def bearer(role='staff', **claims):
     t = AccessToken()
     t['user_id'] = 1
     t['role'] = role
+    for k, v in claims.items():
+        t[k] = v
     return f'Bearer {t}'
 
 
@@ -87,3 +90,21 @@ class XacThucChungChiTests(TestCase):
     def test_can_dang_nhap(self):
         self.c.credentials()
         self.assertIn(self.c.get('/api/chungchi/').status_code, (401, 403))
+
+
+class PhamViChungChiTests(TestCase):
+    def setUp(self):
+        from . import authentication
+        authentication._PV_CACHE.clear()
+        dm = DanhMucChungChi.objects.get(ma_danh_muc='IELTS-5.5')
+        for sv in (1, 2):
+            ChungChi.objects.create(sinh_vien_id=sv, danh_muc=dm, so_chung_chi=f'PV-{sv}', ngay_cap=date(2026, 6, 1))
+        self.c = APIClient()
+
+    @mock.patch('requests.get')
+    def test_can_bo_khoa_chi_thay_sv_cua_khoa(self, get):
+        get.return_value = mock.Mock(status_code=200, json=lambda: {'ids': [1]})
+        self.c.credentials(HTTP_AUTHORIZATION=bearer('khoa', khoa_id=3))
+        self.assertEqual([x['sinh_vien_id'] for x in self.c.get('/api/chungchi/').json()], [1])
+        cc2 = ChungChi.objects.get(sinh_vien_id=2)
+        self.assertEqual(self.c.get(f'/api/chungchi/{cc2.id}/').status_code, 404)

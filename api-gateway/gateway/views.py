@@ -648,10 +648,10 @@ def report_dashboard(request):
         'theo_khoa_va_khoa': [],
         'top_sinh_vien': [],
         'recent_activities': [],
-        'cdr_nganh_data': _json.dumps(cdr_nganh_chart) if cdr_nganh_chart else 'null',
+        'cdr_nganh_data': _json_trong_script(cdr_nganh_chart) if cdr_nganh_chart else 'null',
         'ket_qua_dot_thi_data': 'null',
-        'tien_do_khoa_data': _json.dumps(tien_do_khoa_chart) if tien_do_khoa_chart else 'null',
-        'so_sanh_khoa_data': _json.dumps(so_sanh_khoa_chart) if so_sanh_khoa_chart else 'null',
+        'tien_do_khoa_data': _json_trong_script(tien_do_khoa_chart) if tien_do_khoa_chart else 'null',
+        'so_sanh_khoa_data': _json_trong_script(so_sanh_khoa_chart) if so_sanh_khoa_chart else 'null',
     }
     return render(request, 'admin/reports/report_dashboard.html', context)
 
@@ -919,6 +919,12 @@ def dot_thi_create(request):
     else:
         messages.error(request, 'Tạo đợt thi thất bại! Kiểm tra lại thông tin.')
     return redirect(f"{reverse_url('dot_thi_list')}?tao=1")
+
+
+def _json_trong_script(obj):
+    """JSON để nhúng vào thẻ <script> với |safe: thoát < > & để tên khoa / ngành không đóng được thẻ script."""
+    return (json.dumps(obj, ensure_ascii=False)
+            .replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026'))
 
 
 def reverse_url(name, *args):
@@ -2328,6 +2334,16 @@ def tra_cuu(request):
         if mssv and mssv != request.user.username:
             thong_bao = 'Bạn chỉ được xem kết quả của chính mình. Đã hiển thị kết quả theo MSSV của bạn.'
         mssv = request.user.username
+    elif mssv and vai_tro(request.user) in ('teacher', 'khoa'):
+        # Cán bộ khoa / CVHT: chỉ tra cứu SV trong phạm vi (hỏi Student Service bằng token có phạm vi của chính họ;
+        # phần dưới dùng token dịch vụ nên phải chặn ở đây).
+        r = call_api(request, 'GET', STUDENT_SERVICE + 'sinhvien/', params={'ma_sv': mssv})
+        ds = r.json() if r is not None and r.status_code == 200 else []
+        ds = ds.get('results', []) if isinstance(ds, dict) else ds
+        if not any(sv.get('ma_sv') == mssv for sv in (ds or [])):
+            ghi_nhat_ky(request, 'denied', doi_tuong=f'tra_cuu:{mssv}', chi_tiet='Ngoài phạm vi khoa/lớp')
+            thong_bao = 'Sinh viên này không thuộc khoa / lớp bạn phụ trách.'
+            mssv = ''
 
     def _lst(data):
         if isinstance(data, dict):
@@ -2488,7 +2504,8 @@ def dang_nhap(request):
             if phai_doi_mat_khau(user):
                 messages.warning(request, 'Mật khẩu hiện tại chưa đủ an toàn hoặc là mật khẩu tạm. Vui lòng đổi mật khẩu mới.')
                 return redirect(f"{reverse('doi_mat_khau')}?next={quote(next_url or '')}")
-            if next_url and next_url.startswith('/') and not next_url.startswith('//'):
+            from .security import url_an_toan
+            if url_an_toan(request, next_url, ''):
                 return redirect(next_url)
             if vai_tro(user) in CAN_BO:
                 return redirect('admin_dashboard')
@@ -3163,8 +3180,9 @@ def _get_profile_context(request):
 
 
 def _redirect_target(request, default):
-    """Chọn URL redirect theo 'next' hoặc default."""
-    return request.POST.get('next') or default
+    """Chọn URL redirect theo 'next' (chỉ trong hệ thống) hoặc default."""
+    from .security import url_an_toan
+    return url_an_toan(request, request.POST.get('next'), default)
 
 
 def admin_profile(request):

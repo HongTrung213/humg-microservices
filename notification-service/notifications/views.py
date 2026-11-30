@@ -12,6 +12,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from .models import ThongBao, CanhBao, YeuCauHoTro, PhanHoiYeuCau
 from .serializers import ThongBaoSerializer, CanhBaoSerializer, YeuCauHoTroSerializer, PhanHoiYeuCauSerializer
 from .warning_utils import create_warnings
+from .authentication import loc_theo_pham_vi
 
 
 class ThongBaoViewSet(viewsets.ModelViewSet):
@@ -25,7 +26,7 @@ class CanhBaoViewSet(viewsets.ModelViewSet):
     serializer_class = CanhBaoSerializer
 
     def get_queryset(self):
-        qs = CanhBao.objects.all()
+        qs = loc_theo_pham_vi(CanhBao.objects.all(), self.request)
         p = self.request.query_params
         if p.get('sinh_vien_id'):
             qs = qs.filter(sinh_vien_id=p['sinh_vien_id'])
@@ -59,7 +60,7 @@ class CanhBaoViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'], url_path='lich-su')
     def lich_su(self, request):
         """Tổng hợp theo lượt gửi."""
-        rows = (CanhBao.objects.exclude(dot_gui='').values('dot_gui', 'nguoi_gui', 'tu_dong')
+        rows = (loc_theo_pham_vi(CanhBao.objects.all(), request).exclude(dot_gui='').values('dot_gui', 'nguoi_gui', 'tu_dong')
                 .annotate(tong=Count('id'), da_gui_email=Count('id', filter=Q(da_gui=True)),
                           loi=Count('id', filter=~Q(loi_gui='')))
                 .order_by('-dot_gui'))

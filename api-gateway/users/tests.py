@@ -76,8 +76,12 @@ class UserAdminTests(TestCase):
         self.assertTrue(User.objects.get(pk=u.pk).is_staff)
 
 
+@mock.patch('gateway.ms_auth.TENANT', 'humg-tenant-id')
 class MicrosoftLoginTests(TestCase):
     backend = mock.Mock()
+
+    def pl(self, upn, **extra):
+        return ms_auth.phan_loai_tai_khoan(self.backend, {}, dict({'userPrincipalName': upn}, **extra))
 
     def test_mssv_tu_email(self):
         self.assertEqual(ms_auth.mssv_tu_email('2121050001@student.humg.edu.vn'), '2121050001')
@@ -85,23 +89,44 @@ class MicrosoftLoginTests(TestCase):
         self.assertEqual(ms_auth.mssv_tu_email('abc@student.humg.edu.vn'), '')
 
     def test_sinh_vien_moi_va_cu(self):
-        out = ms_auth.phan_loai_tai_khoan(self.backend, {'email': '2121050001@student.humg.edu.vn'}, {})
+        out = self.pl('2121050001@student.humg.edu.vn')
         self.assertEqual((out['ma_sv'], out['username'], out['la_sinh_vien']), ('2121050001', '2121050001', True))
         self.assertNotIn('user', out)
         u = User.objects.create_user('2121050001')
-        out = ms_auth.phan_loai_tai_khoan(self.backend, {'email': '2121050001@student.humg.edu.vn'}, {})
-        self.assertEqual(out['user'], u)
+        self.assertEqual(self.pl('2121050001@student.humg.edu.vn')['user'], u)
 
     def test_can_bo_phai_duoc_cap_truoc(self):
         with self.assertRaises(ms_auth.AuthForbidden):
-            ms_auth.phan_loai_tai_khoan(self.backend, {'email': 'gv@humg.edu.vn'}, {})
+            self.pl('gv@humg.edu.vn')
         u = make_user('gv', 'teacher')
-        out = ms_auth.phan_loai_tai_khoan(self.backend, {'email': 'GV@humg.edu.vn'}, {})
-        self.assertEqual(out['user'], u)
+        self.assertEqual(self.pl('GV@humg.edu.vn')['user'], u)
 
     def test_domain_la_bi_chan(self):
         with self.assertRaises(ms_auth.AuthForbidden):
-            ms_auth.phan_loai_tai_khoan(self.backend, {'email': 'a@gmail.com'}, {})
+            self.pl('a@gmail.com')
+
+    def test_khong_tin_thuoc_tinh_mail(self):
+        """nOAuth: kẻ tấn công đặt mail = email nạn nhân, UPN là tài khoản của họ -> phải bị chặn."""
+        make_user('gv', 'teacher')
+        with self.assertRaises(ms_auth.AuthForbidden):
+            ms_auth.phan_loai_tai_khoan(self.backend, {'email': 'gv@humg.edu.vn'},
+                                        {'mail': 'gv@humg.edu.vn', 'userPrincipalName': 'attacker@evil.onmicrosoft.com'})
+
+    def test_tai_khoan_khach_bi_chan(self):
+        with self.assertRaises(ms_auth.AuthForbidden):
+            self.pl('2121050001_student.humg.edu.vn#EXT#@humg.onmicrosoft.com', mail='2121050001@student.humg.edu.vn')
+
+    def test_khong_gan_vao_tai_khoan_can_bo_trung_mssv(self):
+        make_user('2121050009', 'admin')
+        with self.assertRaises(ms_auth.AuthForbidden):
+            self.pl('2121050009@student.humg.edu.vn')
+
+    def test_thieu_tenant_thi_tat(self):
+        with mock.patch('gateway.ms_auth.TENANT', ''):
+            with self.assertRaises(ms_auth.AuthForbidden):
+                self.pl('2121050001@student.humg.edu.vn')
+            with mock.patch.dict('os.environ', {'MS_CLIENT_ID': 'x', 'MS_CLIENT_SECRET': 'y'}):
+                self.assertFalse(ms_auth.ms_configured())
 
     @mock.patch('gateway.ms_auth.requests')
     def test_dong_bo_tao_ho_so_toi_thieu(self, req):
@@ -243,3 +268,92 @@ class BaoMatDangNhapTests(TestCase):
         self.tao('2521050003', 'student', 'Sinh#Vien2026')
         self.client.login(username='2521050003', password='Sinh#Vien2026')
         self.assertEqual(self.client.get('/api/students/sinhvien/').status_code, 403)
+
+
+class RaSoatQuyenTests(TestCase):
+    """Các lỗ hổng phát hiện khi rà soát quyền truy cập (12/2026)."""
+
+    def tao(self, username, role, password='Trung#Tam2026', **profile):
+        u = make_user(username, role)
+        u.set_password(password)
+        u.save()
+        for k, v in profile.items():
+            setattr(u.profile, k, v)
+        u.profile.save()
+        return u
+
+    def test_cvht_khong_tra_cuu_sv_ngoai_lop(self):
+        self.tao('cvht1', 'teacher', lop_phu_trach='CNTT66A')
+        self.client.login(username='cvht1', password='Trung#Tam2026')
+        ngoai_pham_vi = mock.Mock(status_code=200, json=lambda: [])
+        with mock.patch('gateway.views.call_api', return_value=ngoai_pham_vi), \
+                mock.patch('gateway.views.requests.get') as svc:
+            r = self.client.get('/tra-cuu/?mssv=2121050099')
+        self.assertContains(r, 'không thuộc khoa / lớp bạn phụ trách')
+        svc.assert_not_called()                                   # không gọi service bằng token dịch vụ
+        self.assertTrue(NhatKyHeThong.objects.filter(hanh_dong='denied', doi_tuong='tra_cuu:2121050099').exists())
+
+    def test_khong_chuyen_huong_ra_ngoai(self):
+        self.tao('cb9', 'staff')
+        for nxt in ('//evil.com', '/\\evil.com', 'https://evil.com/x'):
+            r = self.client.post('/dang-nhap/', {'mssv': 'cb9', 'password': 'Trung#Tam2026', 'next': nxt})
+            self.assertNotIn('evil.com', r['Location'])
+            self.client.logout()
+        r = self.client.post('/dang-nhap/', {'mssv': 'cb9', 'password': 'Trung#Tam2026', 'next': '/admin/students/'})
+        self.assertEqual(r['Location'], '/admin/students/')
+
+    def test_file_tai_len_khong_chay_duoc_html(self):
+        from gateway.security import tra_file_an_toan
+        html = mock.Mock(status_code=200, content=b'<script>alert(1)</script>',
+                         headers={'Content-Type': 'text/html', 'Content-Disposition': 'inline; filename="x.html"'})
+        out = tra_file_an_toan(html)
+        self.assertEqual(out['Content-Type'], 'application/octet-stream')
+        self.assertTrue(out['Content-Disposition'].startswith('attachment'))
+        self.assertEqual(out['X-Content-Type-Options'], 'nosniff')
+        anh = mock.Mock(status_code=200, content=b'\x89PNG', headers={'Content-Type': 'image/png',
+                                                                       'Content-Disposition': 'inline; filename="a.png"'})
+        self.assertTrue(tra_file_an_toan(anh)['Content-Disposition'].startswith('inline'))
+
+    def test_nop_file_sai_dinh_dang_bi_chan(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.tao('2521050010', 'student', 'Sinh#Vien2026')
+        self.client.login(username='2521050010', password='Sinh#Vien2026')
+        with mock.patch('gateway.cert_views._sinh_vien_cua', return_value={'id': 1}), \
+                mock.patch('gateway.cert_views.requests.post') as post:
+            self.client.post('/nop-chung-chi/', {'danh_muc_id': 1, 'so_chung_chi': 'X1', 'ngay_cap': '2026-06-01',
+                                                 'file_minh_chung': SimpleUploadedFile('a.svg', b'<svg onload=alert(1)>')})
+        post.assert_not_called()
+
+    def test_khong_dung_basic_auth(self):
+        import base64
+        self.tao('root9', 'admin', 'Quan#Tri2026')
+        cred = base64.b64encode(b'root9:Quan#Tri2026').decode()
+        r = self.client.post('/api/users/assign-role/', {'username': 'root9', 'role': 'admin'},
+                             HTTP_AUTHORIZATION=f'Basic {cred}')
+        self.assertIn(r.status_code, (401, 403))
+
+    def test_refresh_token_lay_vai_tro_moi(self):
+        from rest_framework_simplejwt.tokens import AccessToken
+        u = self.tao('cb10', 'staff')
+        r = self.client.post('/api/token/', {'username': 'cb10', 'password': 'Trung#Tam2026'})
+        refresh = r.json()['refresh']
+        u.profile.role = 'teacher'
+        u.profile.save()
+        r = self.client.post('/api/token/refresh/', {'refresh': refresh})
+        self.assertEqual(AccessToken(r.json()['access'])['role'], 'teacher')
+        u.is_active = False
+        u.save()
+        self.assertEqual(self.client.post('/api/token/refresh/', {'refresh': refresh}).status_code, 401)
+
+    def test_api_gan_vai_tro_ghi_nhat_ky(self):
+        self.tao('root10', 'admin', 'Quan#Tri2026')
+        self.tao('cb11', 'staff')
+        self.client.login(username='root10', password='Quan#Tri2026')
+        r = self.client.post('/api/users/assign-role/', {'username': 'cb11', 'role': 'khoa'})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(UserProfile.objects.get(user__username='cb11').role, 'khoa')
+        self.assertTrue(NhatKyHeThong.objects.filter(doi_tuong='user:cb11').exists())
+
+    def test_json_trong_script_duoc_thoat(self):
+        from gateway.views import _json_trong_script
+        self.assertNotIn('</script>', _json_trong_script({'ten': '</script><script>alert(1)</script>'}))

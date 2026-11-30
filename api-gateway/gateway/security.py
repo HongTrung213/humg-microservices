@@ -109,3 +109,31 @@ class BatDoiMatKhauMiddleware:
                 and phai_doi_mat_khau(user):
             return redirect(f"{reverse('doi_mat_khau')}?next={quote(request.get_full_path())}")
         return self.get_response(request)
+
+
+INLINE_AN_TOAN = ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')
+
+
+def tra_file_an_toan(resp, inline_ok=True):
+    """Chuyển tiếp file do người dùng tải lên: chỉ hiển thị trực tiếp ảnh / PDF, mọi loại khác buộc tải về
+    (không để trình duyệt chạy HTML / SVG / script trên tên miền của hệ thống)."""
+    from django.http import Http404, HttpResponse
+    import re
+    if resp is None or resp.status_code != 200:
+        raise Http404
+    ctype = (resp.headers.get('Content-Type') or '').split(';')[0].strip().lower()
+    m = re.search(r'filename\*?=(?:UTF-8\'\')?"?([^";]+)', resp.headers.get('Content-Disposition', ''))
+    ten = re.sub(r'[^\w.\-]', '_', m.group(1)) if m else 'tep'
+    inline = inline_ok and ctype in INLINE_AN_TOAN
+    out = HttpResponse(resp.content, content_type=ctype if inline else 'application/octet-stream')
+    out['Content-Disposition'] = f'{"inline" if inline else "attachment"}; filename="{ten}"'
+    out['X-Content-Type-Options'] = 'nosniff'
+    return out
+
+
+def url_an_toan(request, url, mac_dinh):
+    """Chỉ chuyển hướng tới đường dẫn trong chính hệ thống (chặn open redirect kiểu //evil.com, /\\evil.com)."""
+    from django.utils.http import url_has_allowed_host_and_scheme
+    if url and url_has_allowed_host_and_scheme(url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return url
+    return mac_dinh

@@ -3,6 +3,7 @@ Kiểm thử Exam Service: điểm đạt theo môn, ngày QĐ công nhận (hi�
 Chạy:  DJANGO_TEST_SQLITE=1 python manage.py test exams
 """
 from datetime import date
+from unittest import mock
 
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -11,10 +12,12 @@ from rest_framework_simplejwt.tokens import AccessToken
 from .models import DotThi, LichSuThi, tinh_ket_qua_dat
 
 
-def bearer(role):
+def bearer(role, **claims):
     t = AccessToken()
     t['user_id'] = 1
     t['role'] = role
+    for k, v in claims.items():
+        t[k] = v
     return f'Bearer {t}'
 
 
@@ -64,3 +67,35 @@ class DotThiApiTests(TestCase):
         self.c.credentials(HTTP_AUTHORIZATION=bearer('khoa'))
         self.assertEqual(self.c.get('/api/lichsuthi/').status_code, 200)
         self.assertEqual(self.c.post('/api/dotthi/', {}, format='json').status_code, 403)
+
+
+class PhamViTests(TestCase):
+    """Cán bộ khoa / CVHT chỉ thấy điểm thi, bảo lưu của SV trong phạm vi (hỏi Student Service)."""
+
+    def setUp(self):
+        from . import authentication
+        authentication._PV_CACHE.clear()
+        dot = DotThi.objects.create(ma_dot='NN-PV', ten_dot='Đợt PV', loai='CDR_NN',
+                                    ngay_bat_dau=date(2026, 1, 1), ngay_ket_thuc=date(2026, 1, 2))
+        for sv in (1, 2, 3):
+            LichSuThi.objects.create(sinh_vien_id=sv, dot_thi=dot, mon_thi='CDR_NGOAI_NGU', diem_tong=80)
+        self.c = APIClient()
+
+    def ids(self, tok):
+        self.c.credentials(HTTP_AUTHORIZATION=tok)
+        return sorted(x['sinh_vien_id'] for x in self.c.get('/api/lichsuthi/').json())
+
+    @mock.patch('requests.get')
+    def test_cvht_chi_thay_lop_phu_trach(self, get):
+        get.return_value = mock.Mock(status_code=200, json=lambda: {'ids': [2]})
+        self.assertEqual(self.ids(bearer('teacher', lops=['CNTT66A'])), [2])
+        self.assertIn('/sinhvien/pham-vi-ids/', get.call_args.args[0])
+
+    @mock.patch('requests.get', side_effect=OSError('down'))
+    def test_loi_ket_noi_thi_chan(self, get):
+        self.assertEqual(self.ids(bearer('khoa', khoa_id=5)), [])
+
+    @mock.patch('requests.get')
+    def test_toan_truong_khong_hoi(self, get):
+        self.assertEqual(self.ids(bearer('staff')), [1, 2, 3])
+        get.assert_not_called()

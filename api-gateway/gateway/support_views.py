@@ -40,11 +40,8 @@ def _files(request):
 
 
 def _proxy_file(resp):
-    if resp is None or resp.status_code != 200:
-        raise Http404
-    out = HttpResponse(resp.content, content_type=resp.headers.get('Content-Type', 'application/octet-stream'))
-    out['Content-Disposition'] = resp.headers.get('Content-Disposition', 'attachment')
-    return out
+    from .security import tra_file_an_toan
+    return tra_file_an_toan(resp, inline_ok=False)
 
 
 # ---------------------------------------------------------------- CỔNG SINH VIÊN
