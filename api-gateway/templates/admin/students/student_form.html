@@ -134,7 +134,14 @@
                                     <div class="form-check">{{ form.da_mien_cdr }}<label class="form-check-label" for="{{ form.da_mien_cdr.id_for_label }}">Cả hai</label></div>
                                 </div>
                                 <div class="row g-2">
-                                    <div class="col-7">{{ form.ly_do_mien }}</div>
+                                    <div class="col-7">{{ form.ly_do_mien }}
+                                        <datalist id="lyDoMien">
+                                            <option value="Có bằng tốt nghiệp ĐH/CĐ ngành Ngôn ngữ Anh (QĐ 1164 Đ5.2)">
+                                            <option value="Sinh viên nước ngoài học tại Trường (QĐ 1164 Đ5.2)">
+                                            <option value="Văn bằng 2 VLVH, đã tốt nghiệp văn bằng 1 (QĐ 2323 Đ5.2b)">
+                                            <option value="Có bằng TC/CĐ/ĐH ngành CNTT (QĐ 1164 Đ4.1)">
+                                            <option value="Trường hợp khác theo quyết định của Hiệu trưởng">
+                                        </datalist></div>
                                     <div class="col-5">{{ form.so_qd_mien }}</div>
                                 </div>
                                 <div class="form-text">Ví dụ: có bằng ĐH ngôn ngữ Anh, SV quốc tế học bằng tiếng Anh, văn bằng 2 đã đạt chuẩn (QĐ 2323).</div>

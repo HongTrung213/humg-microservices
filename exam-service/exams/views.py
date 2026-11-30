@@ -30,7 +30,8 @@ class DotThiViewSet(viewsets.ModelViewSet):
             cu = l.ket_qua_dat
             l.save(update_fields=['ket_qua_dat'])
             doi += int(cu != l.ket_qua_dat)
-        return Response({'tong': LichSuThi.objects.filter(dot_thi=dot).count(), 'thay_doi': doi, 'diem_dat': DIEM_DAT})
+        return Response({'tong': LichSuThi.objects.filter(dot_thi=dot).count(), 'thay_doi': doi,
+                         'diem_dat': {k: (dot.diem_dat if dot.diem_dat is not None else v) for k, v in DIEM_DAT.items()}})
 
     @action(detail=True, methods=['get'], url_path='export-scores')
     def export_scores(self, request, pk=None):
@@ -65,7 +66,8 @@ class DotThiViewSet(viewsets.ModelViewSet):
                 continue
             ws = wb.create_sheet(title[:31])
             ws.append([f'{dot.ma_dot} – {dot.ten_dot}'])
-            ws.append([f'Môn thi: {title}   ·   Điểm đạt: từ {DIEM_DAT[code]:g}/100   ·   Số thí sinh: {len(rows)}'])
+            dd = dot.diem_dat if dot.diem_dat is not None else DIEM_DAT[code]
+            ws.append([f'Môn thi: {title}   ·   Điểm đạt: từ {dd:g}/100   ·   Số thí sinh: {len(rows)}'])
             ws.append([])
             header = ['STT', 'Mã sinh viên', 'Họ và tên', 'SBD', 'Ngày thi', 'Ca thi', 'Phòng thi',
                       'Ngày VĐ', 'Ca VĐ', 'Phòng VĐ'] + parts + ['Điểm đánh giá', 'Xếp loại', 'Kết quả', 'Bảo lưu', 'Ghi chú']
@@ -220,12 +222,12 @@ def _ensure_students(request, students):
         return {}, 'Không kết nối được Student Service để thêm sinh viên mới'
 
 
-def _ket_qua(parsed, mon_thi):
+def _ket_qua(parsed, mon_thi, dot=None):
     """Đạt/Chưa đạt theo điểm đạt của môn (TĐNN 50, CĐR NN 90, CĐR Tin học 50 – thang 100).
     Cột Xếp loại trong file chỉ để hiển thị; vắng thi / huỷ kết quả luôn là chưa đạt."""
     if parsed['vang_thi'] or parsed.get('huy_kq'):
         return False
-    return tinh_ket_qua_dat(mon_thi, parsed.get('diem_tong'))
+    return tinh_ket_qua_dat(mon_thi, parsed.get('diem_tong'), diem_dat=getattr(dot, 'diem_dat', None))
 
 
 def _run_import(request, kind):
@@ -303,7 +305,7 @@ def _run_import(request, kind):
                                            'ngay_thi_2', 'ca_thi_2', 'phong_thi_2', 'd1', 'd2', 'd3', 'd4',
                                            'diem_tong', 'xep_loai', 'ghi_chu')}
             if kind == 'diem':
-                item['ket_qua_dat'] = _ket_qua(r, mon_thi)
+                item['ket_qua_dat'] = _ket_qua(r, mon_thi, dot_thi)
                 item['vang_thi'] = r['vang_thi']
             item['trang_thai'] = 'moi_sv' if r['mssv'] not in mssv_map else (
                 'cap_nhat' if mssv_map[r['mssv']] in existing_ids else 'them_moi')
@@ -311,7 +313,7 @@ def _run_import(request, kind):
         se_cap_nhat = sum(1 for r in rows if mssv_map.get(r['mssv']) in existing_ids)
         return Response({
             'dry_run': True,
-            'diem_dat': DIEM_DAT.get(mon_thi),
+            'diem_dat': dot_thi.diem_dat if getattr(dot_thi, 'diem_dat', None) is not None else DIEM_DAT.get(mon_thi),
             'sheets': sheets,
             'sheet': sheet,
             'header_row': header_row + 1,
@@ -321,7 +323,7 @@ def _run_import(request, kind):
             'se_cap_nhat': se_cap_nhat,
             'sv_chua_co': len(missing),
             'sv_chua_co_mau': [f"{r['mssv']} – {r['ho_ten']}" for r in missing[:15]],
-            'dat': sum(1 for r in rows if kind == 'diem' and _ket_qua(r, mon_thi)),
+            'dat': sum(1 for r in rows if kind == 'diem' and _ket_qua(r, mon_thi, dot_thi)),
             'vang': sum(1 for r in rows if kind == 'diem' and r['vang_thi']),
             'skipped': skipped[:100],
             'errors': errors[:100],
@@ -345,7 +347,7 @@ def _run_import(request, kind):
             continue
         try:
             if kind == 'diem':
-                ket_qua_dat = _ket_qua(r, mon_thi)
+                ket_qua_dat = _ket_qua(r, mon_thi, dot_thi)
                 defaults = {
                     'diem_thanh_phan_1': r.get('d1'),
                     'diem_thanh_phan_2': r.get('d2'),

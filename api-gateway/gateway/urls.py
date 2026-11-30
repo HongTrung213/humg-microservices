@@ -7,6 +7,7 @@ from .token_api import HumgTokenView
 from . import views as gateway_views
 from . import cdr_views
 from . import support_views
+from . import cert_views
 from django.shortcuts import redirect
 
 # app_name = 'manager'  # removed: root URLconf khong dung namespace
@@ -121,7 +122,7 @@ urlpatterns = [
     path('admin/yeu-cau/<int:pk>/tep/', support_views.yeu_cau_tep, name='yeu_cau_tep'),
     path('admin/yeu-cau/<int:pk>/tep/<int:ph_id>/', support_views.yeu_cau_tep, name='yeu_cau_tep_ph'),
     path('admin/bao-luu/', gateway_views.bao_luu_diem_list, name='bao_luu_diem_list'),
-    path('admin/certificates/', gateway_views.cert_list, name='cert_list'),
+    path('admin/certificates/', cert_views.cert_list, name='cert_list'),
     path('admin/classes/registration/', gateway_views.registration_list, name='registration_list'),
     path('admin/export-chua-dat-chuan/', gateway_views.export_chua_dat_chuan, name='export_chua_dat_chuan'),
 
@@ -143,11 +144,12 @@ urlpatterns = [
     # Xu?t b?ng di?m, g?i email, duy?t ch?ng ch?, duy?t dang ký
     path('admin/dot-thi/<int:pk>/export/', gateway_views.export_bang_diem, name='export_bang_diem'),
     path('admin/thongbao/<int:pk>/send-email/', gateway_views.mofi_thongbao_send_email, name='mofi_thongbao_send_email'),
-    path('admin/cert/<int:pk>/verify/', gateway_views.verify_certificate, name='cert_verify'),
+    path('admin/cert/<int:pk>/verify/', cert_views.verify_certificate, name='cert_verify'),
+    path('admin/cert/<int:pk>/file/', cert_views.cert_file, name='cert_file'),
     path('admin/registration/<int:pk>/approve/', gateway_views.registration_approve, name='registration_approve'),
 
     # Thêm ch?ng ch? & di?m cho sinh viên (admin)
-    path('admin/student/<int:student_id>/quick-add-cert/', gateway_views.quick_add_chung_chi, name='quick_add_chung_chi'),
+    path('admin/student/<int:student_id>/quick-add-cert/', cert_views.quick_add_chung_chi, name='quick_add_chung_chi'),
     path('admin/student/<int:student_id>/quick-add-score/', gateway_views.quick_add_diem, name='quick_add_diem'),
 
     # Profile (admin)

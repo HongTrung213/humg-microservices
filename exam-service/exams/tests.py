@@ -27,6 +27,11 @@ class DiemDatTests(TestCase):
         self.assertTrue(tinh_ket_qua_dat('TA_DAU_VAO', 50, '', ''))
         self.assertFalse(tinh_ket_qua_dat('CDR_TIN_HOC', None, '', ''))
 
+    def test_diem_dat_cua_dot_ghi_de_mac_dinh(self):
+        self.assertFalse(tinh_ket_qua_dat('CDR_NGOAI_NGU', 85, diem_dat=None))
+        self.assertTrue(tinh_ket_qua_dat('CDR_NGOAI_NGU', 85, diem_dat=80))
+        self.assertFalse(tinh_ket_qua_dat('CDR_TIN_HOC', 55, diem_dat=60))
+
 
 class DotThiApiTests(TestCase):
     def setUp(self):
@@ -40,6 +45,16 @@ class DotThiApiTests(TestCase):
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(r.json()['ngay_qd_cong_nhan'], '2026-10-20')
         ls = LichSuThi.objects.create(sinh_vien_id=1, dot_thi=dot, mon_thi='CDR_NGOAI_NGU', diem_tong=91)
+        self.assertTrue(ls.ket_qua_dat)
+
+    def test_diem_dat_rieng_cua_dot(self):
+        self.c.credentials(HTTP_AUTHORIZATION=bearer('staff'))
+        dot = DotThi.objects.create(ma_dot='NN-2-2627', ten_dot='CĐR NN Đợt 2', loai='CDR_NN',
+                                    ngay_bat_dau=date(2026, 11, 1), ngay_ket_thuc=date(2026, 11, 5))
+        r = self.c.patch(f'/api/dotthi/{dot.id}/', {'diem_dat': 85}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        dot.refresh_from_db()
+        ls = LichSuThi.objects.create(sinh_vien_id=2, dot_thi=dot, mon_thi='CDR_NGOAI_NGU', diem_tong=86)
         self.assertTrue(ls.ket_qua_dat)
 
     def test_cong_khai_doc_dot_thi_nhung_khong_sua(self):

@@ -22,9 +22,16 @@ DOTS = {
     5: {'id': 5, 'ten_dot': 'CĐR NN 2022', 'ngay_ket_thuc': '2022-03-01', 'thi_thu': False},
 }
 DANH_MUC = {
-    10: {'id': 10, 'ten_danh_muc': 'IELTS 5.5–6.5', 'loai': 'NGOAI_NGU', 'bac': 4},
-    11: {'id': 11, 'ten_danh_muc': 'IELTS 4.0–5.0', 'loai': 'NGOAI_NGU', 'bac': 3},
-    12: {'id': 12, 'ten_danh_muc': 'MOS', 'loai': 'TIN_HOC', 'bac': 1},
+    10: {'id': 10, 'ten_danh_muc': 'IELTS 5.5–6.5', 'loai': 'NGOAI_NGU', 'bac': 4, 'nhom': 'IELTS', 'ngon_ngu': 'Anh'},
+    11: {'id': 11, 'ten_danh_muc': 'IELTS 4.0–5.0', 'loai': 'NGOAI_NGU', 'bac': 3, 'nhom': 'IELTS', 'ngon_ngu': 'Anh'},
+    12: {'id': 12, 'ten_danh_muc': 'MOS', 'loai': 'TIN_HOC', 'bac': 1, 'nhom': 'MOS'},
+    13: {'id': 13, 'ten_danh_muc': 'TOEIC 4 kỹ năng (L&R 600, S&W 270)', 'loai': 'NGOAI_NGU', 'bac': 4, 'nhom': 'TOEIC', 'ngon_ngu': 'Anh'},
+    14: {'id': 14, 'ten_danh_muc': 'TOEIC Nghe – Đọc (L&R 450)', 'loai': 'NGOAI_NGU', 'bac': 3, 'nhom': 'TOEIC', 'ngon_ngu': 'Anh', 'khoa_den': 68},
+    15: {'id': 15, 'ten_danh_muc': 'LanguageCert B2 Communicator', 'loai': 'NGOAI_NGU', 'bac': 4, 'nhom': 'LANGUAGECERT', 'ngon_ngu': 'Anh', 'cong_nhan_tu': '2026-05-29'},
+    16: {'id': 16, 'ten_danh_muc': 'HSK cấp 5', 'loai': 'NGOAI_NGU', 'bac': 5, 'nhom': 'HSK', 'ngon_ngu': 'Trung'},
+    17: {'id': 17, 'ten_danh_muc': 'Bằng cử nhân ngoại ngữ – tiếng Anh', 'loai': 'NGOAI_NGU', 'bac': 5, 'nhom': 'VAN_BANG', 'ngon_ngu': 'Anh', 'vo_thoi_han': True},
+    18: {'id': 18, 'ten_danh_muc': 'UDCNTT nâng cao (cũ)', 'loai': 'TIN_HOC', 'bac': 2, 'is_active': False},
+    19: {'id': 19, 'ten_danh_muc': 'TOEFL iBT 42–71', 'loai': 'NGOAI_NGU', 'bac': 3, 'nhom': 'TOEFL_IBT', 'ngon_ngu': 'Anh'},
 }
 
 
@@ -84,6 +91,10 @@ class EngineTests(TestCase):
         self.assertEqual(r['han_nn'], '2030-11-01')        # 60 tháng từ ngày QĐ công nhận
         self.assertEqual(r['han_th'], '2031-03-01')        # chưa có QĐ -> từ ngày kết thúc đợt
 
+    def test_moc_phai_dat_theo_khoa(self):
+        self.assertEqual(evaluate(sv(khoa_hoc='K69'), [], [], shared(), TODAY)['moc_cdr'], 'Trước khi nhận ĐA/KL')
+        self.assertEqual(evaluate(sv(khoa_hoc='K66'), [], [], shared(), TODAY)['moc_cdr'], 'Trước khi công nhận tốt nghiệp')
+
     def test_ket_qua_qua_60_thang_het_han(self):
         r = evaluate(sv(), [thi('CDR_NGOAI_NGU', 2, 95, True)], [], shared(), TODAY)
         self.assertEqual(r['trang_thai_nn'], 'HET_HAN')
@@ -113,6 +124,44 @@ class EngineTests(TestCase):
         self.assertFalse(evaluate(sv(), [], [cc_home], shared(), TODAY)['dat_nn'])
         r = evaluate(sv(), [], [cc_ok], shared(), TODAY)
         self.assertEqual(r['han_nn'], '2030-05-01')          # không ghi hạn -> 60 tháng từ ngày cấp
+
+    def cc(self, dm, ngay='2026-06-01', diem=None, **kw):
+        d = {'danh_muc': DANH_MUC[dm], 'trang_thai': 'DAT', 'ngay_cap': ngay, 'ngay_het_han': None, 'hinh_thuc_thi': '', 'diem_so': diem}
+        d.update(kw)
+        return d
+
+    def test_toeic_2_ky_nang_chi_den_k68(self):
+        self.assertTrue(evaluate(sv(khoa_hoc='K68', nam_nhap_hoc=2023), [], [self.cc(14)], shared(), TODAY)['dat_nn'])
+        self.assertFalse(evaluate(sv(khoa_hoc='K69', nam_nhap_hoc=2024), [], [self.cc(14)], shared(), TODAY)['dat_nn'])
+
+    def test_cong_nhan_tu_ngay(self):
+        self.assertFalse(evaluate(sv(), [], [self.cc(15, ngay='2026-05-01')], shared(), TODAY)['dat_nn'])
+        self.assertTrue(evaluate(sv(), [], [self.cc(15, ngay='2026-06-15')], shared(), TODAY)['dat_nn'])
+
+    def test_danh_muc_ngung_cong_nhan(self):
+        self.assertFalse(evaluate(sv(), [], [self.cc(18)], shared(), TODAY)['dat_th'])
+
+    def test_van_bang_khong_het_han(self):
+        r = evaluate(sv(), [], [self.cc(17, ngay='2015-06-01')], shared(), TODAY)
+        self.assertTrue(r['dat_nn'])
+        self.assertIsNone(r['han_nn'])
+
+    def test_tien_tien_so_nguong_diem(self):
+        tc = [{'id': 3, 'ten': 'Tiên tiến', 'chuong_trinh': 'TIEN_TIEN', 'loai_nganh': '', 'nganh_id': None, 'khoa_tu': None,
+               'khoa_den': None, 'bac_ngoai_ngu': 4, 'yeu_cau_tin_hoc': True, 'hieu_luc_thang': 60,
+               'nguong_chung_chi': {'IELTS': 5.5, 'TOEIC': 660, 'TOEFL_ITP': 550, 'TOEFL_IBT': 65}}]
+        tt = sv(chuong_trinh='TIEN_TIEN')
+        self.assertFalse(evaluate(tt, [], [self.cc(13, diem=620)], shared(tc), TODAY)['dat_nn'])   # bậc 4 nhưng < 660
+        self.assertTrue(evaluate(tt, [], [self.cc(13, diem=680)], shared(tc), TODAY)['dat_nn'])
+        self.assertTrue(evaluate(tt, [], [self.cc(19, diem=66)], shared(tc), TODAY)['dat_nn'])     # iBT 66 ≥ 65
+        self.assertFalse(evaluate(tt, [thi('CDR_NGOAI_NGU', 1, 95, True)], [], shared(tc), TODAY)['dat_nn'])
+
+    def test_nganh_ngon_ngu_trung_can_tieng_trung(self):
+        tc = [{'id': 5, 'ten': 'NNTQ', 'chuong_trinh': '', 'loai_nganh': 'NGON_NGU_TRUNG', 'nganh_id': None, 'khoa_tu': None,
+               'khoa_den': None, 'bac_ngoai_ngu': 5, 'yeu_cau_tin_hoc': True, 'hieu_luc_thang': 60, 'ngon_ngu_yeu_cau': 'Trung'}]
+        nt = sv(loai_nganh='NGON_NGU_TRUNG')
+        self.assertFalse(evaluate(nt, [], [self.cc(17)], shared(tc), TODAY)['dat_nn'])            # bằng tiếng Anh bậc 5
+        self.assertTrue(evaluate(nt, [], [self.cc(16)], shared(tc), TODAY)['dat_nn'])             # HSK 5
 
     def test_chung_chi_cho_duyet_khong_tinh_dat(self):
         cc = {'danh_muc': 12, 'trang_thai': 'CHO', 'ngay_cap': '2026-01-01'}

@@ -1,6 +1,7 @@
 from django.urls import path
 from . import views as gateway_views
 from . import support_views
+from . import cert_views
 
 app_name = 'students'
 
@@ -17,8 +18,9 @@ urlpatterns = [
     path('quy-che/<slug:slug>/', gateway_views.quy_che_detail, name='quy_che_detail'),
 
     # Chứng chỉ
-    path('nop-chung-chi/', gateway_views.nop_chung_chi, name='nop_chung_chi'),
-    path('cert/add/', gateway_views.quick_add_cert_portal, name='quick_add_cert_portal'),
+    path('nop-chung-chi/', cert_views.nop_chung_chi, name='nop_chung_chi'),
+    path('cert/add/', cert_views.quick_add_cert_portal, name='quick_add_cert_portal'),
+    path('chung-chi/<int:pk>/file/', cert_views.cert_file_sv, name='cert_file_sv'),
     path('cert/<int:cert_id>/delete/', gateway_views.student_delete_cert, name='student_delete_cert'),
 
     # Tin tức / CMS

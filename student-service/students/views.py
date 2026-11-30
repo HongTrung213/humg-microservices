@@ -43,6 +43,9 @@ class SinhVienViewSet(viewsets.ModelViewSet):
         ma_sv = self.request.query_params.get('ma_sv')
         if ma_sv:
             qs = qs.filter(ma_sv=ma_sv.strip())
+        ids = self.request.query_params.get('ids')
+        if ids:
+            qs = qs.filter(id__in=[int(x) for x in ids.split(',') if x.strip().isdigit()])
 
         ma_sv_like = self.request.query_params.get('ma_sv__icontains')
         if ma_sv_like:

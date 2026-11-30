@@ -171,6 +171,24 @@
                         <div class="d-flex justify-content-between border-bottom py-2"><div><strong>{{ c.danh_muc.ten_danh_muc }}</strong><div class="small text-muted">Số {{ c.so_chung_chi }} · cấp {{ c.ngay_cap|date:"d/m/Y" }}{% if c.ngay_het_han %} · hạn {{ c.ngay_het_han|date:"d/m/Y" }}{% endif %}{% if c.hinh_thuc_thi %} · {{ c.hinh_thuc_thi }}{% endif %}</div></div>
                             <span class="badge-status badge-{% if c.trang_thai == 'DAT' %}success{% elif c.trang_thai == 'CHO' %}warning{% else %}secondary{% endif %}">{{ c.trang_thai }}</span></div>
                         {% empty %}<p class="text-muted mb-0">Chưa nộp chứng chỉ.</p>{% endfor %}
+                        {% if la_quan_tri %}
+                        <details class="mt-3"><summary class="small fw-semibold">+ Nhập chứng chỉ (SV nộp bản giấy)</summary>
+                        <form method="post" action="{% url 'quick_add_chung_chi' student.id %}" enctype="multipart/form-data" class="row g-2 mt-1">{% csrf_token %}
+                            <div class="col-12"><select name="danh_muc_id" class="form-select form-select-sm" required aria-label="Loại chứng chỉ"><option value="">— Loại chứng chỉ —</option>
+                                {% for d in danh_muc_cc %}{% if d.is_active %}<option value="{{ d.id }}">{{ d.ten_danh_muc }}{% if d.loai == 'NGOAI_NGU' %} – bậc {{ d.bac }}{% endif %}</option>{% endif %}{% endfor %}</select></div>
+                            <div class="col-6"><input name="so_chung_chi" class="form-control form-control-sm" placeholder="Số hiệu" required aria-label="Số hiệu"></div>
+                            <div class="col-6"><input name="diem_so" class="form-control form-control-sm" placeholder="Điểm" aria-label="Điểm"></div>
+                            <div class="col-6"><input type="date" name="ngay_cap" class="form-control form-control-sm" required aria-label="Ngày cấp"></div>
+                            <div class="col-6"><input type="date" name="ngay_het_han" class="form-control form-control-sm" aria-label="Ngày hết hạn"></div>
+                            <div class="col-12"><select name="hinh_thuc_xac_thuc" class="form-select form-select-sm" aria-label="Hình thức xác thực">
+                                <option value="">Chưa xác thực – để chờ duyệt</option><option value="TRA_CUU">Đã tra cứu CSDL tổ chức cấp</option>
+                                <option value="MA_QR">Đã kiểm tra mã QR / chữ ký số</option><option value="CSDL_NN">Đã đối chiếu CSDL nhà nước</option>
+                                <option value="VAN_BAN">Có văn bản xác nhận của tổ chức cấp</option></select></div>
+                            <div class="col-12"><input name="ma_tra_cuu" class="form-control form-control-sm" placeholder="Mã / đường dẫn tra cứu" aria-label="Mã tra cứu"></div>
+                            <div class="col-12"><input type="file" name="file_minh_chung" class="form-control form-control-sm" accept="image/*,.pdf" aria-label="Ảnh chứng chỉ"></div>
+                            <div class="col-12 text-end"><button class="btn btn-primary btn-sm">Lưu</button></div>
+                        </form></details>
+                        {% endif %}
                     </div>
                 </div>
             </div>

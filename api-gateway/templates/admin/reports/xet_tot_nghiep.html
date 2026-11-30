@@ -6,7 +6,7 @@
 <a href="{% url 'export_bao_cao' 'xet-tot-nghiep' %}?{{ qs }}" class="btn btn-primary"><i class="fa-solid fa-file-excel"></i> Xuất Excel (đủ / chưa đủ)</a>
 {% endblock %}
 {% block content %}
-<p class="text-muted">Mặc định lấy sinh viên <b>năm cuối trở lên</b>; chọn khóa hoặc lớp để rà soát cả lớp. Sinh viên phải đạt chuẩn đầu ra trước khi nhận Đồ án/Khóa luận tốt nghiệp (QĐ 2323).</p>
+<p class="text-muted">Mặc định lấy sinh viên <b>năm cuối trở lên</b>; chọn khóa hoặc lớp để rà soát cả lớp. Từ <b>K69</b>: phải đạt chuẩn đầu ra <b>trước khi nhận Đồ án/Khóa luận</b>; <b>K68 trở về trước</b>: trước khi công nhận tốt nghiệp (QĐ 2323 Điều 2).</p>
 <div class="hu-mini-stats">
     <a class="text-decoration-none" href="?{{ qs }}&trang_thai="><div><strong>{{ tong }}</strong><span>Sinh viên rà soát</span></div></a>
     <a class="text-decoration-none" href="?{{ qs }}&trang_thai=du"><div class="is-green"><strong>{{ du }}</strong><span>Đủ điều kiện CĐR</span></div></a>
@@ -21,7 +21,7 @@
             {% for r in page %}
             <tr>
                 <td><strong>{{ r.ho_ten }}</strong><div class="small text-muted">{{ r.ma_sv }} · {{ r.ten_nganh|default:r.ten_khoa|default:"—" }}</div></td>
-                <td>{{ r.lop|default:"—" }}<div class="small text-muted">{{ r.khoa_hoc }}</div></td>
+                <td>{{ r.lop|default:"—" }}<div class="small text-muted">{{ r.khoa_hoc }}{% if r.moc_cdr %} · {{ r.moc_cdr }}{% endif %}</div></td>
                 <td class="text-center">{{ r.bac_yeu_cau_ngoai_ngu }}</td>
                 {% include "admin/reports/_cdr_cells.html" %}
                 <td>{% if r.dat_chuan_dau_ra %}<span class="badge-status badge-success">Đủ điều kiện</span>{% else %}<span class="badge-status badge-danger">Chưa đủ</span>{% endif %}</td>

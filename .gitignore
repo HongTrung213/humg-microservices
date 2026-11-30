@@ -76,3 +76,6 @@ _migration/*.sql
 Thumbs.db
 # Sao lưu
 backups/
+
+# Ảnh / file minh chứng sinh viên tải lên
+_media/

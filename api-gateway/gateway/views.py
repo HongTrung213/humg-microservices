@@ -991,7 +991,7 @@ def dot_thi_detail(request, pk):
         'tong_luot_thi': len(lich_su),
         'search_query': request.GET.get('q', ''),
         'sort_by': sort,
-        'diem_dat': DIEM_DAT.get(mon_dot),
+        'diem_dat': dot_thi.get('diem_dat') if dot_thi.get('diem_dat') is not None else DIEM_DAT.get(mon_dot),
         'url_import_lich': reverse_url('dot_thi_import', pk, 'lich-thi'),
         'url_import_diem': reverse_url('dot_thi_import', pk, 'diem'),
     })
@@ -1103,11 +1103,13 @@ DIEM_DAT_LOAI = {'tdnn': 50, 'cdr_nn': 90, 'cntt': 50}
 @require_POST
 def dot_thi_qd_cong_nhan(request, pk):
     """Lưu số / ngày QĐ công nhận kết quả của đợt thi (mốc tính hiệu lực 60 tháng)."""
+    diem_dat = (request.POST.get('diem_dat') or '').replace(',', '.').strip()
     data = {'so_qd_cong_nhan': request.POST.get('so_qd_cong_nhan', '').strip(),
-            'ngay_qd_cong_nhan': request.POST.get('ngay_qd_cong_nhan') or None}
+            'ngay_qd_cong_nhan': request.POST.get('ngay_qd_cong_nhan') or None,
+            'diem_dat': float(diem_dat) if diem_dat else None}
     resp = call_api(request, 'PATCH', EXAM_SERVICE + f'dotthi/{pk}/', data=data)
     ok = resp is not None and resp.status_code == 200
-    (messages.success if ok else messages.error)(request, 'Đã lưu quyết định công nhận kết quả.' if ok else 'Lưu thất bại.')
+    (messages.success if ok else messages.error)(request, 'Đã lưu quyết định công nhận và điểm đạt của đợt.' if ok else 'Lưu thất bại.')
     return redirect('dot_thi_detail', pk=pk)
 
 
@@ -2881,16 +2883,6 @@ def student_delete(request, student_id):
 
 # ========== VIEW CHO ADMIN: CÁC CHỨC NĂNG BỔ SUNG ==========
 
-@admin_required
-def cert_list(request):
-    resp = call_api(request, 'GET', CERT_SERVICE + 'chungchi/?trang_thai=CHO')
-    certs = resp.json() if resp and resp.status_code == 200 else []
-    total_pending = len(certs)
-    return render(request, 'admin/certificates/cert_list.html', {
-        'pending_certs': certs,
-        'total_pending': total_pending,
-        'search_query': request.GET.get('q', '')
-    })
 
 @backoffice_required
 def bao_luu_diem_list(request):
@@ -2964,26 +2956,6 @@ def mofi_thongbao_send_email(request, pk):
             messages.error(request, 'Gửi email thất bại.')
     return redirect('thongbao_list')
 
-@admin_required
-def verify_certificate(request, pk):
-    if request.method == 'POST':
-        action = request.POST.get('action')
-        ghi_chu = request.POST.get('ghi_chu', '')
-        if action == 'approve':
-            resp = call_api(request, 'PATCH', CERT_SERVICE + f'chungchi/{pk}/', data={'trang_thai': 'DAT', 'ghi_chu_xac_minh': ghi_chu})
-        elif action == 'reject':
-            resp = call_api(request, 'PATCH', CERT_SERVICE + f'chungchi/{pk}/', data={'trang_thai': 'TU_CHOI', 'ghi_chu_xac_minh': ghi_chu})
-        elif action == 'delete':
-            resp = call_api(request, 'DELETE', CERT_SERVICE + f'chungchi/{pk}/')
-        else:
-            messages.error(request, 'Hành động không hợp lệ.')
-            return redirect('cert_list')
-        
-        if resp and resp.status_code in [200, 201, 204]:
-            messages.success(request, 'Cập nhật chứng chỉ thành công.')
-        else:
-            messages.error(request, 'Thao tác thất bại.')
-    return redirect('cert_list')
 
 @admin_required
 def registration_approve(request, pk):
@@ -3009,75 +2981,7 @@ def registration_approve(request, pk):
 
 
 # ========== VIEW CHO PORTAL: NỘP CHỨNG CHỈ ==========
-@login_required
-def nop_chung_chi(request):
-    if request.method == 'POST':
-        username = request.user.username
-        resp = call_api(request, 'GET', STUDENT_SERVICE + f'sinhvien/?ma_sv={username}')
-        sinh_vien = None
-        if resp and resp.status_code == 200:
-            data = resp.json()
-            sinh_vien = data[0] if data else None
-        if not sinh_vien:
-            messages.error(request, 'Không tìm thấy sinh viên.')
-            return redirect('students:dashboard')
-        
-        data = {
-            'sinh_vien_id': sinh_vien['id'],
-            'danh_muc_id': request.POST.get('danh_muc_id'),
-            'so_hieu': request.POST.get('so_hieu'),
-            'ngay_cap': request.POST.get('ngay_cap'),
-            'trang_thai': 'CHO',
-        }
-        files = None
-        if 'file_minh_chung' in request.FILES:
-            files = {'file_minh_chung': request.FILES['file_minh_chung']}
-        
-        resp = call_api(request, 'POST', CERT_SERVICE + 'chungchi/', data=data, files=files)
-        if resp and resp.status_code in [200, 201]:
-            messages.success(request, 'Nộp chứng chỉ thành công! Đang chờ xét duyệt.')
-        else:
-            messages.error(request, 'Nộp chứng chỉ thất bại.')
-        return redirect('students:dashboard')
-    
-    resp = call_api(request, 'GET', CERT_SERVICE + 'danhmuc/')
-    danh_muc_cc = resp.json() if resp and resp.status_code == 200 else []
-    return render(request, 'students/nop_chung_chi.html', {'danh_muc_cc': danh_muc_cc})
 
-@login_required
-def quick_add_cert_portal(request):
-    if request.method == 'POST':
-        username = request.user.username
-        resp = call_api(request, 'GET', STUDENT_SERVICE + f'sinhvien/?ma_sv={username}')
-        sinh_vien = None
-        if resp and resp.status_code == 200:
-            data = resp.json()
-            sinh_vien = data[0] if data else None
-        if not sinh_vien:
-            messages.error(request, 'Không tìm thấy sinh viên.')
-            return redirect('students:dashboard')
-        
-        data = {
-            'sinh_vien_id': sinh_vien['id'],
-            'danh_muc_id': request.POST.get('danh_muc_id'),
-            'so_hieu': request.POST.get('so_hieu'),
-            'ngay_cap': request.POST.get('ngay_cap'),
-            'trang_thai': 'CHO',
-            'diem_so': request.POST.get('diem_so', 0),
-            'hinh_thuc_thi': request.POST.get('hinh_thuc_thi', ''),
-        }
-        files = None
-        if 'file_minh_chung' in request.FILES:
-            files = {'file_minh_chung': request.FILES['file_minh_chung']}
-        
-        resp = call_api(request, 'POST', CERT_SERVICE + 'chungchi/', data=data, files=files)
-        if resp and resp.status_code in [200, 201]:
-            messages.success(request, 'Nộp chứng chỉ thành công! Đang chờ duyệt.')
-        else:
-            messages.error(request, 'Nộp thất bại.')
-        return redirect('students:dashboard')
-    
-    return redirect('students:dashboard')
 
 @login_required
 def student_delete_cert(request, cert_id):
@@ -3089,26 +2993,6 @@ def student_delete_cert(request, cert_id):
             messages.error(request, 'Xóa thất bại.')
     return redirect('students:dashboard')
 
-@admin_required
-def quick_add_chung_chi(request, student_id):
-    if request.method == 'POST':
-        data = {
-            'sinh_vien_id': student_id,
-            'danh_muc_id': request.POST.get('danh_muc_id'),
-            'so_hieu': request.POST.get('so_hieu'),
-            'ngay_cap': request.POST.get('ngay_cap'),
-            'trang_thai': 'CHO',
-        }
-        files = None
-        if 'file_minh_chung' in request.FILES:
-            files = {'file_minh_chung': request.FILES['file_minh_chung']}
-        
-        resp = call_api(request, 'POST', CERT_SERVICE + 'chungchi/', data=data, files=files)
-        if resp and resp.status_code in [200, 201]:
-            messages.success(request, 'Đã thêm chứng chỉ.')
-        else:
-            messages.error(request, 'Thêm thất bại.')
-    return redirect('student_detail', student_id=student_id)
 
 @admin_required
 def quick_add_diem(request, student_id):

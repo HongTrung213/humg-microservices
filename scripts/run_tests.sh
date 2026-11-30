@@ -7,6 +7,6 @@ loi=0
 for pair in api-gateway:users student-service:students training-service:training exam-service:exams certificate-service:certificates notification-service:notifications cms-service:cms report-service:reports; do
   s=${pair%%:*}; app=${pair#*:}
   echo "===== $s"
-  (cd "$s" && python manage.py test "$app" --noinput -v 1) || loi=1
+  (cd "$s" && ${PYTHON:-python} manage.py test "$app" --noinput -v 1) || loi=1
 done
 [ $loi -eq 0 ] && echo "TẤT CẢ KIỂM THỬ ĐẠT" || { echo "CÓ KIỂM THỬ LỖI"; exit 1; }

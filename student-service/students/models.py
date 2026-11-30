@@ -95,6 +95,10 @@ class TieuChiCDR(models.Model):
     bac_ngoai_ngu = models.PositiveSmallIntegerField('Bậc ngoại ngữ yêu cầu (KNLNN 6 bậc)', default=3)
     yeu_cau_tin_hoc = models.BooleanField('Yêu cầu chuẩn CNTT', default=True)
     hieu_luc_thang = models.PositiveSmallIntegerField('Hiệu lực kết quả / chứng chỉ (tháng)', default=60)
+    ngon_ngu_yeu_cau = models.CharField('Ngoại ngữ bắt buộc', max_length=10, blank=True, default='',
+                                        help_text="'' = mọi ngoại ngữ; 'Anh' / 'Trung' cho ngành Ngôn ngữ Anh / Trung Quốc")
+    nguong_chung_chi = models.JSONField('Ngưỡng điểm theo loại chứng chỉ', default=dict, blank=True,
+                                        help_text='vd {"IELTS": 5.5, "TOEIC": 660, "TOEFL_ITP": 550, "TOEFL_IBT": 65}')
     ghi_chu = models.TextField('Ghi chú', blank=True, default='')
     is_active = models.BooleanField('Đang áp dụng', default=True)
 

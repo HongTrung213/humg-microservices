@@ -1,7 +1,7 @@
 """
 Bộ máy rà soát CHUẨN ĐẦU RA – nguồn duy nhất cho mọi màn hình, báo cáo, cảnh báo.
 
-Căn cứ QĐ 1164/QĐ-MĐC (2021) và QĐ 2323/QĐ-MĐC (09/10/2025):
+Căn cứ QĐ 1164/QĐ-MĐC (2021), QĐ 2323/QĐ-MĐC (09/10/2025), QĐ 1763/QĐ-MĐC (2026):
 - Ngoại ngữ: đạt bậc yêu cầu (mặc định bậc 3; CLC bậc 4; ngành Ngôn ngữ Anh / Trung bậc 5 – cấu hình ở TieuChiCDR).
   Kỳ kiểm tra CĐR NN của Trung tâm công nhận bậc 3 (hoặc bậc ghi trong cột Xếp loại).
 - CNTT: Chuẩn kỹ năng CNTT cơ bản (TT 03/2014/TT-BTTTT): đạt kỳ kiểm tra CĐR CNTT hoặc chứng chỉ được công nhận.
@@ -9,6 +9,10 @@ Căn cứ QĐ 1164/QĐ-MĐC (2021) và QĐ 2323/QĐ-MĐC (09/10/2025):
   (đợt thi chưa nhập ngày QĐ thì tính từ ngày kết thúc đợt).
 - Chứng chỉ không ghi thời hạn: hiệu lực 60 tháng kể từ ngày cấp. Không công nhận hình thức thi tại nhà (Home Edition).
 - Thi Trình độ ngoại ngữ đầu vào (TĐNN) chỉ để phân nhóm, KHÔNG tính chuẩn đầu ra.
+- Chứng chỉ phải được Trung tâm xác thực và duyệt (QĐ 1763 Điều 8); chỉ tính chứng chỉ đang được công nhận,
+  đúng khóa áp dụng (vd TOEIC 2 kỹ năng chỉ đến K68), cấp từ ngày được công nhận (LanguageCert, OTE, VEPT).
+- Chương trình tiên tiến: so ngưỡng điểm theo loại chứng chỉ (IELTS 5.5, TOEIC 660, TOEFL ITP 550, iBT 65).
+- Ngành Ngôn ngữ Anh / Trung Quốc: bậc 5 của ngoại ngữ ngành đào tạo (kỳ kiểm tra của Trung tâm là tiếng Anh).
 
 Dữ liệu thi, chứng chỉ thuộc service khác -> lấy qua API (token dịch vụ), tính trong bộ nhớ.
 """
@@ -123,7 +127,7 @@ def load_shared(ttl=60):
     danh_muc = _cached('danhmuc', lambda: {d.get('id'): d for d in _get_json(CERT_API + 'danhmuc/')}, ttl)
     tieu_chi = list(TieuChiCDR.objects.filter(is_active=True).values(
         'id', 'ten', 'chuong_trinh', 'loai_nganh', 'nganh_id', 'khoa_tu', 'khoa_den',
-        'bac_ngoai_ngu', 'yeu_cau_tin_hoc', 'hieu_luc_thang', 'ghi_chu'))
+        'bac_ngoai_ngu', 'yeu_cau_tin_hoc', 'hieu_luc_thang', 'ghi_chu', 'ngon_ngu_yeu_cau', 'nguong_chung_chi'))
     cfg = CauHinhCanhBao.get()
     return {'dots': dots, 'danh_muc': danh_muc, 'tieu_chi': tieu_chi, 'cfg': cfg}
 
@@ -197,8 +201,11 @@ def _vang(exam):
     return 'vang thi' in _bo_dau(exam.get('xep_loai'))
 
 
-def _danh_gia_mon(mon, loai_cc, bac_yeu_cau, exams, certs, dots, danh_muc, hieu_luc, today):
-    """Trả (trang_thai, nguon, han, so_lan_thi, so_lan_truot, co_cc_cho_duyet, han_het_gan_nhat)."""
+def _danh_gia_mon(mon, loai_cc, bac_yeu_cau, exams, certs, dots, danh_muc, hieu_luc, today, tc=None, khoa=None):
+    """Trả (trang_thai, nguon, han, so_lan_thi, so_lan_truot, co_cc_cho_duyet)."""
+    tc = tc or {}
+    ngon_ngu = tc.get('ngon_ngu_yeu_cau') or ''
+    nguong = tc.get('nguong_chung_chi') or {}
     hop_le, het_han = [], []
     so_lan_thi = so_lan_truot = 0
     for e in exams:
@@ -213,6 +220,8 @@ def _danh_gia_mon(mon, loai_cc, bac_yeu_cau, exams, certs, dots, danh_muc, hieu_
             so_lan_truot += 1
             continue
         bac = bac_tu_xep_loai(e.get('xep_loai')) or (3 if mon == 'CDR_NGOAI_NGU' else 1)
+        if mon == 'CDR_NGOAI_NGU' and ngon_ngu and ngon_ngu != 'Anh':
+            continue                     # kỳ kiểm tra của Trung tâm là tiếng Anh
         if mon == 'CDR_NGOAI_NGU' and bac < bac_yeu_cau:
             continue                     # đạt bậc thấp hơn yêu cầu của ngành/chương trình
         goc = _ngay_hieu_luc_thi(e, dots)
@@ -233,10 +242,28 @@ def _danh_gia_mon(mon, loai_cc, bac_yeu_cau, exams, certs, dots, danh_muc, hieu_
             continue
         if 'home' in _bo_dau(c.get('hinh_thuc_thi')):
             continue                     # QĐ 2323: không công nhận Home Edition
-        if loai_cc == 'NGOAI_NGU' and int(dm.get('bac') or 0) < bac_yeu_cau:
+        if dm.get('is_active') is False:
+            continue                     # danh mục không còn được công nhận
+        if khoa and dm.get('khoa_tu') and khoa < int(dm['khoa_tu']):
             continue
-        han = parse_date(c.get('ngay_het_han')) or add_months(parse_date(c.get('ngay_cap')), hieu_luc)
-        nguon = f"Chứng chỉ {dm.get('ten_danh_muc') or ''}".strip()
+        if khoa and dm.get('khoa_den') and khoa > int(dm['khoa_den']):
+            continue                     # vd TOEIC 2 kỹ năng chỉ áp dụng đến K68 (QĐ 2323 Điều 2)
+        cong_nhan_tu, ngay_cap = parse_date(dm.get('cong_nhan_tu')), parse_date(c.get('ngay_cap'))
+        if cong_nhan_tu and ngay_cap and ngay_cap < cong_nhan_tu:
+            continue                     # LanguageCert, OTE từ 29/5/2026; VEPT từ 15/1/2026 (QĐ 1763)
+        if loai_cc == 'NGOAI_NGU':
+            if ngon_ngu and (dm.get('ngon_ngu') or 'Anh') != ngon_ngu:
+                continue
+            nhom = dm.get('nhom') or ''
+            if nguong and nhom in nguong and c.get('diem_so') not in (None, ''):
+                if float(c['diem_so']) < float(nguong[nhom]):
+                    continue             # chương trình tiên tiến: so đúng ngưỡng điểm của loại chứng chỉ
+            elif int(dm.get('bac') or 0) < bac_yeu_cau:
+                continue
+        han = None if dm.get('vo_thoi_han') else (
+            parse_date(c.get('ngay_het_han')) or add_months(parse_date(c.get('ngay_cap')), hieu_luc))
+        nguon = f"Chứng chỉ {dm.get('ten_danh_muc') or ''}".strip() + (
+            f" ({c['diem_so']:g})" if isinstance(c.get('diem_so'), (int, float)) and c.get('diem_so') else '')
         (hop_le if (han is None or han >= today) else het_han).append((han, nguon))
 
     if hop_le:
@@ -259,8 +286,11 @@ def evaluate(sv, exams, certs, shared, today=None):
     bac = tc.get('bac_ngoai_ngu') or 3
 
     mien_ca_hai = bool(_sv_attr(sv, 'da_mien_cdr'))
-    nn = _danh_gia_mon('CDR_NGOAI_NGU', 'NGOAI_NGU', bac, exams, certs, shared['dots'], shared['danh_muc'], hieu_luc, today)
-    th = _danh_gia_mon('CDR_TIN_HOC', 'TIN_HOC', 0, exams, certs, shared['dots'], shared['danh_muc'], hieu_luc, today)
+    khoa = so_khoa(_sv_attr(sv, 'khoa_hoc'))
+    nn = _danh_gia_mon('CDR_NGOAI_NGU', 'NGOAI_NGU', bac, exams, certs, shared['dots'], shared['danh_muc'], hieu_luc,
+                       today, tc, khoa)
+    th = _danh_gia_mon('CDR_TIN_HOC', 'TIN_HOC', 0, exams, certs, shared['dots'], shared['danh_muc'], hieu_luc,
+                       today, tc, khoa)
     tt_nn, nguon_nn, han_nn = nn[0], nn[1], nn[2]
     tt_th, nguon_th, han_th = th[0], th[1], th[2]
     if mien_ca_hai or _sv_attr(sv, 'mien_ngoai_ngu'):
@@ -309,8 +339,11 @@ def evaluate(sv, exams, certs, shared, today=None):
         ly_do.insert(0, 'Năm cuối chưa đạt chuẩn đầu ra')
         muc_do = 3
 
+    # QĐ 2323 Điều 2: từ K69 phải đạt CĐR trước khi nhận Đồ án/Khóa luận; K68 trở về trước: trước khi công nhận tốt nghiệp (QĐ 1164 Đ2)
+    moc_cdr = 'Trước khi nhận ĐA/KL' if (khoa and khoa >= 69) else ('Trước khi công nhận tốt nghiệp' if khoa else '')
     return {
         'bac_yeu_cau_ngoai_ngu': bac,
+        'moc_cdr': moc_cdr,
         'yeu_cau_tin_hoc': tc.get('yeu_cau_tin_hoc', True),
         'hieu_luc_thang': hieu_luc,
         'tieu_chi': tc.get('ten'),

@@ -98,6 +98,7 @@ def _row_excel(i, r):
         'Email trường': r.get('email_truong') or '',
         'Điện thoại': r.get('so_dien_thoai') or '',
         'Bậc NN yêu cầu': r.get('bac_yeu_cau_ngoai_ngu'),
+        'Mốc phải đạt': r.get('moc_cdr') or '',
         'Ngoại ngữ': r.get('trang_thai_nn_label', ''),
         'Nguồn NN': r.get('nguon_nn') or '',
         'Hạn NN': _vn_date(r.get('han_nn')),
@@ -258,7 +259,7 @@ def xet_tot_nghiep(request):
     du = [r for r in rows if r['dat_chuan_dau_ra']]
     chua = [r for r in rows if not r['dat_chuan_dau_ra']]
     if request.GET.get('export'):
-        cols = ['STT', 'MSSV', 'Họ và tên', 'Lớp', 'Khóa', 'Khoa', 'Ngành', 'Bậc NN yêu cầu', 'Ngoại ngữ', 'Nguồn NN',
+        cols = ['STT', 'MSSV', 'Họ và tên', 'Lớp', 'Khóa', 'Khoa', 'Ngành', 'Bậc NN yêu cầu', 'Mốc phải đạt', 'Ngoại ngữ', 'Nguồn NN',
                 'Hạn NN', 'CNTT', 'Nguồn CNTT', 'Hạn CNTT', 'Đạt CĐR', 'Nội dung cần chăm sóc']
         df_du = pd.DataFrame([{k: v for k, v in _row_excel(i, r).items() if k in cols} for i, r in enumerate(du, 1)], columns=cols)
         df_chua = pd.DataFrame([{k: v for k, v in _row_excel(i, r).items() if k in cols} for i, r in enumerate(chua, 1)], columns=cols)

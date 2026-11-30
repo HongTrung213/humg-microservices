@@ -85,7 +85,7 @@ class StudentForm(forms.Form):
     mien_tin_hoc = forms.BooleanField(label='Miễn CĐR CNTT', required=False,
                                       widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
     ly_do_mien = forms.CharField(label='Lý do miễn', required=False, max_length=255,
-                                 widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'VD: Có bằng ĐH ngôn ngữ Anh'}))
+                                 widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Chọn hoặc nhập lý do', 'list': 'lyDoMien'}))
     so_qd_mien = forms.CharField(label='Số quyết định miễn', required=False, max_length=100,
                                  widget=forms.TextInput(attrs={'class': 'form-control'}))
 
