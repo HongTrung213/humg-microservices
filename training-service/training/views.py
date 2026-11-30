@@ -1,3 +1,4 @@
+import os
 import pandas as pd
 import requests
 import re
@@ -9,6 +10,7 @@ from django.db import IntegrityError
 
 from .models import LopBoiDuong, DangKyLop, LichHoc
 from .serializers import LopBoiDuongSerializer, DangKyLopSerializer, LichHocSerializer
+from .authentication import service_headers
 
 
 class LopBoiDuongViewSet(viewsets.ModelViewSet):
@@ -52,8 +54,8 @@ class LopBoiDuongViewSet(viewsets.ModelViewSet):
             }, status=400)
 
         token = request.headers.get('Authorization', '').replace('Bearer ', '')
-        headers = {'Authorization': f'Bearer {token}'}
-        
+        headers = service_headers()
+
         created = 0
         existed = 0
         not_found = 0
@@ -68,7 +70,7 @@ class LopBoiDuongViewSet(viewsets.ModelViewSet):
             # Gọi Student Service để lấy sinh viên
             try:
                 resp = requests.get(
-                    f'http://127.0.0.1:8001/api/sinhvien/?ma_sv={mssv}',
+                    f"{os.getenv('STUDENT_SERVICE_URL', 'http://127.0.0.1:8001/api/')}sinhvien/?ma_sv={mssv}",
                     headers=headers,
                     timeout=5
                 )
@@ -242,9 +244,8 @@ class LopBoiDuongViewSet(viewsets.ModelViewSet):
     def _send_notification(self, sv_id, lop, request):
         """Gửi thông báo qua Notification Service"""
         try:
-            token = request.headers.get('Authorization', '').replace('Bearer ', '')
-            headers = {'Authorization': f'Bearer {token}'}
-            
+            headers = service_headers()
+
             noi_dung = f"""Bạn đã được thêm vào lớp {lop.ten_lop}.
 Mã lớp: {lop.ma_lop}
 Loại: {lop.get_loai_display()}
@@ -254,7 +255,7 @@ Ngày kết thúc: {lop.ket_thuc}
 Vui lòng xem lịch học trên hệ thống."""
             
             requests.post(
-                'http://127.0.0.1:8005/api/thongbao/',
+                os.getenv('NOTIFICATION_SERVICE_URL', 'http://127.0.0.1:8005/api/') + 'thongbao/',
                 json={
                     'sinh_vien_id': sv_id,
                     'tieu_de': f'Đã được thêm vào lớp {lop.ten_lop}',

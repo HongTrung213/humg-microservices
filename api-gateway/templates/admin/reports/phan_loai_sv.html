@@ -1,158 +1,51 @@
 {% extends "admin/base.html" %}
-{% load static %}
-
-{% block title %}Phân loại sinh viên - HUMG Admin{% endblock %}
-
-{% block page_title %}
-    <i class="fas fa-tasks text-primary me-2"></i>Phân loại sinh viên theo trạng thái
+{% block title %}Phân loại sinh viên theo CĐR{% endblock %}
+{% block page_title %}<i class="fas fa-layer-group"></i>Phân loại sinh viên theo chuẩn đầu ra{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Phân loại sinh viên</li>{% endblock %}
+{% block page_actions %}
+<a href="{% url 'export_bao_cao' 'chua-dat' %}?{{ qs }}" class="btn btn-outline-primary"><i class="fa-solid fa-file-excel"></i> Xuất DS chưa đạt</a>
 {% endblock %}
-
-{% block breadcrumb %}
-<li class="breadcrumb-item"><a href="{% url 'admin_mofi_dashboard' %}">Trang chủ</a></li>
-<li class="breadcrumb-item active">Phân loại SV</li>
-{% endblock %}
-
 {% block content %}
-<div class="row">
-    <div class="col-md-12">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h4 class="fw-bold text-dark">
-                <i class="fas fa-tasks text-primary me-2"></i>Phân loại sinh viên theo trạng thái
-            </h4>
-            <span class="badge bg-primary p-2">Tổng: {{ tong }} sinh viên</span>
-        </div>
+<div class="hu-mini-stats">
+    <a href="?{{ qs }}&nhom=" class="text-decoration-none"><div><strong>{{ tong }}</strong><span>Sinh viên (theo bộ lọc)</span></div></a>
+    <div class="is-green"><strong>{{ tk.DAT }}</strong><span>Đã đạt CĐR</span></div>
+    <div class="is-red"><strong>{{ tk.CHUA_DAT }}</strong><span>Đã thi, chưa đạt</span></div>
+    <div class="is-orange"><strong>{{ tk.CHUA_THI }}</strong><span>Chưa thi / chưa có kết quả</span></div>
+    <div class="is-red"><strong>{{ tk.nguy_co }}</strong><span>Có nguy cơ chậm tiến độ</span></div>
+</div>
 
-        <!-- Bộ lọc -->
-        <div class="card instructor-card mb-4">
-            <div class="card-body">
-                <form method="get" class="row g-3 align-items-end">
-                    <div class="col-auto">
-                        <label class="form-label fw-bold small">Trạng thái</label>
-                        <select name="loai" class="form-select form-select-sm">
-                            <option value="tat_ca" {% if loai == 'tat_ca' %}selected{% endif %}>Tất cả</option>
-                            <option value="da_dat" {% if loai == 'da_dat' %}selected{% endif %}>Đã đạt chuẩn</option>
-                            <option value="chua_dat" {% if loai == 'chua_dat' %}selected{% endif %}>Chưa đạt chuẩn</option>
-                            <option value="canh_bao" {% if loai == 'canh_bao' %}selected{% endif %}>Năm cuối chưa đạt</option>
-                        </select>
-                    </div>
-                    <div class="col-auto">
-                        <label class="form-label fw-bold small">Khoa</label>
-                        <select name="khoa" class="form-select form-select-sm">
-                            <option value="">Tất cả khoa</option>
-                            {% for k in khoas %}
-                            <option value="{{ k.id }}" {% if khoa_id == k.id|stringformat:"s" %}selected{% endif %}>{{ k.ten_khoa }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="col-auto">
-                        <label class="form-label fw-bold small">Tìm kiếm</label>
-                        <input type="text" name="search" class="form-control form-control-sm" placeholder="MSSV, Họ tên..." value="{{ search }}">
-                    </div>
-                    <div class="col-auto">
-                        <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i>Lọc</button>
-                        <a href="{% url 'phan_loai_sinh_vien' %}" class="btn btn-outline-secondary btn-sm">Xóa lọc</a>
-                    </div>
-                </form>
-                <!-- Thống kê nhanh -->
-                <div class="d-flex gap-3 mt-3">
-                    <span class="badge bg-success p-2">Đạt: {{ dat }}</span>
-                    <span class="badge bg-danger p-2">Chưa đạt: {{ chua_dat }}</span>
-                    <span class="badge bg-warning text-dark p-2">⚠ Cảnh báo: {{ canh_bao }}</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Bảng kết quả -->
-        <div class="card instructor-card">
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-nowrap mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th class="ps-4">MSSV</th>
-                                <th>Họ tên</th>
-                                <th>Khoa</th>
-                                <th>Ngành</th>
-                                <th>Khóa</th>
-                                <th class="text-center">Ngoại ngữ</th>
-                                <th class="text-center">Tin học</th>
-                                <th class="text-center">Tổng thể</th>
-                                <th class="text-center pe-4">Năm cuối</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for sv in students %}
-                            <tr>
-                                <td class="ps-4 fw-bold">{{ sv.mssv }}</td>
-                                <td>{{ sv.ho_ten }}</td>
-                                <td>{{ sv.khoa.ten_khoa|default:"Chưa phân" }}</td>
-                                <td>{{ sv.nganh_dao_tao.ten_nganh|default:"-" }}</td>
-                                <td>{{ sv.khoa_tuyen_sinh|default:"?" }}</td>
-                                <td class="text-center">
-                                    {% if sv.check_dat_ngoai_ngu %}
-                                        <span class="badge-status badge-success">Đạt</span>
-                                    {% else %}
-                                        <span class="badge-status badge-danger">Chưa đạt</span>
-                                    {% endif %}
-                                </td>
-                                <td class="text-center">
-                                    {% if sv.check_dat_tin_hoc %}
-                                        <span class="badge-status badge-success">Đạt</span>
-                                    {% else %}
-                                        <span class="badge-status badge-danger">Chưa đạt</span>
-                                    {% endif %}
-                                </td>
-                                <td class="text-center">
-                                    {% if sv.dat_chuan_dau_ra %}
-                                        <span class="badge-status badge-success">Đạt</span>
-                                    {% else %}
-                                        <span class="badge-status badge-danger">Chưa đạt</span>
-                                    {% endif %}
-                                </td>
-                                <td class="text-center pe-4">
-                                    {% if sv.tien_do_nam_tu %}
-                                        <span class="badge-status badge-warning">⚠ Cảnh báo</span>
-                                    {% else %}
-                                        <span class="badge-status badge-secondary">Bình thường</span>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="9" class="text-center py-4">
-                                    <i class="fas fa-inbox" style="font-size: 48px; color: #ccc; display: block;"></i>
-                                    <p class="text-muted mt-2">Không có dữ liệu phù hợp</p>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="card-footer bg-white border-0 py-2 text-center">
-                <a href="{% url 'export_chua_dat_chuan' %}" class="text-primary fw-bold small text-decoration-none">
-                    <i class="fas fa-download me-1"></i>Xuất danh sách chưa đạt
-                </a>
-            </div>
+<div class="card">
+    <div class="card-header d-block">
+        {% include "admin/reports/_bo_loc.html" %}
+        <div class="cdr-tabs mt-2" role="tablist" aria-label="Nhóm">
+            {% for code, lbl in nhom_label.items %}
+            <a href="?{{ qs }}&nhom={{ code }}" class="hu-pill {% if loc.nhom == code %}is-active{% endif %}">{{ lbl.0 }}</a>
+            {% endfor %}
+            <a href="?{{ qs }}&nhom=" class="hu-pill {% if not loc.nhom %}is-active{% endif %}">Tất cả</a>
         </div>
     </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead><tr><th>Sinh viên</th><th>Lớp / Khóa</th><th>Ngoại ngữ (bậc YC)</th><th>CNTT</th><th>Nhóm</th><th>Nguy cơ</th><th></th></tr></thead>
+                <tbody>
+                {% for r in page %}
+                <tr>
+                    <td><strong>{{ r.ho_ten }}</strong><div class="small text-muted">{{ r.ma_sv }} · {{ r.ten_khoa|default:"—" }}</div></td>
+                    <td>{{ r.lop|default:"—" }}<div class="small text-muted">{{ r.khoa_hoc }}{% if r.nam_thu %} · năm {{ r.nam_thu }}{% endif %}</div></td>
+                    {% include "admin/reports/_cdr_cells.html" %}
+                    <td><span class="badge-status badge-{{ r.nhom_tone }}">{{ r.nhom_label }}</span></td>
+                    <td>{% if r.nguy_co %}<span class="badge-status badge-{{ r.muc_do_tone }}" title="{{ r.ly_do_nguy_co|join:'; ' }}">{{ r.muc_do_label }}</span>{% else %}—{% endif %}</td>
+                    <td class="text-end"><a href="{% url 'student_detail' r.id %}" class="btn btn-info btn-sm" aria-label="Chi tiết {{ r.ho_ten }}"><i class="feather-eye"></i></a></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7"><div class="empty-state"><i class="feather-users"></i><strong>Không có sinh viên phù hợp</strong>Thử bỏ bớt điều kiện lọc.</div></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include "admin/reports/_phan_trang.html" %}
+    </div>
 </div>
-{% endblock %}
-
-{% block extra_css %}
-<style>
-    .badge-status {
-        padding: 0.25rem 0.7rem;
-        border-radius: 20px;
-        font-size: 0.7rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.3px;
-        white-space: nowrap;
-    }
-    .badge-success { background: #d1fae5; color: #065f46; }
-    .badge-danger { background: #fee2e2; color: #b91c1c; }
-    .badge-warning { background: #fef3c7; color: #92400e; }
-    .badge-secondary { background: #e2e8f0; color: #4a5568; }
-</style>
+<p class="small text-muted mt-2">Bậc ngoại ngữ yêu cầu, thời hạn hiệu lực lấy theo <a href="{% url 'tieu_chi_list' %}">tiêu chí chuẩn đầu ra</a> (QĐ 2323/QĐ-MĐC). Kết quả kiểm tra và chứng chỉ có hiệu lực 60 tháng; thi thử, thi TĐNN không tính chuẩn đầu ra.</p>
 {% endblock %}

@@ -2731,7 +2731,7 @@ html[data-theme="dark"] .hu-pill.is-orange { background: #3a2a10; color: #ffcf7a
 
 /* ---------- Ô thống kê nhỏ (nền sáng) ---------- */
 .hu-mini-stats { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); margin-bottom: 18px; }
-.hu-mini-stats > div {
+.hu-mini-stats > div, .hu-mini-stats > a > div {
     background: var(--hu-sky-2);
     border: 1px solid var(--humg-border);
     border-radius: 14px;
@@ -3203,3 +3203,33 @@ html[data-theme="dark"] .hu-panel .table > tbody td { color: var(--humg-ink); }
     .lst-table td[data-label="Kết quả"] { grid-column: 1 / -1; }
     .lst-table td[colspan] { grid-column: 1 / -1; }
 }
+
+/* ---------- Chuẩn đầu ra: bộ lọc, lý do, thanh tỉ lệ ---------- */
+.cdr-filter { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
+.cdr-filter .form-control, .cdr-filter .form-select { max-width: 220px; width: auto; }
+.cdr-filter input[type="search"] { min-width: 200px; }
+.cdr-tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cdr-tabs .hu-pill { text-decoration: none; cursor: pointer; }
+.cdr-tabs .hu-pill.is-active { background: var(--hu-navy, #102b4e); color: #fff; }
+.cdr-reasons { margin: 0; padding-left: 16px; font-size: 12.5px; }
+.cdr-reasons li { line-height: 1.35; }
+.cdr-rule { background: var(--hu-sky-2, #f2f7fd); border: 1px solid var(--humg-border); border-radius: 14px; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-bottom: 16px; padding: 12px 14px; font-size: 13px; }
+.cdr-bar { background: #eef2f7; border-radius: 99px; height: 6px; min-width: 90px; overflow: hidden; }
+.cdr-bar span { background: var(--hu-blue, #1d5fbf); display: block; height: 100%; }
+.cdr-bar.is-green span { background: #12a26b; }
+.cdr-status { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.cdr-status > div { border: 1px solid var(--humg-border); border-radius: 14px; padding: 14px 16px; background: var(--humg-surface); }
+.cdr-status h6 { font-size: 13px; color: var(--humg-muted); margin-bottom: 6px; }
+.cdr-status .src { font-size: 12.5px; color: var(--humg-muted); margin-top: 4px; }
+.tu-van-item { border-left: 3px solid var(--hu-blue, #1d5fbf); padding: 6px 12px; margin-bottom: 10px; background: var(--hu-sky-2, #f6f9fd); border-radius: 0 10px 10px 0; }
+html[data-theme="dark"] .cdr-bar { background: #233347; }
+details.sd-note { display: block; }
+details.sd-note summary { cursor: pointer; display: flex; justify-content: space-between; gap: 8px; color: var(--hu-navy, #102b4e); }
+details.sd-note.is-high { border-left: 3px solid #b42318; }
+.yc-thread { display: flex; flex-direction: column; gap: 10px; }
+.yc-msg { border: 1px solid var(--humg-border); border-radius: 14px; padding: 10px 14px; max-width: 88%; background: var(--humg-surface); }
+.yc-msg.is-me { align-self: flex-end; background: var(--hu-sky-2, #eef5fd); }
+.yc-msg .meta { color: var(--humg-muted); font-size: 12px; margin-bottom: 4px; }
+.hu-mini-stats > a { color: inherit; display: block; }
+.hu-mini-stats > a > div { height: 100%; transition: border-color .15s, box-shadow .15s; }
+.hu-mini-stats > a:hover > div { border-color: var(--hu-blue, #1d5fbf); box-shadow: 0 4px 14px rgba(16, 43, 78, .08); }

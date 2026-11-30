@@ -1,0 +1,45 @@
+{% extends "admin/base.html" %}
+{% block title %}Yêu cầu #{{ yc.id }}{% endblock %}
+{% block page_title %}<i class="fas fa-comments"></i>#{{ yc.id }} · {{ yc.tieu_de }}{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'yeu_cau_list' %}">Yêu cầu hỗ trợ</a></li><li class="breadcrumb-item active" aria-current="page">#{{ yc.id }}</li>{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="yc-thread mb-4">
+            <div class="yc-msg"><div class="meta">{{ yc.ho_ten }} ({{ yc.ma_sv }}) · {{ yc.created_at|date:"d/m/Y H:i" }}</div>{{ yc.noi_dung|linebreaksbr }}
+                {% if yc.ten_tep %}<div class="mt-2"><a href="{% url 'yeu_cau_tep' yc.id %}"><i class="fa-solid fa-paperclip"></i> {{ yc.ten_tep }}</a></div>{% endif %}</div>
+            {% for p in yc.phan_hoi %}
+            <div class="yc-msg {% if not p.la_sinh_vien %}is-me{% endif %}"><div class="meta">{% if p.la_sinh_vien %}{{ yc.ho_ten }} (sinh viên){% else %}{{ p.nguoi_gui }}{% endif %} · {{ p.created_at|date:"d/m/Y H:i" }}</div>{{ p.noi_dung|linebreaksbr }}
+                {% if p.ten_tep %}<div class="mt-2"><a href="{% url 'yeu_cau_tep_ph' yc.id p.id %}"><i class="fa-solid fa-paperclip"></i> {{ p.ten_tep }}</a></div>{% endif %}</div>
+            {% endfor %}
+        </div>
+        <form method="post" enctype="multipart/form-data" class="card">
+            {% csrf_token %}
+            <div class="card-header"><h4 class="card-title">Trả lời sinh viên</h4></div>
+            <div class="card-body">
+                <textarea name="noi_dung" rows="4" class="form-control mb-3" required aria-label="Nội dung trả lời"></textarea>
+                <div class="row g-2 align-items-center">
+                    <div class="col-md-5"><input type="file" name="tep_dinh_kem" class="form-control form-control-sm" aria-label="Tệp đính kèm"></div>
+                    <div class="col-md-3"><select name="trang_thai" class="form-select form-select-sm" aria-label="Trạng thái sau khi trả lời"><option value="DA_TRA_LOI">→ Đã trả lời</option><option value="DANG_XU_LY">→ Đang xử lý</option><option value="DONG">→ Đóng</option></select></div>
+                    <div class="col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" name="gui_email" id="ge" checked><label class="form-check-label small" for="ge">Gửi email</label></div></div>
+                    <div class="col-md-2 text-end"><button class="btn btn-primary btn-sm" type="submit"><i class="feather-send"></i> Gửi</button></div>
+                </div>
+            </div>
+        </form>
+    </div>
+    <div class="col-lg-4">
+        <div class="card"><div class="card-body">
+            <dl class="mb-0">
+                <dt>Trạng thái</dt><dd><span class="badge-status badge-{{ yc.tone }}">{{ yc.trang_thai_display }}</span></dd>
+                <dt>Loại</dt><dd>{{ yc.loai_display }}</dd>
+                <dt>Sinh viên</dt><dd>{{ yc.ho_ten }} · {{ yc.ma_sv }}<br><small>{{ yc.email|default:"chưa có email" }}</small></dd>
+                <dt>Người xử lý</dt><dd>{{ yc.nguoi_xu_ly|default:"—" }}</dd>
+            </dl>
+            <form method="post" class="d-flex gap-2 mt-3">{% csrf_token %}
+                <select name="trang_thai" class="form-select form-select-sm" aria-label="Đổi trạng thái">{% for c, l in trang_thai_choices %}<option value="{{ c }}" {% if yc.trang_thai == c %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+                <button class="btn btn-outline-primary btn-sm">Cập nhật</button>
+            </form>
+        </div></div>
+    </div>
+</div>
+{% endblock %}

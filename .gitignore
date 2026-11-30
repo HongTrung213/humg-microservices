@@ -74,3 +74,8 @@ _migration/*.sql
 # ============================================
 .DS_Store
 Thumbs.db
+# Sao lưu
+backups/
+
+# Ảnh / file minh chứng sinh viên tải lên
+_media/

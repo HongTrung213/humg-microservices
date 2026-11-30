@@ -46,16 +46,19 @@
                     
                     <div class="card-body p-4 p-md-5">
                         
-                        <!-- ĐĂNG NHẬP SINH VIÊN (MICROSOFT) -->
-                        <a href="{% url 'social:begin' 'microsoft-graph' %}" class="btn btn-humg-blue w-100 py-3 fw-bold text-uppercase mb-4 shadow-sm" style="letter-spacing: 1px; border-radius: 8px;">
-                            <i class="fab fa-microsoft me-2"></i> Đăng nhập bằng Email Trường
+                        <!-- ĐĂNG NHẬP BẰNG MICROSOFT 365 CỦA TRƯỜNG -->
+                        {% if ms_enabled %}
+                        <a href="{% url 'social:begin' 'microsoft-graph' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}" class="btn btn-humg-blue w-100 py-3 fw-bold text-uppercase mb-2 shadow-sm" style="letter-spacing: 1px; border-radius: 8px;">
+                            <i class="fab fa-microsoft me-2"></i> Đăng nhập bằng email trường (Microsoft 365)
                         </a>
+                        <p class="small text-muted text-center mb-4">Sinh viên dùng <b>MSSV@student.humg.edu.vn</b>; hồ sơ được đồng bộ tự động.</p>
 
                         <div class="d-flex align-items-center mb-4">
                             <hr class="flex-grow-1 border-secondary opacity-25">
-                            <span class="mx-3 text-muted small fw-bold text-uppercase" style="font-size: 11px;">Hoặc đăng nhập thủ công </span>
+                            <span class="mx-3 text-muted small fw-bold text-uppercase" style="font-size: 11px;">Hoặc đăng nhập bằng tài khoản hệ thống</span>
                             <hr class="flex-grow-1 border-secondary opacity-25">
                         </div>
+                        {% endif %}
 
                         <!-- ĐĂNG NHẬP THỦ CÔNG -->
                         <form method="POST" action="{% url 'students:dang_nhap' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}">

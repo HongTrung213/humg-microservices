@@ -1,91 +1,87 @@
 {% extends "admin/base.html" %}
-{% load static %}
-
-{% block title %}Tiêu chí chuẩn đầu ra - HUMG Admin{% endblock %}
-
-{% block page_title %}
-    <i class="fas fa-list me-2" style="color: #2b6cb0;"></i>Tiêu chí chuẩn đầu ra
+{% block title %}Tiêu chí chuẩn đầu ra{% endblock %}
+{% block page_title %}<i class="fas fa-list-check"></i>Tiêu chí chuẩn đầu ra{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Tiêu chí CĐR</li>{% endblock %}
+{% block page_actions %}
+{% if la_quan_tri %}<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#tcModal" data-tc="{}"><i class="feather-plus"></i> Thêm tiêu chí</button>{% endif %}
 {% endblock %}
-
-{% block breadcrumb %}
-<li class="breadcrumb-item"><a href="{% url 'admin_mofi_dashboard' %}">Trang chủ</a></li>
-<li class="breadcrumb-item active">Tiêu chí CĐR</li>
-{% endblock %}
-
 {% block content %}
-<div class="row">
-    <div class="col-md-12">
-        <div class="card instructor-card">
-            <div class="card-header">
-                <h4>Danh sách tiêu chí chuẩn đầu ra</h4>
-                <div>
-                    <span class="badge bg-primary p-2">Tổng: {{ tong }} tiêu chí</span>
-                </div>
-            </div>
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-nowrap mb-0">
-                        <thead>
-                            <tr>
-                                <th>STT</th>
-                                <th>Tên tiêu chí</th>
-                                <th>Loại</th>
-                                <th>Phạm vi ngành</th>
-                                <th class="text-center">Bậc NN</th>
-                                <th class="text-center">MOS</th>
-                                <th class="text-center">Ưu tiên</th>
-                                <th class="text-center">Trạng thái</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for tc in tieu_chi_list %}
-                            <tr>
-                                <td>{{ forloop.counter }}</td>
-                                <td class="fw-bold">{{ tc.ten_tieu_chi }}</td>
-                                <td>
-                                    <span class="badge-status 
-                                        {% if tc.loai_chuan == 'NGOAI_NGU' %}badge-info
-                                        {% else %}badge-success{% endif %}">
-                                        {{ tc.get_loai_chuan_display }}
-                                    </span>
-                                </td>
-                                <td>{{ tc.get_pham_vi_loai_nganh_display }}</td>
-                                <td class="text-center">
-                                    {% if tc.bac_ngoai_ngu_toi_thieu %}
-                                        {{ tc.bac_ngoai_ngu_toi_thieu }}
-                                    {% else %}
-                                        <span class="text-muted">-</span>
-                                    {% endif %}
-                                </td>
-                                <td class="text-center">
-                                    {% if tc.so_chung_chi_mos_toi_thieu %}
-                                        {{ tc.so_chung_chi_mos_toi_thieu }}
-                                    {% else %}
-                                        <span class="text-muted">-</span>
-                                    {% endif %}
-                                </td>
-                                <td class="text-center">{{ tc.uu_tien }}</td>
-                                <td class="text-center">
-                                    <span class="badge-status 
-                                        {% if tc.is_active %}badge-success
-                                        {% else %}badge-secondary{% endif %}">
-                                        {% if tc.is_active %}Đang áp dụng{% else %}Tạm dừng{% endif %}
-                                    </span>
-                                </td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="8" class="text-center py-4">
-                                    <i class="feather-file-text" style="font-size: 48px; color: #ccc; display: block;"></i>
-                                    <p class="text-muted mt-2">Chưa có tiêu chí nào</p>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
+<div class="cdr-rule d-block">
+    <strong>Cách áp dụng:</strong> mỗi sinh viên nhận tiêu chí khớp nhất — <b>ngành</b> &gt; <b>loại ngành</b> (Ngôn ngữ Anh/Trung) &gt; <b>chương trình</b> (đại trà, CLC, tiên tiến); khoảng khóa (nếu có) giới hạn thêm. Không khớp tiêu chí nào: bậc 3, có yêu cầu CNTT, hiệu lực 60 tháng.
+    Kỳ kiểm tra CĐR ngoại ngữ của Trung tâm công nhận <b>bậc 3</b> (hoặc bậc ghi ở cột Xếp loại); chứng chỉ quốc tế quy đổi bậc theo <a href="{% url 'chungchi_list' %}">danh mục chứng chỉ</a> (Phụ lục 2 – QĐ 2323).
 </div>
+<div class="card">
+    <div class="card-header"><h4 class="card-title">Danh sách tiêu chí</h4><span class="badge-status badge-primary">{{ tong }} tiêu chí</span></div>
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr><th>Tiêu chí</th><th>Áp dụng cho</th><th class="text-center">Bậc NN</th><th class="text-center">CNTT</th><th class="text-center">Hiệu lực</th><th>Trạng thái</th>{% if la_quan_tri %}<th class="text-end">Thao tác</th>{% endif %}</tr></thead>
+            <tbody>
+            {% for tc in tieu_chi_list %}
+            <tr>
+                <td><strong>{{ tc.ten }}</strong>{% if tc.ghi_chu %}<div class="small text-muted">{{ tc.ghi_chu }}</div>{% endif %}</td>
+                <td class="small">
+                    {% if tc.ten_nganh %}<span class="hu-pill is-blue">Ngành: {{ tc.ten_nganh }}</span>{% endif %}
+                    {% if tc.loai_nganh %}<span class="hu-pill is-orange">{% for k, v in loai_nganh_map.items %}{% if k == tc.loai_nganh %}{{ v }}{% endif %}{% endfor %}</span>{% endif %}
+                    {% if tc.chuong_trinh %}<span class="hu-pill">{% for k, v in chuong_trinh_map.items %}{% if k == tc.chuong_trinh %}{{ v }}{% endif %}{% endfor %}</span>{% endif %}
+                    {% if tc.khoa_tu or tc.khoa_den %}<span class="hu-pill is-gray">K{{ tc.khoa_tu|default:"…" }}–K{{ tc.khoa_den|default:"…" }}</span>{% endif %}
+                    {% if not tc.ten_nganh and not tc.loai_nganh and not tc.chuong_trinh %}Tất cả sinh viên{% endif %}
+                </td>
+                <td class="text-center"><strong>Bậc {{ tc.bac_ngoai_ngu }}</strong></td>
+                <td class="text-center">{% if tc.yeu_cau_tin_hoc %}Có{% else %}Không{% endif %}</td>
+                <td class="text-center text-nowrap">{{ tc.hieu_luc_thang }} tháng</td>
+                <td>{% if tc.is_active %}<span class="badge-status badge-success">Đang áp dụng</span>{% else %}<span class="badge-status badge-secondary">Tạm dừng</span>{% endif %}</td>
+                {% if la_quan_tri %}
+                <td class="text-end text-nowrap">
+                    <button class="btn btn-outline-primary btn-sm js-edit" data-bs-toggle="modal" data-bs-target="#tcModal"
+                        data-id="{{ tc.id }}" data-ten="{{ tc.ten }}" data-chuong_trinh="{{ tc.chuong_trinh }}" data-loai_nganh="{{ tc.loai_nganh }}"
+                        data-nganh="{{ tc.nganh|default:'' }}" data-khoa_tu="{{ tc.khoa_tu|default:'' }}" data-khoa_den="{{ tc.khoa_den|default:'' }}"
+                        data-bac_ngoai_ngu="{{ tc.bac_ngoai_ngu }}" data-yeu_cau_tin_hoc="{{ tc.yeu_cau_tin_hoc|yesno:'1,' }}" data-hieu_luc_thang="{{ tc.hieu_luc_thang }}"
+                        data-ghi_chu="{{ tc.ghi_chu }}" data-is_active="{{ tc.is_active|yesno:'1,' }}" aria-label="Sửa {{ tc.ten }}"><i class="feather-edit"></i></button>
+                    <form method="post" class="d-inline" onsubmit="return confirm('Xóa tiêu chí này?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ tc.id }}"><button class="btn btn-outline-danger btn-sm" aria-label="Xóa {{ tc.ten }}"><i class="feather-trash-2"></i></button></form>
+                </td>
+                {% endif %}
+            </tr>
+            {% empty %}
+            <tr><td colspan="7"><div class="empty-state"><i class="feather-list"></i><strong>Chưa có tiêu chí</strong>Hệ thống dùng mặc định bậc 3.</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div></div>
+</div>
+
+{% if la_quan_tri %}
+<div class="modal fade" id="tcModal" tabindex="-1" aria-labelledby="tcModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg"><form method="post" class="modal-content">{% csrf_token %}
+        <div class="modal-header"><h5 class="modal-title" id="tcModalTitle">Tiêu chí chuẩn đầu ra</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body row g-3">
+            <input type="hidden" name="id">
+            <div class="col-12"><label class="form-label" for="tcTen">Tên tiêu chí *</label><input id="tcTen" name="ten" class="form-control" required></div>
+            <div class="col-md-4"><label class="form-label" for="tcCt">Chương trình</label><select id="tcCt" name="chuong_trinh" class="form-select"><option value="">— Mọi chương trình —</option>{% for c, l in chuong_trinh_choices %}<option value="{{ c }}">{{ l }}</option>{% endfor %}</select></div>
+            <div class="col-md-4"><label class="form-label" for="tcLn">Loại ngành</label><select id="tcLn" name="loai_nganh" class="form-select"><option value="">— Mọi loại —</option>{% for c, l in loai_nganh_choices %}<option value="{{ c }}">{{ l }}</option>{% endfor %}</select></div>
+            <div class="col-md-4"><label class="form-label" for="tcNg">Ngành cụ thể</label><select id="tcNg" name="nganh" class="form-select"><option value="">— Không —</option>{% for n in nganhs %}<option value="{{ n.id }}">{{ n.ten_nganh }}</option>{% endfor %}</select></div>
+            <div class="col-md-3"><label class="form-label" for="tcKt">Từ khóa (số)</label><input id="tcKt" name="khoa_tu" type="number" min="40" max="99" class="form-control" placeholder="vd 66"></div>
+            <div class="col-md-3"><label class="form-label" for="tcKd">Đến khóa</label><input id="tcKd" name="khoa_den" type="number" min="40" max="99" class="form-control"></div>
+            <div class="col-md-3"><label class="form-label" for="tcBac">Bậc ngoại ngữ</label><select id="tcBac" name="bac_ngoai_ngu" class="form-select">{% for b in "123456" %}<option value="{{ b }}" {% if b == "3" %}selected{% endif %}>Bậc {{ b }}</option>{% endfor %}</select></div>
+            <div class="col-md-3"><label class="form-label" for="tcHl">Hiệu lực (tháng)</label><input id="tcHl" name="hieu_luc_thang" type="number" min="1" max="240" value="60" class="form-control"></div>
+            <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tcTh" name="yeu_cau_tin_hoc" checked><label class="form-check-label" for="tcTh">Yêu cầu chuẩn CNTT cơ bản</label></div></div>
+            <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tcAc" name="is_active" checked><label class="form-check-label" for="tcAc">Đang áp dụng</label></div></div>
+            <div class="col-12"><label class="form-label" for="tcGc">Ghi chú / căn cứ</label><textarea id="tcGc" name="ghi_chu" rows="2" class="form-control"></textarea></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button class="btn btn-primary" type="submit"><i class="feather-save"></i> Lưu</button></div>
+    </form></div>
+</div>
+{% endif %}
+{% endblock %}
+{% block extra_js %}
+<script>
+document.getElementById('tcModal') && document.getElementById('tcModal').addEventListener('show.bs.modal', function (e) {
+    var b = e.relatedTarget, f = this.querySelector('form'), d = (b && b.dataset) || {};
+    f.reset();
+    ['id','ten','chuong_trinh','loai_nganh','nganh','khoa_tu','khoa_den','bac_ngoai_ngu','hieu_luc_thang','ghi_chu'].forEach(function (k) {
+        if (f.elements[k]) f.elements[k].value = d[k] !== undefined ? d[k] : (k === 'bac_ngoai_ngu' ? '3' : k === 'hieu_luc_thang' ? '60' : '');
+    });
+    f.elements.yeu_cau_tin_hoc.checked = d.id ? d.yeu_cau_tin_hoc === '1' : true;
+    f.elements.is_active.checked = d.id ? d.is_active === '1' : true;
+});
+</script>
 {% endblock %}

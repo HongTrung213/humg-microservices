@@ -47,6 +47,25 @@
                             <label class="form-label" for="first_name">Tên</label>
                             <input type="text" class="form-control" id="first_name" name="first_name" maxlength="150" value="{{ instance.first_name|default:'' }}">
                         </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="role">Vai trò *</label>
+                            <select class="form-select" id="role" name="role">
+                                {% for code, label in role_choices %}<option value="{{ code }}" {% if prof_role == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                            </select>
+                            <div class="form-text">Quyết định menu và dữ liệu được xem.</div>
+                        </div>
+                        <div class="col-md-4 js-role js-role-khoa">
+                            <label class="form-label" for="khoa_id">Khoa (cán bộ khoa)</label>
+                            <select class="form-select" id="khoa_id" name="khoa_id">
+                                <option value="">— Chọn khoa —</option>
+                                {% for k in khoas %}<option value="{{ k.id }}" {% if prof_khoa_id == k.id %}selected{% endif %}>{{ k.ten_khoa }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4 js-role js-role-teacher">
+                            <label class="form-label" for="lop_phu_trach">Lớp phụ trách (CVHT)</label>
+                            <input class="form-control" id="lop_phu_trach" name="lop_phu_trach" value="{{ prof_lops }}" placeholder="VD: DCCTKT66A, DCCTKT66B">
+                            <div class="form-text">Nhiều lớp cách nhau bằng dấu phẩy, đúng mã lớp trong hồ sơ SV.</div>
+                        </div>
                         <div class="col-12">
                             <span class="form-label d-block">Nhóm quyền</span>
                             {% if groups %}
@@ -78,4 +97,18 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var r = document.getElementById('role');
+    function sync() {
+        document.querySelectorAll('.js-role').forEach(function (el) { el.style.display = 'none'; });
+        var show = document.querySelector('.js-role-' + r.value);
+        if (show) show.style.display = '';
+    }
+    r.addEventListener('change', sync); sync();
+})();
+</script>
 {% endblock %}

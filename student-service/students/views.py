@@ -1,10 +1,13 @@
-from rest_framework import viewsets
+from rest_framework import serializers, viewsets
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated  # noqa: F401
+from .authentication import HumgAccessPolicy, pham_vi, service_headers  # noqa: F401
+from . import cdr_engine
 from rest_framework.response import Response
 import pandas as pd
 
-from .models import Khoa, NganhDaoTao, SinhVien
+from .models import (Khoa, NganhDaoTao, SinhVien, TieuChiCDR, CauHinhCanhBao, GhiChuTuVan,
+                     CHUONG_TRINH_CHOICES)
 from .serializers import KhoaSerializer, NganhDaoTaoSerializer, SinhVienSerializer
 from .utils.import_utils import (
     read_excel_with_smart_header,
@@ -35,11 +38,14 @@ class SinhVienViewSet(viewsets.ModelViewSet):
     serializer_class = SinhVienSerializer
 
     def get_queryset(self):
-        qs = SinhVien.objects.select_related('khoa', 'nganh').all()
+        qs = _ap_dung_pham_vi(SinhVien.objects.select_related('khoa', 'nganh').all(), self.request.user)
 
         ma_sv = self.request.query_params.get('ma_sv')
         if ma_sv:
             qs = qs.filter(ma_sv=ma_sv.strip())
+        ids = self.request.query_params.get('ids')
+        if ids:
+            qs = qs.filter(id__in=[int(x) for x in ids.split(',') if x.strip().isdigit()])
 
         ma_sv_like = self.request.query_params.get('ma_sv__icontains')
         if ma_sv_like:
@@ -74,8 +80,42 @@ class SinhVienViewSet(viewsets.ModelViewSet):
         return qs.order_by('ma_sv')
 
 
+CT_MAP = {'daitra': 'DAI_TRA', 'chuan': 'DAI_TRA', 'clc': 'CLC', 'chatluongcao': 'CLC', 'tientien': 'TIEN_TIEN'}
+HE_MAP = {'chinhquy': 'CHINH_QUY', 'cq': 'CHINH_QUY', 'vlvh': 'VLVH', 'vualamvuahoc': 'VLVH',
+          'vb2': 'VB2', 'vanbang2': 'VB2', 'lienthong': 'LIEN_THONG'}
+
+
+def _cap_nhat_truong_them(sv, row):
+    """Cột tùy chọn của mẫu import: Chương trình, Hệ đào tạo, Ngày sinh, Giới tính, Miễn CĐR."""
+    changed = []
+    ct = normalize_key(clean_excel_val(row.get('chuongtrinh')) or '')
+    if ct in CT_MAP and sv.chuong_trinh != CT_MAP[ct]:
+        sv.chuong_trinh = CT_MAP[ct]; changed.append('chuong_trinh')
+    he = normalize_key(clean_excel_val(row.get('hedaotao')) or '')
+    if he in HE_MAP and sv.he_dao_tao != HE_MAP[he]:
+        sv.he_dao_tao = HE_MAP[he]; changed.append('he_dao_tao')
+    ns = row.get('ngaysinh')
+    if ns is not None and not sv.ngay_sinh:
+        try:
+            d = pd.to_datetime(ns, dayfirst=True, errors='coerce')
+            if not pd.isna(d):
+                sv.ngay_sinh = d.date(); changed.append('ngay_sinh')
+        except (ValueError, TypeError):
+            pass
+    gt = normalize_key(clean_excel_val(row.get('gioitinh')) or '')
+    if gt in ('nam', 'nu') and not sv.gioi_tinh:
+        sv.gioi_tinh = 'Nam' if gt == 'nam' else 'Nữ'; changed.append('gioi_tinh')
+    mien = normalize_key(clean_excel_val(row.get('miencdr')) or '')
+    if mien:
+        sv.mien_ngoai_ngu = sv.mien_ngoai_ngu or mien in ('nn', 'ngoaingu', 'cahai', 'ca2')
+        sv.mien_tin_hoc = sv.mien_tin_hoc or mien in ('th', 'cntt', 'tinhoc', 'cahai', 'ca2')
+        changed += ['mien_ngoai_ngu', 'mien_tin_hoc']
+    if changed:
+        sv.save(update_fields=list(set(changed)))
+
+
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([HumgAccessPolicy])
 def import_students(request):
     """Import danh sách sinh viên từ file Excel."""
     if 'file' not in request.FILES:
@@ -128,6 +168,8 @@ def import_students(request):
             mssv=mssv, ho_ten=ho_ten, lop=lop, email=email,
             phone=phone, ten_nganh=ten_nganh, ma_lop=ma_lop,
         )
+        if sv:
+            _cap_nhat_truong_them(sv, row)
 
         if sv:
             if existed:
@@ -145,77 +187,199 @@ def import_students(request):
     })
 
 
+def _ap_dung_pham_vi(qs, user):
+    """Giới hạn dữ liệu theo vai trò (cán bộ khoa: khoa mình; CVHT: lớp phụ trách)."""
+    pv = pham_vi(user)
+    if 'khoa_id' in pv:
+        qs = qs.filter(khoa_id=pv['khoa_id'])
+    if 'lops' in pv:
+        qs = qs.filter(lop__in=pv['lops'] or ['__none__'])
+    return qs
+
+
+def _loc_sinh_vien(request):
+    qs = _ap_dung_pham_vi(SinhVien.objects.select_related('khoa', 'nganh').all(), request.user)
+    p = request.GET
+    if p.get('khoa_id') or p.get('khoa'):
+        qs = qs.filter(khoa_id=p.get('khoa_id') or p.get('khoa'))
+    if p.get('nganh_id') or p.get('nganh'):
+        qs = qs.filter(nganh_id=p.get('nganh_id') or p.get('nganh'))
+    if p.get('khoa_hoc'):
+        qs = qs.filter(khoa_hoc=p['khoa_hoc'].strip())
+    if p.get('lop'):
+        qs = qs.filter(lop__iexact=p['lop'].strip())
+    if p.get('chuong_trinh'):
+        qs = qs.filter(chuong_trinh=p['chuong_trinh'])
+    if p.get('ids'):
+        qs = qs.filter(id__in=[int(x) for x in p['ids'].split(',') if x.strip().isdigit()])
+    if p.get('search'):
+        from django.db.models import Q
+        q = p['search'].strip()
+        qs = qs.filter(Q(ma_sv__icontains=q) | Q(ho_ten__icontains=q) | Q(lop__icontains=q) | Q(email_truong__icontains=q))
+    return qs.order_by('khoa_hoc', 'lop', 'ma_sv')
+
+
+def _loc_ket_qua(rows, p):
+    def truthy(v):
+        return str(v).lower() in ('1', 'true', 'yes')
+    if p.get('dat_chuan') not in (None, ''):
+        rows = [r for r in rows if r['dat_chuan_dau_ra'] == truthy(p['dat_chuan'])]
+    if p.get('nhom'):
+        rows = [r for r in rows if r['nhom'] == p['nhom']]
+    if p.get('nguy_co') not in (None, ''):
+        rows = [r for r in rows if r['nguy_co'] == truthy(p['nguy_co'])]
+    if p.get('muc_do'):
+        rows = [r for r in rows if r['muc_do'] == p['muc_do']]
+    if p.get('trang_thai_nn'):
+        rows = [r for r in rows if r['trang_thai_nn'] == p['trang_thai_nn']]
+    if p.get('trang_thai_th'):
+        rows = [r for r in rows if r['trang_thai_th'] == p['trang_thai_th']]
+    if p.get('nam_cuoi') not in (None, ''):
+        rows = [r for r in rows if r['nam_cuoi'] == truthy(p['nam_cuoi'])]
+    return rows
+
+
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([HumgAccessPolicy])
 def student_cdr_status(request, student_id):
-    """Lấy trạng thái CĐR của một sinh viên."""
-    try:
-        sv = SinhVien.objects.select_related('nganh').get(id=student_id)
-        dat_nn = sv.check_dat_ngoai_ngu
-        dat_th = sv.check_dat_tin_hoc
-        return Response({
-            'id': sv.id,
-            'ma_sv': sv.ma_sv,
-            'ho_ten': sv.ho_ten,
-            'check_dat_ngoai_ngu': dat_nn,
-            'check_dat_tin_hoc': dat_th,
-            'dat_chuan_dau_ra': bool(sv.da_mien_cdr or (dat_nn and dat_th)),
-            'da_mien_cdr': sv.da_mien_cdr,
-            'bac_yeu_cau_ngoai_ngu': sv.get_required_foreign_language_level(),
-        })
-    except SinhVien.DoesNotExist:
+    """Trạng thái CĐR chi tiết của một sinh viên (nguồn đạt, hạn hiệu lực, nguy cơ)."""
+    sv = _ap_dung_pham_vi(SinhVien.objects.select_related('nganh', 'khoa'), request.user).filter(id=student_id).first()
+    if not sv:
         return Response({'error': 'Sinh viên không tồn tại'}, status=404)
+    data = sv.cdr_status()
+    data.update({'id': sv.id, 'ma_sv': sv.ma_sv, 'ho_ten': sv.ho_ten, 'da_mien_cdr': sv.da_mien_cdr,
+                 'check_dat_ngoai_ngu': data['dat_nn'], 'check_dat_tin_hoc': data['dat_th']})
+    return Response(data)
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([HumgAccessPolicy])
 def bulk_cdr_status(request):
-    """Lấy trạng thái CĐR của tất cả sinh viên (có filter)."""
-    queryset = SinhVien.objects.select_related('khoa', 'nganh').all()
+    """
+    Trạng thái CĐR nhiều sinh viên – một lần tải dữ liệu thi + chứng chỉ.
+    Lọc SV: khoa_id, nganh_id, khoa_hoc, lop, chuong_trinh, ids, search
+    Lọc kết quả: dat_chuan, nhom (DAT/CHUA_DAT/CHUA_THI), nguy_co, muc_do, trang_thai_nn, trang_thai_th, nam_cuoi
+    """
+    rows = cdr_engine.evaluate_queryset(_loc_sinh_vien(request))
+    for r in rows:
+        r['khoa'] = r.get('ten_khoa')
+        r['check_dat_ngoai_ngu'] = r['dat_nn']
+        r['check_dat_tin_hoc'] = r['dat_th']
+    rows = _loc_ket_qua(rows, request.GET)
+    return Response({'count': len(rows), 'results': rows})
 
-    khoa_id = request.GET.get('khoa_id')
-    if khoa_id:
-        queryset = queryset.filter(khoa_id=khoa_id)
 
-    khoa_hoc = request.GET.get('khoa_hoc')
-    if khoa_hoc:
-        queryset = queryset.filter(khoa_hoc=khoa_hoc)
+def _tong_hop(rows, key_fn):
+    groups = {}
+    for r in rows:
+        k = key_fn(r) or 'Chưa xác định'
+        g = groups.setdefault(k, {'nhom': k, 'tong': 0, 'dat_nn': 0, 'dat_th': 0, 'dat_cdr': 0,
+                                  'chua_dat': 0, 'chua_thi': 0, 'nguy_co': 0, 'nam_cuoi_chua_dat': 0})
+        g['tong'] += 1
+        g['dat_nn'] += r['dat_nn']
+        g['dat_th'] += r['dat_th']
+        g['dat_cdr'] += r['dat_chuan_dau_ra']
+        g['chua_dat'] += r['nhom'] == 'CHUA_DAT'
+        g['chua_thi'] += r['nhom'] == 'CHUA_THI'
+        g['nguy_co'] += r['nguy_co']
+        g['nam_cuoi_chua_dat'] += r['nam_cuoi'] and not r['dat_chuan_dau_ra']
+    out = []
+    for g in groups.values():
+        t = g['tong'] or 1
+        g.update(ti_le_nn=round(g['dat_nn'] * 100 / t, 1), ti_le_th=round(g['dat_th'] * 100 / t, 1),
+                 ti_le_cdr=round(g['dat_cdr'] * 100 / t, 1))
+        out.append(g)
+    return sorted(out, key=lambda g: str(g['nhom']))
 
-    dat_chuan = request.GET.get('dat_chuan')
-    if dat_chuan is not None:
-        dat_chuan = dat_chuan.lower() == 'true'
 
-    result = []
-    for sv in queryset:
-        item = {
-            'id': sv.id,
-            'ma_sv': sv.ma_sv,
-            'ho_ten': sv.ho_ten,
-            'email_truong': sv.email_truong,
-            'email_ca_nhan': sv.email_ca_nhan,
-            'khoa': sv.khoa.ten_khoa if sv.khoa else None,
-            'khoa_id': sv.khoa_id,
-            'khoa_hoc': sv.khoa_hoc,
-            'da_mien_cdr': sv.da_mien_cdr,
-            'check_dat_ngoai_ngu': sv.check_dat_ngoai_ngu,
-            'check_dat_tin_hoc': sv.check_dat_tin_hoc,
-            'dat_chuan_dau_ra': sv.dat_chuan_dau_ra,
-        }
-        if dat_chuan is not None:
-            if dat_chuan and not sv.dat_chuan_dau_ra:
-                continue
-            if not dat_chuan and sv.dat_chuan_dau_ra:
-                continue
-        result.append(item)
-
+@api_view(['GET'])
+@permission_classes([HumgAccessPolicy])
+def cdr_thong_ke(request):
+    """Tổng hợp CĐR theo khoa / ngành / lớp / khóa (?nhom_theo=khoa|nganh|lop|khoa_hoc|chuong_trinh)."""
+    rows = _loc_ket_qua(cdr_engine.evaluate_queryset(_loc_sinh_vien(request)), request.GET)
+    keys = {
+        'khoa': lambda r: r.get('ten_khoa'),
+        'nganh': lambda r: r.get('ten_nganh'),
+        'lop': lambda r: r.get('lop'),
+        'khoa_hoc': lambda r: r.get('khoa_hoc'),
+        'chuong_trinh': lambda r: dict(CHUONG_TRINH_CHOICES).get(r.get('chuong_trinh'), r.get('chuong_trinh')),
+    }
+    nhom_theo = request.GET.get('nhom_theo', 'khoa')
+    tong = _tong_hop(rows, lambda r: 'Toàn bộ')
     return Response({
-        'count': len(result),
-        'results': result,
+        'nhom_theo': nhom_theo,
+        'tong': tong[0] if tong else {'tong': 0},
+        'nhom': _tong_hop(rows, keys.get(nhom_theo, keys['khoa'])),
     })
 
 
+class TieuChiCDRSerializer(serializers.ModelSerializer):
+    ten_nganh = serializers.CharField(source='nganh.ten_nganh', read_only=True, default='')
+
+    class Meta:
+        model = TieuChiCDR
+        fields = '__all__'
+
+
+class TieuChiCDRViewSet(viewsets.ModelViewSet):
+    queryset = TieuChiCDR.objects.select_related('nganh').all()
+    serializer_class = TieuChiCDRSerializer
+    pagination_class = None
+
+
+class CauHinhCanhBaoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CauHinhCanhBao
+        fields = '__all__'
+
+
+@api_view(['GET', 'PUT', 'PATCH'])
+@permission_classes([HumgAccessPolicy])
+def cau_hinh_canh_bao(request):
+    obj = CauHinhCanhBao.get()
+    if request.method == 'GET':
+        return Response(CauHinhCanhBaoSerializer(obj).data)
+    ser = CauHinhCanhBaoSerializer(obj, data=request.data, partial=True)
+    ser.is_valid(raise_exception=True)
+    ser.save()
+    cdr_engine.clear_cache()
+    return Response(ser.data)
+
+
+class GhiChuTuVanSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GhiChuTuVan
+        fields = '__all__'
+        read_only_fields = ('nguoi_tao', 'vai_tro', 'created_at')
+
+
+class GhiChuTuVanViewSet(viewsets.ModelViewSet):
+    """Ý kiến tư vấn của CVHT / cán bộ khoa / Trung tâm cho sinh viên."""
+    serializer_class = GhiChuTuVanSerializer
+    write_roles = ('teacher', 'khoa', 'phong_dt', 'ctsv')
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = GhiChuTuVan.objects.all()
+        sv_ids = _ap_dung_pham_vi(SinhVien.objects.all(), self.request.user).values('id')
+        qs = qs.filter(sinh_vien_id__in=sv_ids)
+        if self.request.GET.get('sinh_vien_id'):
+            qs = qs.filter(sinh_vien_id=self.request.GET['sinh_vien_id'])
+        if self.request.GET.get('sinh_vien_xem_duoc'):
+            qs = qs.filter(sinh_vien_xem_duoc=True)
+        return qs
+
+    def perform_create(self, serializer):
+        sv = serializer.validated_data['sinh_vien']
+        if not _ap_dung_pham_vi(SinhVien.objects.filter(id=sv.id), self.request.user).exists():
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('Sinh viên ngoài phạm vi phụ trách.')
+        serializer.save(nguoi_tao=self.request.data.get('nguoi_tao') or self.request.user.username,
+                        vai_tro=self.request.user.role)
+
+
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([HumgAccessPolicy])
 def ensure_students(request):
     """
     Thêm hàng loạt sinh viên còn thiếu khi import danh sách thi.

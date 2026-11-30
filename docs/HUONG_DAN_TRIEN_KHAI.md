@@ -1,0 +1,91 @@
+# Hướng dẫn cài đặt, triển khai và vận hành
+
+Hệ thống gồm 8 service Django (mỗi service một CSDL PostgreSQL riêng):
+
+| Service | Cổng | Vai trò |
+|---|---|---|
+| api-gateway | 8000 | Giao diện web (cổng SV + quản trị), đăng nhập, phân quyền, nhật ký |
+| student-service | 8001 | Hồ sơ SV, khoa/ngành, **bộ máy rà soát CĐR**, tiêu chí CĐR, cấu hình cảnh báo, ý kiến tư vấn |
+| training-service | 8002 | Lớp bồi dưỡng, đăng ký lớp |
+| exam-service | 8003 | Đợt thi (mỗi đợt một môn), lịch thi, điểm, bảo lưu |
+| certificate-service | 8004 | Danh mục chứng chỉ (Phụ lục 2 – QĐ 2323), chứng chỉ SV nộp |
+| notification-service | 8005 | Thông báo, cảnh báo sớm (email nền), yêu cầu hỗ trợ |
+| cms-service | 8006 | Bài viết, văn bản, slider |
+| report-service | 8007 | Báo cáo, thống kê, xuất Excel |
+
+Chỉ Gateway mở ra ngoài. Các service gọi nhau bằng **token dịch vụ** (JWT, vai trò `service`), nên
+mọi service phải dùng **cùng một `JWT_SIGNING_KEY`**.
+
+## 1. Chạy trên máy Windows (PostgreSQL cài sẵn)
+
+```powershell
+cd D:\CODE\humg-microservices
+git pull
+.\venv\Scripts\activate
+pip install -r requirements.txt          # một file chung cho cả 8 service
+# Tạo CSDL + .env lần đầu: chạy các script trong _migration\ như trước
+foreach ($s in "api-gateway","student-service","training-service","exam-service","certificate-service","notification-service","cms-service","report-service") {
+    Push-Location $s; python manage.py migrate; Pop-Location
+}
+```
+Sau đó chạy 8 service như cũ (`python manage.py runserver 127.0.0.1:800x` trong từng thư mục).
+Migration mới tự nạp: 5 tiêu chí CĐR mặc định (QĐ 2323) và danh mục chứng chỉ quy đổi Phụ lục 2.
+
+## 2. Triển khai bằng Docker Compose (máy chủ)
+
+```bash
+cp .env.example .env        # đổi mật khẩu, SECRET_KEY, JWT_SIGNING_KEY, email, MS_CLIENT_ID...
+docker compose up -d --build
+docker compose exec api-gateway python manage.py createsuperuser
+```
+- `db`: PostgreSQL 16, tự tạo 8 CSDL + 8 tài khoản (`docker/init-db.sh`).
+- Mỗi service chạy gunicorn, tự `migrate` khi khởi động; Gateway tự `collectstatic`.
+- `scheduler`: chạy cảnh báo sớm + kiểm tra hạn bảo lưu mỗi ngày lúc `SCHEDULE_HOUR` giờ.
+- Ảnh, tệp đính kèm lưu trong volume `media`; đặt Nginx/HTTPS phía trước cổng 8000.
+
+## 3. Đăng nhập Microsoft 365
+
+1. Azure Portal → App registrations → New registration (Single tenant – HUMG).
+2. Redirect URI (Web): `https://<tên miền>/oauth/complete/microsoft-graph/`
+3. Certificates & secrets → tạo client secret. API permissions: `User.Read` (delegated).
+4. Điền `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT_ID` vào `.env` → nút "Đăng nhập bằng email trường" tự hiện.
+
+Quy tắc: `MSSV@student.humg.edu.vn` → tài khoản SV (tạo tự động, gắn hồ sơ theo MSSV; chưa có hồ sơ thì tạo
+hồ sơ tối thiểu "chưa xác minh"). Email cán bộ `@humg.edu.vn` chỉ đăng nhập được khi quản trị đã tạo tài khoản
+trước với đúng email đó và gán vai trò.
+
+## 4. Vai trò
+
+| Vai trò | Được làm |
+|---|---|
+| Quản trị hệ thống | Toàn quyền, tài khoản & vai trò, nhật ký hệ thống |
+| Cán bộ Trung tâm | Vận hành: SV, đợt thi, điểm, chứng chỉ, lớp, CMS, tiêu chí, gửi cảnh báo, trả lời yêu cầu |
+| Cố vấn học tập | Xem SV các lớp phụ trách, báo cáo, ghi ý kiến tư vấn |
+| Cán bộ khoa | Xem SV + báo cáo của khoa, ghi ý kiến tư vấn |
+| Phòng Đào tạo / CTCT-SV | Xem toàn trường, báo cáo, rà soát xét tốt nghiệp, theo dõi cảnh báo |
+| Sinh viên | Cổng SV: CĐR của mình, lịch thi, kết quả, nộp chứng chỉ, yêu cầu hỗ trợ |
+
+Phạm vi khoa/lớp nằm trong JWT; Student Service và Report Service tự lọc dữ liệu theo phạm vi.
+
+## 5. Sao lưu – khôi phục
+
+- Docker: `./scripts/backup.sh` (đặt cron 1h30 hằng ngày), khôi phục `./scripts/restore.sh backups/<thời điểm>`.
+- Windows: `scripts\backup.ps1` (Task Scheduler), khôi phục `scripts\restore.ps1 -Dir backups\<thời điểm>`.
+- Mỗi bản gồm 8 file `pg_dump` + media + `SHA256SUMS`; giữ 14 bản gần nhất.
+
+## 6. Kiểm thử
+
+```bash
+./scripts/run_tests.sh            # hoặc scripts\run_tests.ps1 – 50 kiểm thử đơn vị/API, SQLite trong bộ nhớ
+python tests/integration_test.py --admin admin:MATKHAU --sv MSSV:MATKHAU     # tích hợp trên hệ thống đang chạy
+python tests/perf_test.py --admin admin:MATKHAU --users 20 --rounds 3         # hiệu năng (p50/p95)
+```
+
+## 7. Lệnh vận hành hữu ích
+
+| Lệnh (thư mục service) | Tác dụng |
+|---|---|
+| `notification-service: python manage.py send_warnings --dry-run` | Xem SV sẽ bị cảnh báo |
+| `notification-service: python manage.py send_warnings --force --muc-do HIGH` | Gửi ngay cho mức cao |
+| `student-service: python manage.py tao_du_lieu_mau --so-luong 200` | Tạo SV mẫu (MSSV đầu 99) để thử |
+| `student-service: python manage.py tao_du_lieu_mau --xoa` | Xoá toàn bộ SV mẫu |

@@ -1,0 +1,70 @@
+"""
+Phân quyền giao diện quản trị theo vai trò (RBAC) – theo thuyết minh đề tài.
+
+Vai trò (UserProfile.role):
+  admin    Quản trị hệ thống: toàn quyền, quản lý tài khoản, nhật ký
+  staff    Cán bộ Trung tâm NN-TH: vận hành (sinh viên, đợt thi, điểm, chứng chỉ, lớp, CMS, cảnh báo)
+  teacher  Cố vấn học tập / giảng viên: xem SV các lớp phụ trách, ghi ý kiến tư vấn
+  khoa     Cán bộ khoa: xem, báo cáo SV của khoa, ghi ý kiến tư vấn
+  phong_dt Phòng Đào tạo: xem, báo cáo toàn trường, rà soát điều kiện tốt nghiệp
+  ctsv     Phòng CTCT-SV: xem, báo cáo toàn trường, theo dõi cảnh báo
+  student  Sinh viên: chỉ cổng sinh viên
+Phạm vi dữ liệu (khoa / lớp) được gắn vào JWT và các service tự lọc.
+"""
+from functools import wraps
+from urllib.parse import quote
+
+from django.core.exceptions import PermissionDenied
+from django.shortcuts import redirect
+from django.urls import reverse
+
+QUAN_TRI = ('admin', 'staff')                                   # vận hành, ghi dữ liệu
+CAN_BO = ('admin', 'staff', 'teacher', 'khoa', 'phong_dt', 'ctsv')  # vào được trang quản trị
+TU_VAN = ('admin', 'staff', 'teacher', 'khoa', 'phong_dt', 'ctsv')  # ghi ý kiến tư vấn
+TEN_VAI_TRO = {
+    'admin': 'Quản trị hệ thống', 'staff': 'Cán bộ Trung tâm', 'teacher': 'Cố vấn học tập',
+    'khoa': 'Cán bộ khoa', 'phong_dt': 'Phòng Đào tạo', 'ctsv': 'Phòng CTCT-SV', 'student': 'Sinh viên',
+}
+
+
+def vai_tro(user):
+    if not (user and user.is_authenticated):
+        return ''
+    if user.is_superuser:
+        return 'admin'
+    profile = getattr(user, 'profile', None)
+    return getattr(profile, 'role', '') or 'student'
+
+
+def _guard(roles, message):
+    def decorator(view_func):
+        @wraps(view_func)
+        def _wrapped(request, *args, **kwargs):
+            if not request.user.is_authenticated:
+                return redirect(f"{reverse('students:dang_nhap')}?next={quote(request.get_full_path())}")
+            if vai_tro(request.user) not in roles:
+                raise PermissionDenied(message)
+            return view_func(request, *args, **kwargs)
+        return _wrapped
+    return decorator
+
+
+superadmin_required = _guard(('admin',), 'Chỉ quản trị hệ thống được truy cập')
+admin_required = _guard(QUAN_TRI, 'Chỉ cán bộ Trung tâm được thực hiện chức năng này')
+backoffice_required = _guard(CAN_BO, 'Chỉ cán bộ được truy cập trang quản trị')
+teacher_required = backoffice_required
+
+
+def context(request):
+    """Context processor: biến vai trò cho template (ẩn/hiện menu, nút)."""
+    role = vai_tro(getattr(request, 'user', None))
+    profile = getattr(getattr(request, 'user', None), 'profile', None) if role else None
+    return {
+        'vai_tro': role,
+        'ten_vai_tro': TEN_VAI_TRO.get(role, ''),
+        'la_quan_tri': role in QUAN_TRI,
+        'la_admin': role == 'admin',
+        'la_can_bo': role in CAN_BO,
+        'pham_vi_label': (f"Khoa: {getattr(profile, 'ten_khoa', '') or getattr(profile, 'khoa_id', '')}" if role == 'khoa'
+                          else f"Lớp: {getattr(profile, 'lop_phu_trach', '')}" if role == 'teacher' else ''),
+    }

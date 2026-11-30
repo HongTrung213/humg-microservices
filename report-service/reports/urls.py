@@ -9,6 +9,9 @@ from .views import (
     thong_ke_diem_theo_thoi_gian,
     thong_ke_sv_theo_nhom,
     thong_ke_bao_luu,
+    thong_ke_theo_nhom,
+    export_thong_ke,
+    xet_tot_nghiep,
 )
 
 urlpatterns = [
@@ -24,4 +27,7 @@ urlpatterns = [
     path('diem-theo-thoi-gian/', thong_ke_diem_theo_thoi_gian, name='thong_ke_diem_theo_thoi_gian'),
     path('sv-theo-nhom/', thong_ke_sv_theo_nhom, name='thong_ke_sv_theo_nhom'),
     path('bao-luu/', thong_ke_bao_luu, name='thong_ke_bao_luu'),
+    path('thong-ke-theo-nhom/', thong_ke_theo_nhom, name='thong_ke_theo_nhom'),
+    path('export-thong-ke/', export_thong_ke, name='export_thong_ke'),
+    path('xet-tot-nghiep/', xet_tot_nghiep, name='xet_tot_nghiep'),
 ]

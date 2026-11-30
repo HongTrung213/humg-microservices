@@ -1,0 +1,372 @@
+# -*- coding: utf-8 -*-
+"""
+Trang quản trị: chuẩn đầu ra (tiêu chí, phân loại, cảnh báo sớm, báo cáo, xét điều kiện tốt nghiệp),
+ý kiến tư vấn, nhật ký hệ thống.
+
+Mọi số liệu CĐR lấy từ bộ máy rà soát ở Student Service (bulk-cdr-status / cdr/thong-ke)
+qua token của người dùng -> phạm vi khoa / lớp được service tự áp dụng.
+"""
+from django.contrib import messages
+from django.core.paginator import Paginator
+from django.http import HttpResponse
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+
+from .access import admin_required, backoffice_required, superadmin_required, vai_tro, QUAN_TRI, TU_VAN
+from .views import (call_api, STUDENT_SERVICE, REPORT_SERVICE, NOTIFICATION_SERVICE, _cached_get_json)
+
+MUC_DO_LABEL = {'HIGH': ('Cao', 'danger'), 'MEDIUM': ('Trung bình', 'warning'), 'LOW': ('Thấp', 'info')}
+NHOM_LABEL = {'DAT': ('Đã đạt', 'success'), 'CHUA_DAT': ('Đã thi, chưa đạt', 'danger'), 'CHUA_THI': ('Chưa thi', 'warning')}
+TT_TONE = {'DAT': 'success', 'MIEN': 'info', 'KHONG_YEU_CAU': 'secondary', 'HET_HAN': 'warning',
+           'CHUA_DAT': 'danger', 'CHUA_THI': 'secondary'}
+CHUONG_TRINH = [('DAI_TRA', 'Đại trà'), ('CLC', 'Chất lượng cao'), ('TIEN_TIEN', 'Tiên tiến')]
+LOAI_NGANH = [('THUONG', 'Ngành thông thường'), ('NGON_NGU_ANH', 'Ngôn ngữ Anh'), ('NGON_NGU_TRUNG', 'Ngôn ngữ Trung Quốc')]
+LOC_SV = ('khoa_id', 'nganh_id', 'khoa_hoc', 'lop', 'chuong_trinh', 'search', 'nhom', 'muc_do',
+          'trang_thai_nn', 'trang_thai_th', 'nam_cuoi', 'nguy_co', 'dat_chuan')
+
+
+def _json(request, url, params=None, default=None):
+    resp = call_api(request, 'GET', url, params=params)
+    if resp is not None and resp.status_code == 200:
+        try:
+            return resp.json()
+        except ValueError:
+            pass
+    return default
+
+
+def _rows(request, **extra):
+    params = {k: request.GET.get(k) for k in LOC_SV if request.GET.get(k)}
+    params.update({k: v for k, v in extra.items() if v not in (None, '')})
+    data = _json(request, STUDENT_SERVICE + 'sinhvien/bulk-cdr-status/', params, {}) or {}
+    rows = data.get('results', []) if isinstance(data, dict) else []
+    for r in rows:
+        r['muc_do_label'], r['muc_do_tone'] = MUC_DO_LABEL.get(r.get('muc_do'), ('', 'secondary'))
+        r['nhom_label'], r['nhom_tone'] = NHOM_LABEL.get(r.get('nhom'), ('', 'secondary'))
+        r['tone_nn'] = TT_TONE.get(r.get('trang_thai_nn'), 'secondary')
+        r['tone_th'] = TT_TONE.get(r.get('trang_thai_th'), 'secondary')
+    return rows
+
+
+def _bo_loc(request):
+    khoas = _cached_get_json(STUDENT_SERVICE + 'khoa/', ttl=300) or []
+    nganhs = _cached_get_json(STUDENT_SERVICE + 'nganh/', ttl=300) or []
+    tk = _json(request, STUDENT_SERVICE + 'cdr/thong-ke/', {'nhom_theo': 'khoa_hoc'}, {}) or {}
+    khoa_hocs = [g['nhom'] for g in tk.get('nhom', []) if g.get('nhom') and g['nhom'] != 'Chưa xác định']
+    return {
+        'khoas': khoas if isinstance(khoas, list) else [],
+        'nganhs': nganhs if isinstance(nganhs, list) else [],
+        'khoa_hocs': sorted(khoa_hocs, reverse=True),
+        'loc': {k: request.GET.get(k, '') for k in LOC_SV},
+        'chuong_trinh_choices': CHUONG_TRINH,
+    }
+
+
+def _page(request, rows, per_page=50):
+    page = Paginator(rows, per_page).get_page(request.GET.get('page'))
+    q = request.GET.copy()
+    q.pop('page', None)
+    return page, q.urlencode()
+
+
+# ====================================================================== TIÊU CHÍ CĐR
+@backoffice_required
+def tieu_chi_list(request):
+    if request.method == 'POST':
+        if vai_tro(request.user) not in QUAN_TRI:
+            messages.error(request, 'Chỉ cán bộ Trung tâm được sửa tiêu chí.')
+            return redirect('tieu_chi_list')
+        action = request.POST.get('action', 'save')
+        pk = request.POST.get('id')
+        if action == 'delete' and pk:
+            resp = call_api(request, 'DELETE', STUDENT_SERVICE + f'tieu-chi/{pk}/')
+            ok = resp is not None and resp.status_code in (200, 204)
+            (messages.success if ok else messages.error)(request, 'Đã xóa tiêu chí.' if ok else 'Xóa thất bại.')
+            return redirect('tieu_chi_list')
+        data = {
+            'ten': request.POST.get('ten', '').strip(),
+            'chuong_trinh': request.POST.get('chuong_trinh', ''),
+            'loai_nganh': request.POST.get('loai_nganh', ''),
+            'nganh': request.POST.get('nganh') or None,
+            'khoa_tu': request.POST.get('khoa_tu') or None,
+            'khoa_den': request.POST.get('khoa_den') or None,
+            'bac_ngoai_ngu': request.POST.get('bac_ngoai_ngu') or 3,
+            'yeu_cau_tin_hoc': request.POST.get('yeu_cau_tin_hoc') == 'on',
+            'hieu_luc_thang': request.POST.get('hieu_luc_thang') or 60,
+            'ghi_chu': request.POST.get('ghi_chu', ''),
+            'is_active': request.POST.get('is_active') == 'on',
+        }
+        if not data['ten']:
+            messages.error(request, 'Vui lòng nhập tên tiêu chí.')
+            return redirect('tieu_chi_list')
+        if pk:
+            resp = call_api(request, 'PUT', STUDENT_SERVICE + f'tieu-chi/{pk}/', data=data)
+        else:
+            resp = call_api(request, 'POST', STUDENT_SERVICE + 'tieu-chi/', data=data)
+        if resp is not None and resp.status_code in (200, 201):
+            messages.success(request, 'Đã lưu tiêu chí chuẩn đầu ra.')
+        else:
+            messages.error(request, f'Lưu thất bại: {getattr(resp, "text", "")[:200]}')
+        return redirect('tieu_chi_list')
+
+    tieu_chi = _json(request, STUDENT_SERVICE + 'tieu-chi/', default=[]) or []
+    nganhs = _cached_get_json(STUDENT_SERVICE + 'nganh/', ttl=300) or []
+    return render(request, 'admin/system/tieu_chi_list.html', {
+        'tieu_chi_list': tieu_chi, 'tong': len(tieu_chi), 'nganhs': nganhs,
+        'chuong_trinh_choices': CHUONG_TRINH, 'loai_nganh_choices': LOAI_NGANH,
+        'chuong_trinh_map': dict(CHUONG_TRINH), 'loai_nganh_map': dict(LOAI_NGANH),
+    })
+
+
+# ====================================================================== PHÂN LOẠI
+@backoffice_required
+def phan_loai_sinh_vien(request):
+    rows = _rows(request)
+    tk = {n: sum(r['nhom'] == n for r in rows) for n in ('DAT', 'CHUA_DAT', 'CHUA_THI')}
+    tk['nguy_co'] = sum(r['nguy_co'] for r in rows)
+    page, qs = _page(request, rows)
+    ctx = {'page': page, 'qs': qs, 'tong': len(rows), 'tk': tk, 'nhom_label': NHOM_LABEL,
+           'giu_lai': {k: request.GET[k] for k in ('nhom',) if request.GET.get(k)}}
+    ctx.update(_bo_loc(request))
+    return render(request, 'admin/reports/phan_loai_sv.html', ctx)
+
+
+# ====================================================================== CẢNH BÁO SỚM
+@backoffice_required
+def danh_sach_canh_bao(request):
+    params = {'nguy_co': 'true'}
+    rows = _rows(request, **params)
+    loai = request.GET.get('loai', '')
+    if loai == 'nam_cuoi':
+        rows = [r for r in rows if r['nam_cuoi'] and not r['dat_chuan_dau_ra']]
+    elif loai == 'truot':
+        rows = [r for r in rows if any('Trượt' in x for x in r['ly_do_nguy_co'])]
+    elif loai == 'chua_thi':
+        rows = [r for r in rows if any('chưa thi' in x for x in r['ly_do_nguy_co'])]
+    elif loai == 'het_han':
+        rows = [r for r in rows if any('hết hạn' in x for x in r['ly_do_nguy_co'])]
+    tk = {m: sum(r['muc_do'] == m for r in rows) for m in ('HIGH', 'MEDIUM', 'LOW')}
+    page, qs = _page(request, rows)
+    cfg = _json(request, STUDENT_SERVICE + 'cdr/canh-bao/cau-hinh/', default={}) or {}
+    ctx = {'page': page, 'qs': qs, 'tong': len(rows), 'tk': tk, 'loai': loai, 'cfg': cfg,
+           'co_the_gui': vai_tro(request.user) in QUAN_TRI,
+           'giu_lai': {k: request.GET[k] for k in ('loai', 'muc_do') if request.GET.get(k)}}
+    ctx.update(_bo_loc(request))
+    return render(request, 'admin/reports/danh_sach_canh_bao.html', ctx)
+
+
+DOI_TUONG = [
+    ('nguy_co', 'Tất cả SV có nguy cơ', {'nguy_co': 'true'}),
+    ('HIGH', 'Nguy cơ cao (năm cuối chưa đạt, kết quả hết hạn)', {'nguy_co': 'true', 'muc_do': 'HIGH'}),
+    ('MEDIUM', 'Nguy cơ trung bình (trượt nhiều lần, sắp hết hạn)', {'nguy_co': 'true', 'muc_do': 'MEDIUM'}),
+    ('LOW', 'Nguy cơ thấp (đến năm cần thi nhưng chưa thi)', {'nguy_co': 'true', 'muc_do': 'LOW'}),
+    ('chua_dat_nn', 'Chưa đạt CĐR ngoại ngữ', {'dat_chuan': 'false', '_nn': '1'}),
+    ('chua_dat_th', 'Chưa đạt CĐR CNTT', {'dat_chuan': 'false', '_th': '1'}),
+    ('nam_cuoi', 'Năm cuối chưa đạt CĐR', {'nam_cuoi': 'true', 'dat_chuan': 'false'}),
+]
+
+
+def _doi_tuong_rows(request, key, extra):
+    spec = next((d for d in DOI_TUONG if d[0] == key), DOI_TUONG[0])[2]
+    params = {k: v for k, v in spec.items() if not k.startswith('_')}
+    params.update({k: v for k, v in extra.items() if v})
+    data = _json(request, STUDENT_SERVICE + 'sinhvien/bulk-cdr-status/', params, {}) or {}
+    rows = data.get('results', []) if isinstance(data, dict) else []
+    if spec.get('_nn'):
+        rows = [r for r in rows if not r['dat_nn']]
+    if spec.get('_th'):
+        rows = [r for r in rows if not r['dat_th']]
+    return rows
+
+
+@admin_required
+def gui_canh_bao(request):
+    cfg = _json(request, STUDENT_SERVICE + 'cdr/canh-bao/cau-hinh/', default={}) or {}
+    pham_vi = {k: request.POST.get(k) or request.GET.get(k) or '' for k in ('khoa_id', 'khoa_hoc', 'lop')}
+    if request.method == 'POST':
+        key = request.POST.get('doi_tuong') or 'nguy_co'
+        ids = [x for x in request.POST.getlist('ids') if x.strip().isdigit()]
+        if ids:
+            data = _json(request, STUDENT_SERVICE + 'sinhvien/bulk-cdr-status/', {'ids': ','.join(ids)}, {}) or {}
+            rows = data.get('results', [])
+        else:
+            rows = _doi_tuong_rows(request, key, pham_vi)
+        noi_dung = request.POST.get('noi_dung', '').strip()
+        if not rows or not noi_dung:
+            messages.error(request, 'Không có sinh viên phù hợp hoặc chưa nhập nội dung.')
+            return redirect(request.get_full_path())
+        payload = {
+            'students': rows, 'tieu_de': request.POST.get('tieu_de') or cfg.get('tieu_de_email', ''),
+            'noi_dung': noi_dung, 'gui_email': request.POST.get('gui_email') == 'on',
+            'dedupe_days': int(request.POST.get('dedupe_days') or 0), 'nguoi_gui': request.user.username,
+        }
+        resp = call_api(request, 'POST', NOTIFICATION_SERVICE + 'canhbao/gui-hang-loat/', data=payload)
+        if resp is not None and resp.status_code in (200, 201):
+            r = resp.json()
+            messages.success(request, f"Đã tạo {r['created']} cảnh báo"
+                             + (f", bỏ qua {r['skipped']} SV vừa được cảnh báo" if r.get('skipped') else '')
+                             + ('. Email đang được gửi nền.' if payload['gui_email'] else '.'))
+            return redirect(reverse('canh_bao_lich_su') + f"?dot_gui={r['dot_gui']}")
+        messages.error(request, 'Gửi cảnh báo thất bại (Notification Service không phản hồi).')
+        return redirect('gui_canh_bao')
+
+    key = request.GET.get('doi_tuong', 'nguy_co')
+    ids = [x for x in request.GET.get('ids', '').split(',') if x.strip().isdigit()]
+    if ids:
+        data = _json(request, STUDENT_SERVICE + 'sinhvien/bulk-cdr-status/', {'ids': ','.join(ids)}, {}) or {}
+        preview = data.get('results', [])
+    else:
+        preview = _doi_tuong_rows(request, key, pham_vi)
+    ctx = {
+        'cfg': cfg, 'doi_tuong_choices': [(d[0], d[1]) for d in DOI_TUONG], 'doi_tuong': key,
+        'so_luong': len(preview), 'preview': preview[:10], 'ids': ','.join(ids), 'ids_list': ids, 'pham_vi': pham_vi,
+        'bien': ['{ho_ten}', '{ma_sv}', '{lop}', '{khoa_hoc}', '{khoa}', '{ly_do}', '{ngoai_ngu}', '{cntt}'],
+    }
+    ctx.update(_bo_loc(request))
+    return render(request, 'admin/reports/gui_canh_bao.html', ctx)
+
+
+@backoffice_required
+def canh_bao_cau_hinh(request):
+    if request.method == 'POST':
+        if vai_tro(request.user) not in QUAN_TRI:
+            messages.error(request, 'Chỉ cán bộ Trung tâm được thay đổi cấu hình cảnh báo.')
+            return redirect('canh_bao_cau_hinh')
+        data = {
+            'nam_thu_canh_bao': request.POST.get('nam_thu_canh_bao') or 3,
+            'so_lan_truot': request.POST.get('so_lan_truot') or 2,
+            'thang_sap_het_han': request.POST.get('thang_sap_het_han') or 6,
+            'canh_bao_nam_cuoi': request.POST.get('canh_bao_nam_cuoi') == 'on',
+            'tu_dong_gui': request.POST.get('tu_dong_gui') == 'on',
+            'chu_ky_ngay': request.POST.get('chu_ky_ngay') or 7,
+            'tieu_de_email': request.POST.get('tieu_de_email', ''),
+            'noi_dung_email': request.POST.get('noi_dung_email', ''),
+        }
+        resp = call_api(request, 'PATCH', STUDENT_SERVICE + 'cdr/canh-bao/cau-hinh/', data=data)
+        ok = resp is not None and resp.status_code == 200
+        (messages.success if ok else messages.error)(request, 'Đã lưu cấu hình cảnh báo.' if ok else 'Lưu thất bại.')
+        return redirect('canh_bao_cau_hinh')
+    cfg = _json(request, STUDENT_SERVICE + 'cdr/canh-bao/cau-hinh/', default={}) or {}
+    return render(request, 'admin/reports/canh_bao_cau_hinh.html', {
+        'cfg': cfg, 'co_the_sua': vai_tro(request.user) in QUAN_TRI,
+        'bien': ['{ho_ten}', '{ma_sv}', '{lop}', '{khoa_hoc}', '{khoa}', '{ly_do}', '{ngoai_ngu}', '{cntt}'],
+    })
+
+
+@backoffice_required
+def canh_bao_lich_su(request):
+    dot = request.GET.get('dot_gui', '')
+    chi_tiet = []
+    if dot:
+        chi_tiet = _json(request, NOTIFICATION_SERVICE + 'canhbao/', {'dot_gui': dot}, []) or []
+    lich_su = _json(request, NOTIFICATION_SERVICE + 'canhbao/lich-su/', default=[]) or []
+    return render(request, 'admin/reports/canh_bao_lich_su.html', {
+        'lich_su': lich_su, 'dot_gui': dot, 'chi_tiet': chi_tiet, 'muc_do_label': MUC_DO_LABEL,
+    })
+
+
+# ====================================================================== BÁO CÁO
+NHOM_THEO = [('khoa', 'Khoa'), ('nganh', 'Ngành'), ('khoa_hoc', 'Khóa'), ('lop', 'Lớp'), ('chuong_trinh', 'Chương trình')]
+
+
+@backoffice_required
+def bao_cao_cdr(request):
+    nhom_theo = request.GET.get('nhom_theo', 'khoa')
+    params = {k: request.GET.get(k) for k in LOC_SV if request.GET.get(k)}
+    params['nhom_theo'] = nhom_theo
+    data = _json(request, STUDENT_SERVICE + 'cdr/thong-ke/', params, {}) or {}
+    ctx = {'tong': data.get('tong') or {}, 'nhom': data.get('nhom') or [], 'nhom_theo': nhom_theo,
+           'nhom_theo_choices': NHOM_THEO, 'nhom_theo_label': dict(NHOM_THEO).get(nhom_theo, '')}
+    ctx.update(_bo_loc(request))
+    q = request.GET.copy()
+    ctx['qs'] = q.urlencode()
+    return render(request, 'admin/reports/bao_cao_cdr.html', ctx)
+
+
+@backoffice_required
+def xet_tot_nghiep(request):
+    rows = _rows(request)
+    if not (request.GET.get('lop') or request.GET.get('khoa_hoc')):
+        rows = [r for r in rows if r['nam_cuoi']]
+    trang_thai = request.GET.get('trang_thai', '')
+    du = sum(r['dat_chuan_dau_ra'] for r in rows)
+    tong_all = len(rows)
+    if trang_thai == 'du':
+        rows = [r for r in rows if r['dat_chuan_dau_ra']]
+    elif trang_thai == 'chua':
+        rows = [r for r in rows if not r['dat_chuan_dau_ra']]
+    page, qs = _page(request, rows)
+    ctx = {'page': page, 'qs': qs, 'tong': tong_all, 'du': du, 'chua': tong_all - du, 'trang_thai': trang_thai,
+           'giu_lai': {'trang_thai': trang_thai} if trang_thai else {}}
+    ctx.update(_bo_loc(request))
+    return render(request, 'admin/reports/xet_tot_nghiep.html', ctx)
+
+
+EXPORTS = {
+    'chua-dat': ('export-chua-dat-chuan/', 'danh_sach_chua_dat_cdr.xlsx'),
+    'thong-ke': ('export-thong-ke/', 'thong_ke_chuan_dau_ra.xlsx'),
+    'xet-tot-nghiep': ('xet-tot-nghiep/', 'xet_dieu_kien_cdr.xlsx'),
+}
+
+
+@backoffice_required
+def export_bao_cao(request, loai):
+    if loai not in EXPORTS:
+        return redirect('bao_cao_cdr')
+    path, filename = EXPORTS[loai]
+    params = {k: v for k, v in request.GET.items() if v}
+    if loai == 'xet-tot-nghiep':
+        params['export'] = '1'
+    resp = call_api(request, 'GET', REPORT_SERVICE + path, params=params)
+    if resp is not None and resp.status_code == 200:
+        out = HttpResponse(resp.content, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        out['Content-Disposition'] = f'attachment; filename="{filename}"'
+        return out
+    messages.error(request, 'Không xuất được báo cáo (Report Service không phản hồi).')
+    return redirect('bao_cao_cdr')
+
+
+# ====================================================================== Ý KIẾN TƯ VẤN
+@backoffice_required
+@require_POST
+def ghi_chu_tu_van(request, student_id):
+    if vai_tro(request.user) not in TU_VAN:
+        messages.error(request, 'Bạn không có quyền ghi ý kiến tư vấn.')
+        return redirect('student_detail', student_id=student_id)
+    noi_dung = request.POST.get('noi_dung', '').strip()
+    if not noi_dung:
+        messages.error(request, 'Nội dung trống.')
+        return redirect('student_detail', student_id=student_id)
+    resp = call_api(request, 'POST', STUDENT_SERVICE + 'ghi-chu-tu-van/', data={
+        'sinh_vien': student_id, 'noi_dung': noi_dung,
+        'sinh_vien_xem_duoc': request.POST.get('sinh_vien_xem_duoc') == 'on',
+        'nguoi_tao': request.user.get_full_name() or request.user.username,
+    })
+    ok = resp is not None and resp.status_code in (200, 201)
+    (messages.success if ok else messages.error)(request, 'Đã lưu ý kiến tư vấn.' if ok else 'Lưu thất bại.')
+    return redirect(reverse('student_detail', args=[student_id]) + '#tu-van')
+
+
+# ====================================================================== NHẬT KÝ
+@superadmin_required
+def nhat_ky(request):
+    from users.models import NhatKyHeThong
+    qs = NhatKyHeThong.objects.all()
+    p = request.GET
+    if p.get('user'):
+        qs = qs.filter(username__icontains=p['user'])
+    if p.get('hanh_dong'):
+        qs = qs.filter(hanh_dong=p['hanh_dong'])
+    if p.get('tu_ngay'):
+        qs = qs.filter(thoi_gian__date__gte=p['tu_ngay'])
+    if p.get('den_ngay'):
+        qs = qs.filter(thoi_gian__date__lte=p['den_ngay'])
+    if p.get('q'):
+        qs = qs.filter(duong_dan__icontains=p['q'])
+    page, q = _page(request, qs, 100)
+    hanh_dongs = NhatKyHeThong.objects.values_list('hanh_dong', flat=True).distinct().order_by('hanh_dong')
+    return render(request, 'admin/system/nhat_ky.html', {
+        'page': page, 'qs': q, 'loc': {k: p.get(k, '') for k in ('user', 'hanh_dong', 'tu_ngay', 'den_ngay', 'q')},
+        'hanh_dongs': list(hanh_dongs),
+    })
