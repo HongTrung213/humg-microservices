@@ -19,6 +19,134 @@ from django.views.decorators.http import require_POST
 
 from functools import wraps
 from django.core.exceptions import PermissionDenied
+import time as _time
+
+
+# ================================================================
+# PHIÊN ĐĂNG NHẬP ↔ JWT GỌI CÁC SERVICE
+# Phiên Django kéo dài nhiều ngày nhưng access token chỉ sống 60 phút. Token hết hạn bị các
+# service từ chối (401) kể cả ở API công khai -> trang admin trống trong khi trang public
+# (gọi không kèm token) vẫn có dữ liệu. Luôn lấy token qua get_access_token().
+# ================================================================
+def _jwt_exp(token):
+    try:
+        payload = token.split('.')[1]
+        payload += '=' * (-len(payload) % 4)
+        return int(json.loads(base64.urlsafe_b64decode(payload)).get('exp') or 0)
+    except Exception:
+        return 0
+
+
+def get_access_token(request, force_new=False):
+    """Access token còn hạn của user đang đăng nhập; sắp/đã hết hạn thì tự cấp lại."""
+    session = getattr(request, 'session', None)
+    if session is None:
+        return None
+    token = session.get('access_token')
+    if not force_new and token and _jwt_exp(token) - 60 > _time.time():
+        return token
+    user = getattr(request, 'user', None)
+    if not (user and user.is_authenticated):
+        return None
+    from rest_framework_simplejwt.tokens import RefreshToken
+    refresh = RefreshToken.for_user(user)
+    session['access_token'] = str(refresh.access_token)
+    session['refresh_token'] = str(refresh)
+    session['token_obtained_at'] = datetime.now().isoformat()
+    return session['access_token']
+
+
+# ---------- ĐỢT THI: mỗi đợt một môn ----------
+LOAI_DOT_DAY_DU = {
+    'CDR_TH': 'Chuẩn đầu ra Công nghệ thông tin',
+    'CDR_NN': 'Chuẩn đầu ra Ngoại ngữ',
+    'TDNN': 'Trình độ ngoại ngữ',
+    'TIN_CHI': 'Trình độ ngoại ngữ',      # mã cũ
+}
+LOAI_DOT_NGAN = {'CDR_TH': 'CĐR CNTT', 'CDR_NN': 'CĐR Ngoại ngữ', 'TDNN': 'TĐNN', 'TIN_CHI': 'TĐNN'}
+MON_THEO_LOAI = {'CDR_TH': 'CDR_TIN_HOC', 'CDR_NN': 'CDR_NGOAI_NGU', 'TDNN': 'TA_DAU_VAO', 'TIN_CHI': 'TA_DAU_VAO'}
+TEN_MON = {'TA_DAU_VAO': 'Trình độ ngoại ngữ (TĐNN)', 'CDR_NGOAI_NGU': 'CĐR Ngoại ngữ', 'CDR_TIN_HOC': 'CĐR CNTT'}
+IMPORT_THEO_LOAI = {     # (lịch thi, điểm) -> khoá IMPORT_EXAM_CONFIG
+    'CDR_TH': ('lich_thi_cntt', 'diem_cntt'),
+    'CDR_NN': ('lich_thi_nn', 'diem_cdr_nn'),
+    'TDNN': ('lich_thi_tdnn', 'diem_tdnn'),
+    'TIN_CHI': ('lich_thi_tdnn', 'diem_tdnn'),
+}
+MA_LOAI_DOT = {'CDR_TH': 'CNTT', 'CDR_NN': 'CDRNN', 'TDNN': 'TDNN'}
+SO_LA_MA = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
+
+
+def _nam_hoc_hien_tai(d=None):
+    d = d or datetime.now().date()
+    return f'{d.year}-{d.year + 1}' if d.month >= 8 else f'{d.year - 1}-{d.year}'
+
+
+def _trang_thai_dot(dot, today=None):
+    """Gắn nhãn trạng thái + tên môn cho 1 đợt thi (dict từ exam-service)."""
+    today = today or datetime.now().date().isoformat()
+    start, end = (dot.get('ngay_bat_dau') or '')[:10], (dot.get('ngay_ket_thuc') or '')[:10]
+    if start and end and start <= today <= end:
+        dot['trang_thai_hien_tai'], dot['trang_thai_label'], dot['trang_thai_tone'] = 1, 'Đang diễn ra', 'success'
+    elif start and start > today:
+        dot['trang_thai_hien_tai'], dot['trang_thai_label'], dot['trang_thai_tone'] = 2, 'Sắp diễn ra', 'warning'
+    else:
+        dot['trang_thai_hien_tai'], dot['trang_thai_label'], dot['trang_thai_tone'] = 0, 'Đã kết thúc', 'secondary'
+    loai = dot.get('loai')
+    dot['loai_display'] = LOAI_DOT_NGAN.get(loai, loai or '')
+    dot['loai_day_du'] = LOAI_DOT_DAY_DU.get(loai, loai or '')
+    dot['mon_thi'] = MON_THEO_LOAI.get(loai, 'CDR_NGOAI_NGU')
+    return dot
+
+
+def _parse_ngay_vn(value):
+    if not value:
+        return None
+    if hasattr(value, 'year') and not isinstance(value, str):
+        return value if not hasattr(value, 'date') else value.date()
+    txt = str(value).strip()[:10]
+    for fmt in ('%d/%m/%Y', '%Y-%m-%d', '%d-%m-%Y', '%d/%m/%y'):
+        try:
+            return datetime.strptime(txt, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def lich_thi_cua_sinh_vien(lich_su_thi, dot_map, today=None, so_ngay_giu=45):
+    """Lịch thi hiển thị cho thí sinh: bản ghi có ngày/phòng thi và CHƯA có kết quả.
+    Sắp thi xếp trước (gần nhất lên đầu), sau đó là các buổi đã thi trong `so_ngay_giu` ngày (chờ kết quả)."""
+    today = today or datetime.now().date()
+    sap, da = [], []
+    for item in lich_su_thi:
+        if not (item.get('ngay_thi') or item.get('phong_thi') or item.get('ngay_thi_2')):
+            continue
+        if item.get('diem_tong') is not None or item.get('xep_loai'):
+            continue
+        dot = dot_map.get(item.get('dot_thi')) or {}
+        item['dot_thi_ten'] = dot.get('ten_dot', item.get('dot_thi_ten', ''))
+        item['dot_thi_thu'] = bool(dot.get('thi_thu'))
+        item['dot_nam_hoc'] = dot.get('nam_hoc', '')
+        item['mon_thi_display'] = TEN_MON.get(item.get('mon_thi'), item.get('mon_thi') or '')
+        ngays = sorted(n for n in (_parse_ngay_vn(item.get('ngay_thi')), _parse_ngay_vn(item.get('ngay_thi_2'))) if n)
+        sap_toi = [n for n in ngays if n >= today]
+        if sap_toi or not ngays:
+            item['ngay_gan_nhat'] = sap_toi[0] if sap_toi else None
+            item['con_ngay'] = (sap_toi[0] - today).days if sap_toi else None
+            item['da_thi'] = False
+            sap.append(item)
+        elif (today - ngays[-1]).days <= so_ngay_giu:
+            item['ngay_gan_nhat'] = ngays[-1]
+            item['con_ngay'] = None
+            item['da_thi'] = True
+            da.append(item)
+    sap.sort(key=lambda x: (x['ngay_gan_nhat'] is None, x['ngay_gan_nhat'] or today))
+    da.sort(key=lambda x: x['ngay_gan_nhat'], reverse=True)
+    return sap + da
+
+
+def _auth_headers(request):
+    token = get_access_token(request)
+    return {'Authorization': f'Bearer {token}'} if token else {}
 
 
 def admin_required(view_func):
@@ -26,7 +154,9 @@ def admin_required(view_func):
     @wraps(view_func)
     def _wrapped(request, *args, **kwargs):
         if not request.user.is_authenticated:
-            return redirect("students:dang_nhap")
+            from django.urls import reverse
+            from urllib.parse import quote
+            return redirect(f"{reverse('students:dang_nhap')}?next={quote(request.get_full_path())}")
         profile = getattr(request.user, "profile", None)
         if not profile or profile.role != "admin":
             raise PermissionDenied("Chỉ admin được truy cập")
@@ -103,8 +233,7 @@ def parallel_get_json(urls, ttl=60, timeout=8):
 
 def parallel_api_get(request, urls, ttl=60, timeout=8):
     """Parallel API GET co JWT auth (cho admin views). Return {url: data}."""
-    token = request.session.get('access_token')
-    headers = {'Authorization': f'Bearer {token}'} if token else {}
+    headers = _auth_headers(request)
     results = {}
     to_fetch = []
     for url in urls:
@@ -124,7 +253,8 @@ def parallel_api_get(request, urls, ttl=60, timeout=8):
                     data = r.json() if r.status_code == 200 else None
                 except Exception:
                     data = None
-                _cache.set(f"api_cache:{u}", data, ttl)
+                if data is not None:          # không cache lỗi (401/timeout) -> lần sau gọi lại
+                    _cache.set(f"api_cache:{u}", data, ttl)
                 results[u] = data
     return results
 
@@ -135,39 +265,31 @@ def parallel_api_get(request, urls, ttl=60, timeout=8):
 
 # ----- HÀM GỌI API CHUNG -----
 def call_api(request, method, url, data=None, files=None, params=None):
-    """Gọi API qua Gateway với token và xử lý lỗi"""
-    token = request.session.get('access_token')
-    headers = {'Content-Type': 'application/json'}
-    if token:
-        headers['Authorization'] = f'Bearer {token}'
-    
-    try:
-        if method.upper() == 'GET':
-            resp = requests.get(url, headers=headers, params=params, timeout=10)
-        elif method.upper() == 'POST':
-            if files:
-                headers.pop('Content-Type', None)
-                resp = requests.post(url, headers=headers, data=data, files=files, timeout=300)
-            else:
-                resp = requests.post(url, headers=headers, json=data, timeout=10)
-        elif method.upper() == 'PUT':
-            if files:
-                headers.pop('Content-Type', None)
-                resp = requests.put(url, headers=headers, data=data, files=files, timeout=30)
-            else:
-                resp = requests.put(url, headers=headers, json=data, timeout=10)
-        elif method.upper() == 'PATCH':
-            if files:
-                headers.pop('Content-Type', None)
-                resp = requests.patch(url, headers=headers, data=data, files=files, timeout=30)
-            else:
-                resp = requests.patch(url, headers=headers, json=data, timeout=10)
-        elif method.upper() == 'DELETE':
-            resp = requests.delete(url, headers=headers, timeout=10)
-        else:
+    """Gọi API của service kèm JWT còn hạn; gặp 401 thì cấp token mới và thử lại 1 lần."""
+    def _send(token):
+        headers = {'Content-Type': 'application/json'}
+        if token:
+            headers['Authorization'] = f'Bearer {token}'
+        m = method.upper()
+        if m == 'GET':
+            return requests.get(url, headers=headers, params=params, timeout=10)
+        if m == 'DELETE':
+            return requests.delete(url, headers=headers, timeout=10)
+        if m not in ('POST', 'PUT', 'PATCH'):
             return None
+        fn = getattr(requests, m.lower())
+        if files:
+            headers.pop('Content-Type', None)
+            return fn(url, headers=headers, data=data, files=files, timeout=300 if m == 'POST' else 30)
+        return fn(url, headers=headers, json=data, timeout=10)
+
+    try:
+        resp = _send(get_access_token(request))
+        if (resp is not None and resp.status_code == 401 and not files
+                and getattr(request, 'user', None) and request.user.is_authenticated):
+            resp = _send(get_access_token(request, force_new=True))
         return resp
-    except requests.exceptions.RequestException as e:
+    except requests.exceptions.RequestException:
         return None
 
 
@@ -299,7 +421,7 @@ def admin_mofi_dashboard(request):
     pending_registrations_list = _enrich_registrations(request, pending_recent, lops)
 
     # --- Đợt thi: chia "Sắp diễn ra" / "Gần đây" như khối Sự kiện của humg.edu.vn ---
-    LOAI_DOT = {'TIN_CHI': 'Tín chỉ', 'CDR_NN': 'CĐR Ngoại ngữ', 'CDR_TH': 'CĐR Tin học'}
+    LOAI_DOT = LOAI_DOT_NGAN
     today_iso = datetime.now().date().isoformat()
     dot_sap_toi, dot_gan_day, dot_dang_dien_ra = [], [], []
     for d in _as_list(res.get(urls[6])):
@@ -668,52 +790,102 @@ def tieu_chi_list(request):
 # ----- QUẢN LÝ ĐỢT THI -----
 @admin_required
 def dot_thi_list(request):
-    LOAI_DOT = {'TIN_CHI': 'Tín chỉ', 'CDR_NN': 'CĐR Ngoại ngữ', 'CDR_TH': 'CĐR Tin học'}
     resp = call_api(request, 'GET', EXAM_SERVICE + 'dotthi/')
     dot_this = resp.json() if resp and resp.status_code == 200 else []
     if isinstance(dot_this, dict):
         dot_this = dot_this.get('results', [])
-    today = datetime.now().date().isoformat()
+    today = datetime.now().date()
     for dt in dot_this:
-        # API trả ngay_bat_dau / ngay_ket_thuc (YYYY-MM-DD)
-        start = (dt.get('ngay_bat_dau') or dt.get('thoi_gian_bat_dau') or '')[:10]
-        end = (dt.get('ngay_ket_thuc') or dt.get('thoi_gian_ket_thuc') or '')[:10]
-        if start and end and start <= today <= end:
-            dt['trang_thai_hien_tai'], dt['trang_thai_label'] = 1, 'Đang diễn ra'
-        elif start and start > today:
-            dt['trang_thai_hien_tai'], dt['trang_thai_label'] = 2, 'Sắp diễn ra'
-        else:
-            dt['trang_thai_hien_tai'], dt['trang_thai_label'] = 0, 'Đã kết thúc'
-        dt['loai_display'] = LOAI_DOT.get(dt.get('loai'), dt.get('loai') or '')
+        _trang_thai_dot(dt, today.isoformat())
+    loc_mon = request.GET.get('mon') or ''
+    loc_nam = request.GET.get('nam_hoc') or ''
+    nam_hoc_co = sorted({d.get('nam_hoc') for d in dot_this if d.get('nam_hoc')}, reverse=True)
+    if loc_mon:
+        dot_this = [d for d in dot_this if d.get('loai') == loc_mon or (loc_mon == 'TDNN' and d.get('loai') == 'TIN_CHI')]
+    if loc_nam:
+        dot_this = [d for d in dot_this if d.get('nam_hoc') == loc_nam]
     dot_this.sort(key=lambda d: d.get('ngay_bat_dau') or '', reverse=True)
+
+    nam_nay = _nam_hoc_hien_tai(today)
+    y0 = int(nam_nay[:4])
     return render(request, 'admin/exams/dot_thi_list.html', {
         'dot_this': dot_this,
-        'loai_choices': list(LOAI_DOT.items()),
+        'loai_choices': [(k, LOAI_DOT_DAY_DU[k]) for k in ('CDR_TH', 'CDR_NN', 'TDNN')],
+        'nam_hoc_choices': [f'{y}-{y + 1}' for y in range(y0 + 1, y0 - 3, -1)],
+        'nam_hoc_mac_dinh': nam_nay,
+        'so_dot_choices': [(i, SO_LA_MA[i]) for i in range(1, 13)],
+        'ma_loai_dot': MA_LOAI_DOT,
+        'today': today.isoformat(),
+        'loc_mon': loc_mon,
+        'loc_nam': loc_nam,
+        'nam_hoc_co': nam_hoc_co,
+        'mo_form': request.GET.get('tao') == '1',
     })
 
 @admin_required
 def dot_thi_create(request):
-    if request.method == 'POST':
-        # Khớp model DotThi của exam-service
-        data = {
-            'ma_dot': (request.POST.get('ma_dot') or '').strip(),
-            'ten_dot': (request.POST.get('ten_dot') or '').strip(),
-            'loai': request.POST.get('loai') or 'CDR_NN',
-            'ngay_bat_dau': request.POST.get('ngay_bat_dau'),
-            'ngay_ket_thuc': request.POST.get('ngay_ket_thuc'),
-            # Điểm đạt cố định theo quy định (TĐNN 50, CĐR NN 90, CĐR Tin học 50) – lưu kèm để tham chiếu
-            'diem_chuan_ngoai_ngu': DIEM_DAT['CDR_NGOAI_NGU'],
-            'diem_liet_ngoai_ngu': 0,
-            'diem_chuan_tin_hoc': DIEM_DAT['CDR_TIN_HOC'],
-            'diem_liet_tin_hoc': 0,
-        }
-        resp = call_api(request, 'POST', EXAM_SERVICE + 'dotthi/', data=data)
-        if resp and resp.status_code == 201:
-            messages.success(request, 'Tạo đợt thi thành công!')
-            return redirect('dot_thi_list')
-        else:
-            messages.error(request, 'Tạo đợt thi thất bại! Kiểm tra mã đợt (không trùng) và ngày thi.')
-    return redirect('dot_thi_list')
+    """Tạo đợt thi cho MỘT môn: đợt số + năm học + môn (+ thi thử). Mã/tên đợt tự sinh nếu bỏ trống."""
+    if request.method != 'POST':
+        return redirect(f"{reverse_url('dot_thi_list')}?tao=1")
+    loai = request.POST.get('loai') or ''
+    if loai not in ('CDR_TH', 'CDR_NN', 'TDNN'):
+        messages.error(request, 'Vui lòng chọn môn thi.')
+        return redirect(f"{reverse_url('dot_thi_list')}?tao=1")
+    try:
+        so_dot = int(request.POST.get('so_dot') or 0) or None
+    except ValueError:
+        so_dot = None
+    nam_hoc = (request.POST.get('nam_hoc') or '').strip()[:9]
+    thi_thu = request.POST.get('thi_thu') == '1'
+    today = datetime.now().date().isoformat()
+    ngay_bd = request.POST.get('ngay_bat_dau') or today
+    ngay_kt = request.POST.get('ngay_ket_thuc') or ngay_bd
+    if ngay_kt < ngay_bd:
+        messages.error(request, 'Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.')
+        return redirect(f"{reverse_url('dot_thi_list')}?tao=1")
+
+    so_la_ma = SO_LA_MA[so_dot] if so_dot and so_dot < len(SO_LA_MA) else str(so_dot or '')
+    ma_tu_dong = '-'.join(x for x in [MA_LOAI_DOT[loai], 'TT' if thi_thu else '',
+                                       f'D{so_dot}' if so_dot else '',
+                                       (nam_hoc[2:4] + nam_hoc[7:9]) if len(nam_hoc) == 9 else ''] if x)
+    ten_tu_dong = ' '.join(x for x in [f'Đợt {so_la_ma}' if so_la_ma else 'Đợt thi',
+                                        f'năm học {nam_hoc}' if nam_hoc else '',
+                                        f'– {LOAI_DOT_DAY_DU[loai]}', '(thi thử)' if thi_thu else ''] if x)
+    data = {
+        'ma_dot': ((request.POST.get('ma_dot') or '').strip() or ma_tu_dong)[:20],
+        'ten_dot': ((request.POST.get('ten_dot') or '').strip() or ten_tu_dong)[:200],
+        'loai': loai,
+        'so_dot': so_dot,
+        'nam_hoc': nam_hoc,
+        'thi_thu': thi_thu,
+        'ngay_bat_dau': ngay_bd,
+        'ngay_ket_thuc': ngay_kt,
+        # điểm đạt cố định theo quy định, lưu kèm để tham chiếu
+        'diem_chuan_ngoai_ngu': DIEM_DAT['CDR_NGOAI_NGU'],
+        'diem_liet_ngoai_ngu': 0,
+        'diem_chuan_tin_hoc': DIEM_DAT['CDR_TIN_HOC'],
+        'diem_liet_tin_hoc': 0,
+    }
+    resp = call_api(request, 'POST', EXAM_SERVICE + 'dotthi/', data=data)
+    if resp is not None and resp.status_code == 201:
+        dot = resp.json()
+        messages.success(request, f"Đã tạo đợt {dot.get('ma_dot')} – {LOAI_DOT_DAY_DU[loai]}. Bước tiếp theo: import file Excel lịch thi.")
+        return redirect('dot_thi_detail', pk=dot.get('id'))
+    try:
+        err = resp.json() if resp is not None else {}
+    except ValueError:
+        err = {}
+    if 'ma_dot' in err:
+        messages.error(request, f"Mã đợt \"{data['ma_dot']}\" đã tồn tại, hãy đổi mã khác.")
+    else:
+        messages.error(request, 'Tạo đợt thi thất bại! Kiểm tra lại thông tin.')
+    return redirect(f"{reverse_url('dot_thi_list')}?tao=1")
+
+
+def reverse_url(name, *args):
+    from django.urls import reverse
+    return reverse(name, args=args)
+
 
 @admin_required
 def dot_thi_detail(request, pk):
@@ -722,7 +894,8 @@ def dot_thi_detail(request, pk):
     if not dot_thi:
         messages.error(request, 'Không tìm thấy đợt thi!')
         return redirect('dot_thi_list')
-    
+    _trang_thai_dot(dot_thi)
+
     resp_lich = call_api(request, 'GET', EXAM_SERVICE + f'lichsuthi/?dot_thi_id={pk}')
     lich_su = resp_lich.json() if resp_lich and resp_lich.status_code == 200 else []
     if isinstance(lich_su, dict):
@@ -736,47 +909,67 @@ def dot_thi_detail(request, pk):
     if isinstance(sv_list, dict):
         sv_list = sv_list.get('results', [])
     sv_map = {sv.get('id'): sv for sv in sv_list}
-    q = (request.GET.get('q') or '').strip().lower()
     for l in lich_su:
         sv = sv_map.get(l.get('sinh_vien_id')) or {}
         l['ma_sv'] = sv.get('ma_sv', '')
         l['ho_ten'] = sv.get('ho_ten') or f"SV #{l.get('sinh_vien_id', '')}"
+
+    mon_dot = dot_thi['mon_thi']
+    # Đợt mới chỉ có 1 môn; đợt cũ (tạo theo cách trước) có thể còn dữ liệu môn khác -> hiện tab
+    mon_co = [m for m in ('TA_DAU_VAO', 'CDR_NGOAI_NGU', 'CDR_TIN_HOC')
+              if m == mon_dot or any(l.get('mon_thi') == m for l in lich_su)]
+    mon_chon = request.GET.get('mon') if request.GET.get('mon') in mon_co else mon_dot
+    ds = [l for l in lich_su if l.get('mon_thi') == mon_chon]
+
+    q = (request.GET.get('q') or '').strip().lower()
     if q:
-        lich_su = [l for l in lich_su if q in l['ma_sv'].lower() or q in l['ho_ten'].lower() or q in str(l.get('sbd') or '').lower()]
+        ds = [l for l in ds if q in l['ma_sv'].lower() or q in l['ho_ten'].lower() or q in str(l.get('sbd') or '').lower()
+              or q in str(l.get('phong_thi') or '').lower()]
+    co_diem = [l for l in ds if l.get('diem_tong') is not None]
+    thong_ke = {
+        'tong': len([l for l in lich_su if l.get('mon_thi') == mon_chon]),
+        'co_lich': sum(1 for l in ds if l.get('ngay_thi') or l.get('phong_thi')),
+        'co_diem': len(co_diem),
+        'dat': sum(1 for l in co_diem if l.get('ket_qua_dat')),
+        'so_phong': len({l.get('phong_thi') for l in ds if l.get('phong_thi')}),
+    }
+    sort = request.GET.get('sort', 'ten')
+    if sort == 'phong':
+        ds.sort(key=lambda l: (str(l.get('ngay_thi') or ''), str(l.get('ca_thi') or ''), str(l.get('phong_thi') or ''), l['ho_ten']))
+    elif sort == 'mssv':
+        ds.sort(key=lambda l: l['ma_sv'])
+    else:   # theo tên (kiểu Việt Nam: tên rồi họ đệm)
+        ds.sort(key=lambda l: ((l['ho_ten'].split() or [''])[-1].lower(), l['ho_ten'].lower()))
+    page = Paginator(ds, 25).get_page(request.GET.get('p', 1))
+    key_lich, key_diem = IMPORT_THEO_LOAI.get(dot_thi.get('loai'), ('lich_thi_nn', 'diem_cdr_nn'))
 
-    LOAI_DOT = {'TIN_CHI': 'Tín chỉ', 'CDR_NN': 'CĐR Ngoại ngữ', 'CDR_TH': 'CĐR Tin học'}
-    dot_thi['loai_display'] = LOAI_DOT.get(dot_thi.get('loai'), dot_thi.get('loai') or '')
-    today = datetime.now().date().isoformat()
-    start, end = (dot_thi.get('ngay_bat_dau') or '')[:10], (dot_thi.get('ngay_ket_thuc') or '')[:10]
-    if start and end and start <= today <= end:
-        dot_thi['trang_thai_label'], dot_thi['trang_thai_tone'] = 'Đang diễn ra', 'success'
-    elif start and start > today:
-        dot_thi['trang_thai_label'], dot_thi['trang_thai_tone'] = 'Sắp diễn ra', 'warning'
-    else:
-        dot_thi['trang_thai_label'], dot_thi['trang_thai_tone'] = 'Đã kết thúc', 'secondary'
-
-    tdnn = [l for l in lich_su if l.get('mon_thi') == 'TA_DAU_VAO']
-    cdr_nn = [l for l in lich_su if l.get('mon_thi') == 'CDR_NGOAI_NGU']
-    cdr_tin = [l for l in lich_su if l.get('mon_thi') == 'CDR_TIN_HOC']
-    
-    paginator = Paginator(tdnn, 20)
-    page_tdnn = paginator.get_page(request.GET.get('p_tdnn', 1))
-    paginator = Paginator(cdr_nn, 20)
-    page_cdr_nn = paginator.get_page(request.GET.get('p_cdr_nn', 1))
-    paginator = Paginator(cdr_tin, 20)
-    page_cdr_tin = paginator.get_page(request.GET.get('p_cdr_tin', 1))
-    
-    context = {
+    return render(request, 'admin/exams/dot_thi_detail.html', {
         'dot_thi': dot_thi,
-        'page_tdnn': page_tdnn,
-        'page_cdr_nn': page_cdr_nn,
-        'page_cdr_tin': page_cdr_tin,
-        'active_tab': request.GET.get('tab') or ('tdnn' if tdnn else 'cdr_nn' if cdr_nn else 'cdr_tin' if cdr_tin else 'tdnn'),
+        'page': page,
+        'pkey': 'p',
+        'mon_tabs': [(m, TEN_MON[m], sum(1 for l in lich_su if l.get('mon_thi') == m)) for m in mon_co] if len(mon_co) > 1 else [],
+        'mon_chon': mon_chon,
+        'ten_mon': TEN_MON.get(mon_chon, ''),
+        'thong_ke': thong_ke,
         'tong_luot_thi': len(lich_su),
         'search_query': request.GET.get('q', ''),
-        'sort_by': request.GET.get('sort', 'sbd'),
-    }
-    return render(request, 'admin/exams/dot_thi_detail.html', context)
+        'sort_by': sort,
+        'diem_dat': DIEM_DAT.get(mon_dot),
+        'url_import_lich': reverse_url('dot_thi_import', pk, 'lich-thi'),
+        'url_import_diem': reverse_url('dot_thi_import', pk, 'diem'),
+    })
+
+
+@admin_required
+def dot_thi_import(request, pk, kind):
+    """Import lịch thi / điểm vào một đợt: môn thi lấy theo đợt."""
+    resp = call_api(request, 'GET', EXAM_SERVICE + f'dotthi/{pk}/')
+    dot = resp.json() if resp is not None and resp.status_code == 200 else None
+    if not dot:
+        messages.error(request, 'Không tìm thấy đợt thi!')
+        return redirect('dot_thi_list')
+    key_lich, key_diem = IMPORT_THEO_LOAI.get(dot.get('loai'), ('lich_thi_nn', 'diem_cdr_nn'))
+    return import_exam_data(request, key_lich if kind == 'lich-thi' else key_diem, dot_co_dinh=dot)
 
 
 # ----- IMPORT DỮ LIỆU (Excel) -----
@@ -833,37 +1026,37 @@ def dot_thi_tinh_lai(request, pk):
 
 IMPORT_EXAM_CONFIG = {
     'lich_thi_tdnn': {
-        'title': 'Import lịch thi Tiếng Anh đầu vào', 'kind': 'lich', 'mon': 'Tiếng Anh đầu vào',
-        'endpoint': 'import-exam-schedule/', 'params': {'mon_thi': 'TA_DAU_VAO'}, 'loai_dot': [],
+        'title': 'Import lịch thi Trình độ ngoại ngữ', 'kind': 'lich', 'mon': 'Trình độ ngoại ngữ (TĐNN)',
+        'endpoint': 'import-exam-schedule/', 'params': {'mon_thi': 'TA_DAU_VAO'}, 'loai_dot': ['TDNN', 'TIN_CHI'],
         'columns': ['Mã sinh viên / MSV', 'Họ đệm + Tên', 'NGÀY KT', 'CA KT', 'PHÒNG THI'],
         'optional': ['Lịch thi vấn đáp (NGÀY KT / CA KT / Phòng tập trung)', 'Ghi chú', 'SBD'],
     },
     'lich_thi_nn': {
-        'title': 'Import lịch thi CĐR Ngoại ngữ', 'kind': 'lich', 'mon': 'CĐR Ngoại ngữ',
+        'title': 'Import lịch thi Chuẩn đầu ra Ngoại ngữ', 'kind': 'lich', 'mon': 'Chuẩn đầu ra Ngoại ngữ',
         'endpoint': 'import-exam-schedule/', 'params': {'mon_thi': 'CDR_NGOAI_NGU'}, 'loai_dot': ['CDR_NN'],
-        'columns': ['Mã sinh viên / MSV', 'Họ đệm + Tên', 'NGÀY KT', 'CA KT', 'PHÒNG THI'],
-        'optional': ['Lịch thi vấn đáp (NGÀY KT / CA KT / Phòng tập trung)', 'Đợt bảo lưu', 'Phần bảo lưu', 'Ghi chú'],
+        'columns': ['Mã sinh viên / MSV', 'Họ đệm + Tên', 'Ngày thi (NGÀY KT / Ngày thi thử)', 'Ca / Thời gian', 'Phòng thi'],
+        'optional': ['Lịch thi vấn đáp (NGÀY KT / CA KT / Phòng tập trung)', 'Thời gian đăng nhập MS Teams / SEB', 'Đợt bảo lưu', 'Phần bảo lưu', 'Ghi chú'],
     },
     'lich_thi_cntt': {
-        'title': 'Import lịch thi CĐR Tin học', 'kind': 'lich', 'mon': 'CĐR Tin học',
+        'title': 'Import lịch thi Chuẩn đầu ra CNTT', 'kind': 'lich', 'mon': 'Chuẩn đầu ra CNTT',
         'endpoint': 'import-exam-schedule/', 'params': {'mon_thi': 'CDR_TIN_HOC'}, 'loai_dot': ['CDR_TH'],
-        'columns': ['Mã sinh viên', 'Họ đệm + Tên', 'Ngày thi', 'Ca', 'Thời gian', 'Phòng thi'],
-        'optional': ['Ghi chú/Đợt BL', 'Phần bảo lưu'],
+        'columns': ['Mã sinh viên', 'Họ đệm + Tên', 'Ngày thi / Ngày thi thử', 'Ca + Thời gian', 'Phòng thi / Tên phòng thi trên Teams'],
+        'optional': ['Thời gian đăng nhập HUMG e-Exams', 'Ghi chú/Đợt BL', 'Phần bảo lưu'],
     },
     'diem_tdnn': {
-        'title': 'Import điểm Tiếng Anh đầu vào', 'kind': 'diem', 'mon': 'Tiếng Anh đầu vào',
-        'endpoint': 'import-exam-scores/', 'params': {'loai': 'tdnn'}, 'loai_dot': [],
+        'title': 'Import điểm Trình độ ngoại ngữ', 'kind': 'diem', 'mon': 'Trình độ ngoại ngữ (TĐNN)',
+        'endpoint': 'import-exam-scores/', 'params': {'loai': 'tdnn'}, 'loai_dot': ['TDNN', 'TIN_CHI'],
         'columns': ['Mã sinh viên', 'Họ và tên', 'Nghe', 'Đọc', 'Viết', 'Nói', 'Điểm đánh giá', 'Xếp loại', 'Ghi chú'],
         'optional': ['Khóa', 'SBD'],
     },
     'diem_cdr_nn': {
-        'title': 'Import điểm CĐR Ngoại ngữ', 'kind': 'diem', 'mon': 'CĐR Ngoại ngữ',
+        'title': 'Import điểm Chuẩn đầu ra Ngoại ngữ', 'kind': 'diem', 'mon': 'Chuẩn đầu ra Ngoại ngữ',
         'endpoint': 'import-exam-scores/', 'params': {'loai': 'cdr_nn'}, 'loai_dot': ['CDR_NN'],
         'columns': ['Mã sinh viên', 'Họ và tên', 'Nghe', 'Đọc', 'Viết', 'Nói', 'Điểm đánh giá', 'Xếp loại', 'Ghi chú'],
         'optional': ['Bảo lưu', 'SBD'],
     },
     'diem_cntt': {
-        'title': 'Import điểm CĐR Tin học', 'kind': 'diem', 'mon': 'CĐR Tin học',
+        'title': 'Import điểm Chuẩn đầu ra CNTT', 'kind': 'diem', 'mon': 'Chuẩn đầu ra CNTT',
         'endpoint': 'import-exam-scores/', 'params': {'loai': 'cntt'}, 'loai_dot': ['CDR_TH'],
         'columns': ['Mã sinh viên', 'Họ và tên', 'Trắc nghiệm', 'Thực hành', 'Điểm đánh giá', 'Xếp loại', 'Ghi chú'],
         'optional': ['Bảo lưu', 'SBD'],
@@ -917,25 +1110,24 @@ def _import_tmp_drop(request, token):
 
 
 @admin_required
-def import_exam_data(request, loai):
-    """Import lịch thi / điểm thi theo 2 bước: tải file -> xem trước (chọn sheet) -> xác nhận ghi dữ liệu."""
+def import_exam_data(request, loai, dot_co_dinh=None):
+    """Import lịch thi / điểm thi theo 2 bước: tải file -> xem trước (chọn sheet) -> xác nhận ghi dữ liệu.
+    Mỗi đợt một môn: chỉ liệt kê các đợt đúng môn của loại import này."""
     cfg = IMPORT_EXAM_CONFIG.get(loai)
     if not cfg:
         messages.error(request, 'Loại import không hợp lệ!')
         return redirect('dot_thi_list')
 
-    LOAI_DOT = {'TIN_CHI': 'Tín chỉ', 'CDR_NN': 'CĐR Ngoại ngữ', 'CDR_TH': 'CĐR Tin học'}
     resp_dot = call_api(request, 'GET', EXAM_SERVICE + 'dotthi/')
     dot_this = resp_dot.json() if resp_dot and resp_dot.status_code == 200 else []
     if isinstance(dot_this, dict):
         dot_this = dot_this.get('results', [])
+    dot_this = [_trang_thai_dot(d) for d in dot_this if d.get('loai') in cfg['loai_dot']]
     for d in dot_this:
-        d['loai_display'] = LOAI_DOT.get(d.get('loai'), d.get('loai') or '')
-        d['goi_y'] = not cfg['loai_dot'] or d.get('loai') in cfg['loai_dot']
+        d['goi_y'] = True
     dot_this.sort(key=lambda d: d.get('ngay_bat_dau') or '', reverse=True)   # mới nhất trước
-    dot_this.sort(key=lambda d: not d['goi_y'])                                # đợt đúng loại lên đầu
 
-    selected = request.POST.get('dot_thi') or request.GET.get('dot') or ''
+    selected = request.POST.get('dot_thi') or request.GET.get('dot') or (str(dot_co_dinh['id']) if dot_co_dinh else '')
     dot_chon = next((d for d in dot_this if str(d.get('id')) == str(selected)), None)
     preview = import_result = None
     token = request.POST.get('token') or ''
@@ -1015,6 +1207,8 @@ def import_exam_data(request, loai):
 
     return render(request, 'admin/exams/import_exam.html', {
         'cfg': cfg,
+        'loai_import': loai,
+        'dot_co_dinh': dot_co_dinh,
         'diem_dat': DIEM_DAT_LOAI.get(cfg['params'].get('loai')) if cfg['kind'] == 'diem' else None,
         'loai': loai,
         'dot_this': dot_this,
@@ -1728,7 +1922,7 @@ def home(request):
 
     # Đợt thi sắp tới / đang diễn ra (hiển thị kiểu "sự kiện" như humg.edu.vn)
     from datetime import date as _date
-    LOAI_DOT = {'TIN_CHI': 'Tín chỉ', 'CDR_NN': 'CĐR Ngoại ngữ', 'CDR_TH': 'CĐR Tin học'}
+    LOAI_DOT = LOAI_DOT_NGAN
     today_iso = _date.today().isoformat()
     dot_sap_toi = []
     for d in _lst(results.get(urls[4])):
@@ -1777,11 +1971,7 @@ def student_dashboard(request):
                 continue
         return None
 
-    MON_THI_DISPLAY = {
-        'TA_DAU_VAO': 'Tiếng Anh đầu vào',
-        'CDR_NGOAI_NGU': 'CĐR Ngoại ngữ',
-        'CDR_TIN_HOC': 'CĐR Tin học',
-    }
+    MON_THI_DISPLAY = TEN_MON
     THU_DISPLAY = {2: 'T2', 3: 'T3', 4: 'T4', 5: 'T5', 6: 'T6', 7: 'T7', 8: 'CN'}
 
     username = request.user.username
@@ -1893,17 +2083,10 @@ def student_dashboard(request):
         thong_bao_moi = thong_bao_moi.get('results', [])
 
     today = dt.now().date()
-    lich_thi_sap_toi = []
     for item in lich_su_thi:
-        # Thi viết/máy tính và thi vấn đáp có thể ở 2 ngày khác nhau -> lấy ngày gần nhất chưa qua
-        ngays = [n for n in (parse_ngay(item.get('ngay_thi')), parse_ngay(item.get('ngay_thi_2'))) if n]
         item['co_ket_qua'] = item.get('diem_tong') is not None or bool(item.get('xep_loai'))
-        sap_toi = sorted(n for n in ngays if n >= today)
-        if sap_toi and not item['co_ket_qua']:
-            item['ngay_gan_nhat'] = sap_toi[0]
-            item['con_ngay'] = (sap_toi[0] - today).days
-            lich_thi_sap_toi.append(item)
-    lich_thi_sap_toi.sort(key=lambda x: x['ngay_gan_nhat'])
+    # Lịch thi của tôi: sắp thi + vừa thi (chờ kết quả), lấy từ các đợt thi admin đã import
+    lich_thi_sap_toi = lich_thi_cua_sinh_vien(lich_su_thi, dot_map, today)
     ket_qua_thi = [x for x in lich_su_thi if x.get('co_ket_qua')]
     ket_qua_thi.sort(key=lambda x: x.get('dot_thi') or 0, reverse=True)
 
@@ -1937,7 +2120,7 @@ def student_dashboard(request):
 
 @login_required
 def tra_cuu(request):
-    MON_THI = {'TA_DAU_VAO': 'Tiếng Anh đầu vào', 'CDR_NGOAI_NGU': 'CĐR Ngoại ngữ', 'CDR_TIN_HOC': 'CĐR Tin học'}
+    MON_THI = TEN_MON
     LOAI_CC = {'NGOAI_NGU': 'Ngoại ngữ', 'TIN_HOC': 'Tin học'}
     mssv = (request.GET.get('mssv') or '').strip()
     sinh_vien = None
@@ -2041,8 +2224,8 @@ def tra_cuu(request):
 
 def lich_thi(request):
     """Portal: lịch các đợt thi + lịch thi của sinh viên đang đăng nhập."""
-    LOAI_DOT = {'TIN_CHI': 'Tín chỉ', 'CDR_NN': 'CĐR Ngoại ngữ', 'CDR_TH': 'CĐR Tin học'}
-    MON_THI = {'TA_DAU_VAO': 'Tiếng Anh đầu vào', 'CDR_NGOAI_NGU': 'CĐR Ngoại ngữ', 'CDR_TIN_HOC': 'CĐR Tin học'}
+    LOAI_DOT = LOAI_DOT_NGAN
+    MON_THI = TEN_MON
     today = datetime.now().date()
 
     def _parse(value):
@@ -2058,7 +2241,7 @@ def lich_thi(request):
         dots = dots.get('results', [])
     sap_toi, da_qua = [], []
     for d in dots:
-        d['loai_display'] = LOAI_DOT.get(d.get('loai'), d.get('loai') or '')
+        _trang_thai_dot(d, today.isoformat())
         ket_thuc = _parse(d.get('ngay_ket_thuc')) or _parse(d.get('ngay_bat_dau'))
         (da_qua if ket_thuc and ket_thuc < today else sap_toi).append(d)
     sap_toi.sort(key=lambda d: d.get('ngay_bat_dau') or '')
@@ -2074,12 +2257,7 @@ def lich_thi(request):
         if sinh_vien and sinh_vien.get('id'):
             lst = _as_list_of(_cached_get_json(EXAM_SERVICE + f"lichsuthi/?sinh_vien_id={sinh_vien['id']}", ttl=60),
                               sinh_vien['id'])
-            for item in lst:
-                ngay = _parse(item.get('ngay_thi'))
-                if ngay and ngay >= today:
-                    item['dot_thi_ten'] = (dot_map.get(item.get('dot_thi')) or {}).get('ten_dot', '')
-                    item['mon_thi_display'] = MON_THI.get(item.get('mon_thi'), item.get('mon_thi') or '')
-                    lich_cua_toi.append(item)
+            lich_cua_toi = lich_thi_cua_sinh_vien(lst, dot_map, today)
 
     return render(request, 'students/lich_thi.html', {
         'dot_sap_toi': sap_toi,
@@ -2097,26 +2275,16 @@ def dang_nhap(request):
         if user is not None:
             login(request, user)
 
-            # FIX BUG #2: Lấy JWT và lưu vào session
-            try:
-                token_resp = requests.post(
-                    request.build_absolute_uri('/api/token/'),
-                    json={'username': username, 'password': password},
-                    timeout=5,
-                )
-                if token_resp.status_code == 200:
-                    tokens = token_resp.json()
-                    request.session['access_token'] = tokens.get('access')
-                    request.session['refresh_token'] = tokens.get('refresh')
-                    request.session['token_obtained_at'] = datetime.now().isoformat()
-                    print(f"[DEBUG] JWT saved for {username}")
-                else:
-                    print(f"[DEBUG] Token endpoint returned {token_resp.status_code}: {token_resp.text[:200]}")
-            except Exception as e:
-                print(f"[DEBUG] Token fetch failed: {e}")
+            # Cấp JWT ngay trong phiên (không tự gọi HTTP /api/token/ như trước)
+            get_access_token(request, force_new=True)
 
             messages.success(request, f'Chào mừng {user.get_full_name() or user.username}!')
             _log_activity(request, 'login', 'Đăng nhập hệ thống')
+            next_url = request.POST.get('next') or request.GET.get('next')
+            if next_url and next_url.startswith('/') and not next_url.startswith('//'):
+                return redirect(next_url)
+            if getattr(getattr(user, 'profile', None), 'role', None) == 'admin':
+                return redirect('admin_dashboard')
             return redirect('students:dashboard')
         else:
             messages.error(request, 'Sai tài khoản hoặc mật khẩu. Vui lòng thử lại.')
@@ -2130,8 +2298,7 @@ def dang_xuat(request):
     return redirect('students:home')
 
 def quy_che_list(request):
-    token = request.session.get('access_token')
-    headers = {'Authorization': f'Bearer {token}'} if token else {}
+    headers = _auth_headers(request)
     
     try:
         resp = requests.get(CMS_SERVICE + 'van-ban/', headers=headers, timeout=5)
@@ -2162,8 +2329,7 @@ def quy_che_list(request):
 
 
 def quy_che_detail(request, slug):
-    token = request.session.get('access_token')
-    headers = {'Authorization': f'Bearer {token}'} if token else {}
+    headers = _auth_headers(request)
     
     try:
         resp = requests.get(
@@ -2484,8 +2650,7 @@ def student_delete(request, student_id):
 # ========== PHÂN LOẠI SINH VIÊN ==========
 @admin_required
 def phan_loai_sinh_vien(request):
-    token = request.session.get('access_token')
-    headers = {'Authorization': f'Bearer {token}'} if token else {}
+    headers = _auth_headers(request)
 
     loai = request.GET.get('loai', 'tat_ca')
     khoa_id = request.GET.get('khoa_id')
@@ -2709,10 +2874,9 @@ def registration_list(request):
 @admin_required
 def export_bang_diem(request, pk):
     dot_thi_id = pk
-    token = request.session.get('access_token')
     try:
         resp = requests.get(EXAM_SERVICE + f'dotthi/{dot_thi_id}/export-scores/', timeout=120,
-                            headers={'Authorization': f'Bearer {token}'} if token else {})
+                            headers=_auth_headers(request))
     except requests.exceptions.RequestException:
         resp = None
     if resp is not None and resp.status_code == 200:

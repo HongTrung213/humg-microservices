@@ -58,7 +58,7 @@
                         </div>
 
                         <!-- ĐĂNG NHẬP THỦ CÔNG -->
-                        <form method="POST" action="{% url 'students:dang_nhap' %}">
+                        <form method="POST" action="{% url 'students:dang_nhap' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}">
                             {% csrf_token %}
                             <div class="mb-3">
                                 <label class="form-label fw-bold text-dark small text-uppercase">Tài khoản (MSSV / CCCD) <span class="text-danger">*</span></label>

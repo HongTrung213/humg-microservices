@@ -3187,3 +3187,19 @@ html[data-theme="dark"] body.humg-admin .card .table > thead th { background: #1
 html[data-theme="dark"] .hu-panel .table > tbody td { color: var(--humg-ink); }
 .dot-rule { align-items: flex-start; background: var(--hu-sky-2); border: 1px solid var(--humg-border); border-radius: 12px; color: var(--humg-ink); display: flex; font-size: 13.5px; gap: 10px; padding: 10px 14px; }
 .dot-rule i { color: var(--hu-blue); margin-top: 3px; }
+.import-dot { background: var(--hu-sky-2); border: 1px solid var(--humg-border); border-radius: 12px; padding: 9px 14px; }
+.import-dot strong { color: var(--humg-ink); display: block; font-size: 14px; line-height: 1.35; }
+.import-dot small { color: var(--humg-muted); font-size: 12.5px; }
+.hu-event.is-past .hu-date { background: var(--humg-surface-soft); color: var(--humg-muted); }
+@media (min-width: 768px) { .dot-tools { flex-wrap: nowrap; } .dot-tools .app-search-form { width: 280px; } }
+@media (max-width: 575.98px) {
+    .lst-table thead { display: none; }
+    .lst-table tr { border-bottom: 1px solid var(--humg-border); display: grid; gap: 2px 12px; grid-template-columns: 1fr auto; padding: 12px 16px; }
+    .lst-table td { border: 0 !important; padding: 2px 0 !important; }
+    .lst-table td[data-label="SBD"] { display: none; }
+    .lst-table td[data-label="MSSV"] { color: var(--humg-muted); font-size: 12.5px; grid-column: 2; grid-row: 1; text-align: right; }
+    .lst-table td[data-label="Họ tên"] { font-weight: 700; grid-column: 1; grid-row: 1; }
+    .lst-table td[data-label="Lịch thi"], .lst-table td[data-label="Điểm"] { grid-column: 1 / -1; }
+    .lst-table td[data-label="Kết quả"] { grid-column: 1 / -1; }
+    .lst-table td[colspan] { grid-column: 1 / -1; }
+}

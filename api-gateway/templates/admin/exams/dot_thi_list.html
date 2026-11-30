@@ -11,59 +11,69 @@
 
 {% block page_actions %}
 <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#dotThiModal">
-    <i class="feather-plus"></i> Thêm đợt thi
+    <i class="feather-plus"></i> Tạo đợt thi
 </button>
 {% endblock %}
 
 {% block content %}
+<div class="dot-steps">
+    <div><span>1</span><strong>Tạo đợt thi</strong><small>Đợt, năm học, môn thi, ngày thi</small></div>
+    <div><span>2</span><strong>Import lịch thi</strong><small>File Excel danh sách thi của Trung tâm</small></div>
+    <div><span>3</span><strong>Import điểm</strong><small>Sau khi có kết quả thi</small></div>
+</div>
+
 <div class="card">
     <div class="card-header">
         <h4 class="card-title">Danh sách đợt thi</h4>
-        <span class="badge-status badge-primary">{{ dot_this|length }} đợt</span>
+        <form method="get" class="dot-filter">
+            <select name="mon" class="form-select form-select-sm" aria-label="Lọc theo môn" onchange="this.form.submit()">
+                <option value="">Tất cả môn</option>
+                {% for code, label in loai_choices %}<option value="{{ code }}" {% if loc_mon == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <select name="nam_hoc" class="form-select form-select-sm" aria-label="Lọc theo năm học" onchange="this.form.submit()">
+                <option value="">Mọi năm học</option>
+                {% for nh in nam_hoc_co %}<option value="{{ nh }}" {% if loc_nam == nh %}selected{% endif %}>{{ nh }}</option>{% endfor %}
+            </select>
+            <span class="badge-status badge-primary">{{ dot_this|length }} đợt</span>
+        </form>
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-0 align-middle">
                 <thead>
                     <tr>
-                        <th>Mã đợt</th>
-                        <th>Tên đợt thi</th>
-                        <th>Loại</th>
-                        <th>Ngày bắt đầu</th>
-                        <th>Ngày kết thúc</th>
+                        <th>Đợt thi</th>
+                        <th>Môn thi</th>
+                        <th>Thời gian</th>
+                        <th class="text-center">Thí sinh</th>
                         <th>Trạng thái</th>
-                        <th class="text-end">Hành động</th>
+                        <th class="text-end">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for dot in dot_this %}
                     <tr>
-                        <td><strong>{{ dot.ma_dot }}</strong></td>
-                        <td>{{ dot.ten_dot }}</td>
-                        <td><span class="badge-status badge-info">{{ dot.loai_display|default:"-" }}</span></td>
-                        <td class="text-nowrap">{{ dot.ngay_bat_dau|date:"d/m/Y"|default:"-" }}</td>
-                        <td class="text-nowrap">{{ dot.ngay_ket_thuc|date:"d/m/Y"|default:"-" }}</td>
                         <td>
-                            <span class="badge-status {% if dot.trang_thai_hien_tai == 1 %}badge-success{% elif dot.trang_thai_hien_tai == 2 %}badge-warning{% else %}badge-secondary{% endif %}">
-                                {{ dot.trang_thai_label }}
-                            </span>
+                            <a href="{% url 'dot_thi_detail' dot.id %}" class="fw-bold">{{ dot.ten_dot }}</a>
+                            <div class="small text-muted"><code>{{ dot.ma_dot }}</code>{% if dot.thi_thu %} · <span class="hu-pill is-orange">Thi thử</span>{% endif %}</div>
                         </td>
-                        <td class="text-end">
-                            <a href="{% url 'dot_thi_detail' dot.id %}" class="btn btn-info btn-sm" title="Chi tiết" aria-label="Chi tiết {{ dot.ten_dot }}">
-                                <i class="feather-eye"></i>
-                            </a>
-                            <a href="{% url 'export_bang_diem' dot.id %}" class="btn btn-success btn-sm" title="Xuất bảng điểm" aria-label="Xuất bảng điểm {{ dot.ten_dot }}">
-                                <i class="feather-download"></i>
-                            </a>
+                        <td><span class="hu-pill {% if dot.loai == 'CDR_TH' %}is-green{% elif dot.loai == 'CDR_NN' %}{% else %}is-orange{% endif %}">{{ dot.loai_display }}</span></td>
+                        <td class="text-nowrap">{{ dot.ngay_bat_dau|date:"d/m/Y" }}{% if dot.ngay_ket_thuc != dot.ngay_bat_dau %} – {{ dot.ngay_ket_thuc|date:"d/m/Y" }}{% endif %}</td>
+                        <td class="text-center"><strong>{{ dot.so_thi_sinh|default:0 }}</strong></td>
+                        <td><span class="badge-status badge-{{ dot.trang_thai_tone }}">{{ dot.trang_thai_label }}</span></td>
+                        <td class="text-end text-nowrap">
+                            <a href="{% url 'dot_thi_import' dot.id 'lich-thi' %}" class="btn btn-outline-primary btn-sm" title="Import lịch thi"><i class="fa-regular fa-calendar-plus"></i><span class="d-none d-xl-inline"> Lịch thi</span></a>
+                            <a href="{% url 'dot_thi_import' dot.id 'diem' %}" class="btn btn-outline-primary btn-sm" title="Import điểm"><i class="fa-solid fa-file-import"></i><span class="d-none d-xl-inline"> Điểm</span></a>
+                            <a href="{% url 'dot_thi_detail' dot.id %}" class="btn btn-info btn-sm" title="Danh sách thí sinh" aria-label="Chi tiết {{ dot.ten_dot }}"><i class="feather-eye"></i></a>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="7">
+                        <td colspan="6">
                             <div class="empty-state">
                                 <i class="feather-calendar"></i>
                                 <strong>Chưa có đợt thi nào</strong>
-                                Bấm “Thêm đợt thi” để tạo đợt thi đầu tiên.
+                                Bấm “Tạo đợt thi” để tạo đợt, sau đó import file lịch thi.
                             </div>
                         </td>
                     </tr>
@@ -74,46 +84,72 @@
     </div>
 </div>
 
-<!-- Modal thêm đợt thi -->
+<!-- Modal tạo đợt thi -->
 <div class="modal fade" id="dotThiModal" tabindex="-1" aria-labelledby="dotThiModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
-        <form method="post" action="{% url 'dot_thi_create' %}" class="modal-content">
+        <form method="post" action="{% url 'dot_thi_create' %}" class="modal-content" id="dotThiForm">
             {% csrf_token %}
             <div class="modal-header">
-                <h5 class="modal-title" id="dotThiModalLabel">Thêm đợt thi</h5>
+                <h5 class="modal-title" id="dotThiModalLabel"><i class="fas fa-calendar-plus me-2"></i>Tạo đợt thi</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
                 <div class="row g-3">
-                    <div class="col-md-4">
-                        <label class="form-label" for="ma_dot">Mã đợt <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" id="ma_dot" name="ma_dot" maxlength="20" required placeholder="VD: CDR-2026-12">
-                    </div>
-                    <div class="col-md-8">
-                        <label class="form-label" for="ten_dot">Tên đợt thi <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" id="ten_dot" name="ten_dot" maxlength="200" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label" for="loai">Loại <span class="text-danger">*</span></label>
-                        <select class="form-select" id="loai" name="loai" required>
+                    <div class="col-12">
+                        <label class="form-label">Môn thi <span class="text-danger">*</span></label>
+                        <div class="dot-mon">
                             {% for code, label in loai_choices %}
-                            <option value="{{ code }}">{{ label }}</option>
+                            <label class="dot-mon-item">
+                                <input type="radio" name="loai" value="{{ code }}" {% if forloop.first %}checked{% endif %} required>
+                                <span>
+                                    <i class="fa-solid {% if code == 'CDR_TH' %}fa-laptop-code{% elif code == 'CDR_NN' %}fa-language{% else %}fa-user-graduate{% endif %}"></i>
+                                    <strong>{{ label }}</strong>
+                                    <small>Đạt từ {% if code == 'CDR_NN' %}90{% else %}50{% endif %} điểm</small>
+                                </span>
+                            </label>
                             {% endfor %}
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label" for="so_dot">Đợt <span class="text-danger">*</span></label>
+                        <select class="form-select" id="so_dot" name="so_dot" required>
+                            {% for so, la_ma in so_dot_choices %}<option value="{{ so }}" data-roman="{{ la_ma }}">Đợt {{ so }} ({{ la_ma }})</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label class="form-label" for="nam_hoc">Năm học <span class="text-danger">*</span></label>
+                        <select class="form-select" id="nam_hoc" name="nam_hoc" required>
+                            {% for nh in nam_hoc_choices %}<option value="{{ nh }}" {% if nh == nam_hoc_mac_dinh %}selected{% endif %}>{{ nh }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-5">
+                        <label class="form-label" for="thi_thu">Hình thức</label>
+                        <select class="form-select" id="thi_thu" name="thi_thu">
+                            <option value="0">Thi chính thức</option>
+                            <option value="1">Thi thử</option>
                         </select>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label" for="ngay_bat_dau">Ngày bắt đầu <span class="text-danger">*</span></label>
-                        <input type="date" class="form-control" id="ngay_bat_dau" name="ngay_bat_dau" required>
+                        <label class="form-label" for="ma_dot">Mã đợt</label>
+                        <input type="text" class="form-control" id="ma_dot" name="ma_dot" maxlength="20" placeholder="Tự sinh">
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-8">
+                        <label class="form-label" for="ten_dot">Tên đợt thi</label>
+                        <input type="text" class="form-control" id="ten_dot" name="ten_dot" maxlength="200" placeholder="Tự sinh">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" for="ngay_bat_dau">Ngày bắt đầu <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control" id="ngay_bat_dau" name="ngay_bat_dau" value="{{ today }}" required>
+                    </div>
+                    <div class="col-6">
                         <label class="form-label" for="ngay_ket_thuc">Ngày kết thúc <span class="text-danger">*</span></label>
-                        <input type="date" class="form-control" id="ngay_ket_thuc" name="ngay_ket_thuc" required>
+                        <input type="date" class="form-control" id="ngay_ket_thuc" name="ngay_ket_thuc" value="{{ today }}" required>
                     </div>
                     <div class="col-12">
                         <div class="dot-rule">
                             <i class="fas fa-circle-info"></i>
-                            <div><strong>Điểm đạt (thang 100):</strong> TĐNN từ 50 · CĐR Ngoại ngữ từ 90 · CĐR Tin học từ 50.
-                            Áp dụng tự động khi import điểm; vắng thi hoặc huỷ kết quả tính là chưa đạt.</div>
+                            <div>Mã đợt và tên đợt được điền tự động theo đợt, năm học, môn thi (có thể sửa).
+                            Tạo xong, hệ thống chuyển sang trang đợt thi để <strong>import file Excel lịch thi</strong>.</div>
                         </div>
                     </div>
                 </div>
@@ -125,4 +161,67 @@
         </form>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (function () {
+        var form = document.getElementById('dotThiForm');
+        if (!form) { return; }
+        var MA = {{ ma_loai_dot|safe }};
+        var TEN = { CDR_TH: 'Chuẩn đầu ra Công nghệ thông tin', CDR_NN: 'Chuẩn đầu ra Ngoại ngữ', TDNN: 'Trình độ ngoại ngữ' };
+        var ma = form.querySelector('#ma_dot'), ten = form.querySelector('#ten_dot');
+        var maSua = false, tenSua = false;
+        ma.addEventListener('input', function () { maSua = ma.value.trim() !== ''; });
+        ten.addEventListener('input', function () { tenSua = ten.value.trim() !== ''; });
+        function capNhat() {
+            var loai = (form.querySelector('input[name="loai"]:checked') || {}).value || 'CDR_TH';
+            var soSel = form.querySelector('#so_dot'), so = soSel.value;
+            var roman = soSel.options[soSel.selectedIndex].getAttribute('data-roman');
+            var nh = form.querySelector('#nam_hoc').value;
+            var thu = form.querySelector('#thi_thu').value === '1';
+            if (!maSua) { ma.value = [MA[loai], thu ? 'TT' : '', 'D' + so, nh.slice(2, 4) + nh.slice(7, 9)].filter(Boolean).join('-'); }
+            if (!tenSua) { ten.value = 'Đợt ' + roman + ' năm học ' + nh + ' – ' + TEN[loai] + (thu ? ' (thi thử)' : ''); }
+        }
+        form.addEventListener('change', function (e) {
+            if (e.target.id === 'ngay_bat_dau') {
+                var kt = form.querySelector('#ngay_ket_thuc');
+                if (kt.value < e.target.value) { kt.value = e.target.value; }
+            }
+            if (e.target.id !== 'ma_dot' && e.target.id !== 'ten_dot') { capNhat(); }
+        });
+        capNhat();
+        {% if mo_form %}
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.bootstrap) { bootstrap.Modal.getOrCreateInstance(document.getElementById('dotThiModal')).show(); }
+        });
+        {% endif %}
+    })();
+</script>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dot-steps { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 20px; }
+    .dot-steps > div { align-items: center; background: var(--humg-surface); border: 1px solid var(--humg-border); border-radius: 16px; display: grid; gap: 0 12px; grid-template-columns: 36px 1fr; padding: 12px 16px; }
+    .dot-steps span { align-items: center; background: linear-gradient(135deg, var(--hu-blue), var(--hu-navy)); border-radius: 50%; color: #fff; display: inline-flex; font-weight: 800; grid-row: span 2; height: 36px; justify-content: center; width: 36px; }
+    .dot-steps strong { color: var(--humg-ink); font-size: 14.5px; }
+    .dot-steps small { color: var(--humg-muted); font-size: 12.5px; }
+    .dot-filter { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+    .dot-filter .form-select { min-width: 150px; width: auto; }
+    .dot-mon { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .dot-mon-item { cursor: pointer; margin: 0; }
+    .dot-mon-item input { position: absolute; opacity: 0; pointer-events: none; }
+    .dot-mon-item span { border: 2px solid var(--humg-border); border-radius: 14px; display: flex; flex-direction: column; gap: 2px; height: 100%; padding: 12px 14px; transition: border-color .15s, background .15s; }
+    .dot-mon-item i { color: var(--hu-blue); font-size: 20px; margin-bottom: 4px; }
+    .dot-mon-item strong { color: var(--humg-ink); font-size: 14px; line-height: 1.3; }
+    .dot-mon-item small { color: var(--humg-muted); font-size: 12px; }
+    .dot-mon-item input:checked + span { background: var(--hu-sky-2); border-color: var(--hu-navy); }
+    .dot-mon-item input:focus-visible + span { outline: 3px solid rgba(25, 118, 210, .35); }
+    @media (max-width: 767.98px) {
+        .dot-steps, .dot-mon { grid-template-columns: 1fr; }
+        .dot-filter { margin-left: 0; width: 100%; }
+        .dot-filter .form-select { flex: 1; min-width: 0; }
+    }
+</style>
 {% endblock %}

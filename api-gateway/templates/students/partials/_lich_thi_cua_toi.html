@@ -1,0 +1,41 @@
+{# Lịch thi của thí sinh: dùng chung cho trang Tổng quan và trang Lịch thi. Biến: lich_list #}
+{% for lich in lich_list %}
+<div class="hu-event{% if lich.da_thi %} is-past{% endif %}">
+    {% if lich.ngay_gan_nhat %}
+    <div class="hu-date {% if lich.con_ngay == 0 %}is-today{% endif %}">
+        <strong>{{ lich.ngay_gan_nhat|date:"d" }}</strong><span>Th{{ lich.ngay_gan_nhat|date:"n" }}/{{ lich.ngay_gan_nhat|date:"y" }}</span>
+    </div>
+    {% else %}
+    <div class="hu-date"><strong><i class="fa-regular fa-calendar"></i></strong><span>Chưa rõ</span></div>
+    {% endif %}
+    <div class="hu-event-body">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <span class="hu-event-title">{{ lich.mon_thi_display }}</span>
+            {% if lich.dot_thi_thu %}<span class="hu-pill is-orange">Thi thử</span>{% endif %}
+            {% if lich.da_thi %}<span class="hu-pill is-gray">Đã thi · chờ kết quả</span>
+            {% elif lich.con_ngay == 0 %}<span class="hu-pill is-red">Hôm nay</span>
+            {% elif lich.con_ngay is not None and lich.con_ngay <= 7 %}<span class="hu-pill is-orange">Còn {{ lich.con_ngay }} ngày</span>
+            {% elif lich.con_ngay is not None %}<span class="hu-pill">Còn {{ lich.con_ngay }} ngày</span>{% endif %}
+        </div>
+        {% if lich.dot_thi_ten %}<div class="small text-muted">{{ lich.dot_thi_ten }}</div>{% endif %}
+        {% if lich.ngay_thi or lich.phong_thi %}
+        <div class="hu-event-meta">
+            {% if lich.ngay_thi %}<span><i class="fa-regular fa-calendar"></i>Ngày thi: <strong>{{ lich.ngay_thi }}</strong></span>{% endif %}
+            {% if lich.ca_thi %}<span><i class="fa-regular fa-clock"></i><strong>{{ lich.ca_thi }}</strong></span>{% endif %}
+            {% if lich.phong_thi %}<span><i class="fa-solid fa-location-dot"></i>Phòng <strong>{{ lich.phong_thi }}</strong></span>{% endif %}
+            {% if lich.sbd %}<span><i class="fa-solid fa-hashtag"></i>SBD <strong>{{ lich.sbd }}</strong></span>{% endif %}
+        </div>
+        {% endif %}
+        {% if lich.ngay_thi_2 %}
+        <div class="hu-event-meta">
+            <span><i class="fa-solid fa-comments"></i>Vấn đáp: <strong>{{ lich.ngay_thi_2 }}</strong></span>
+            {% if lich.ca_thi_2 %}<span><i class="fa-regular fa-clock"></i><strong>{{ lich.ca_thi_2 }}</strong></span>{% endif %}
+            {% if lich.phong_thi_2 %}<span><i class="fa-solid fa-location-dot"></i>Phòng <strong>{{ lich.phong_thi_2 }}</strong></span>{% endif %}
+        </div>
+        {% endif %}
+        {% if lich.ghi_chu %}<div class="sd-note"><i class="fa-solid fa-circle-info"></i>{{ lich.ghi_chu }}</div>{% endif %}
+    </div>
+</div>
+{% empty %}
+<div class="hu-empty"><i class="fa-regular fa-calendar"></i>Bạn chưa có lịch thi.<br><small>Khi Trung tâm xếp lịch thi cho bạn, ngày thi, giờ thi và phòng thi sẽ hiện tại đây.</small></div>
+{% endfor %}

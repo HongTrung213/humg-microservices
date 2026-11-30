@@ -27,25 +27,43 @@ def tinh_ket_qua_dat(mon_thi, diem_tong, xep_loai='', ghi_chu=''):
     return float(diem_tong) >= DIEM_DAT.get(mon_thi, 50.0)
 
 class DotThi(models.Model):
+    """Mỗi đợt thi là MỘT môn: tạo đợt (đợt số, năm học, môn) rồi import lịch thi / điểm vào đợt."""
     LOAI_CHOICES = [
-        ('TIN_CHI', 'Tín chỉ'),
-        ('CDR_NN', 'CĐR Ngoại ngữ'),
-        ('CDR_TH', 'CĐR Tin học'),
+        ('CDR_TH', 'Chuẩn đầu ra Công nghệ thông tin'),
+        ('CDR_NN', 'Chuẩn đầu ra Ngoại ngữ'),
+        ('TDNN', 'Trình độ ngoại ngữ'),
     ]
+    # Môn thi (LichSuThi.mon_thi) tương ứng với loại đợt. 'TIN_CHI' là mã cũ của TĐNN.
+    MON_THEO_LOAI = {
+        'CDR_TH': 'CDR_TIN_HOC',
+        'CDR_NN': 'CDR_NGOAI_NGU',
+        'TDNN': 'TA_DAU_VAO',
+        'TIN_CHI': 'TA_DAU_VAO',
+    }
     ma_dot = models.CharField(max_length=20, unique=True)
     ten_dot = models.CharField(max_length=200)
     ngay_bat_dau = models.DateField()
     ngay_ket_thuc = models.DateField()
-    loai = models.CharField(max_length=20, choices=LOAI_CHOICES)
-    
-    # Điểm chuẩn (giống monolith)
-    diem_chuan_ngoai_ngu = models.FloatField(default=5.0)
+    loai = models.CharField('Môn thi', max_length=20, choices=LOAI_CHOICES)
+    so_dot = models.PositiveSmallIntegerField('Đợt số', null=True, blank=True)
+    nam_hoc = models.CharField('Năm học', max_length=9, blank=True, default='')
+    thi_thu = models.BooleanField('Thi thử', default=False)
+
+    # Điểm chuẩn (giữ để tương thích; điểm đạt thực tế lấy theo DIEM_DAT)
+    diem_chuan_ngoai_ngu = models.FloatField(default=90.0)
     diem_liet_ngoai_ngu = models.FloatField(default=0.0)
-    diem_chuan_tin_hoc = models.FloatField(default=5.0)
+    diem_chuan_tin_hoc = models.FloatField(default=50.0)
     diem_liet_tin_hoc = models.FloatField(default=0.0)
-    
+
     # File thông báo (nếu có)
     file_thong_bao = models.FileField(upload_to='announcements/', blank=True, null=True)
+
+    class Meta:
+        ordering = ['-ngay_bat_dau', '-id']
+
+    @property
+    def mon_thi(self):
+        return self.MON_THEO_LOAI.get(self.loai, 'CDR_NGOAI_NGU')
 
     def __str__(self):
         return self.ten_dot
@@ -53,9 +71,9 @@ class DotThi(models.Model):
 
 class LichSuThi(models.Model):
     MON_THI_CHOICES = [
-        ('TA_DAU_VAO', 'Tiếng Anh đầu vào'),
-        ('CDR_NGOAI_NGU', 'CĐR Ngoại ngữ'),
-        ('CDR_TIN_HOC', 'CĐR Tin học'),
+        ('TA_DAU_VAO', 'Trình độ ngoại ngữ (TĐNN)'),
+        ('CDR_NGOAI_NGU', 'Chuẩn đầu ra Ngoại ngữ'),
+        ('CDR_TIN_HOC', 'Chuẩn đầu ra CNTT'),
     ]
     sinh_vien_id = models.IntegerField()
     dot_thi = models.ForeignKey(DotThi, on_delete=models.CASCADE, related_name='lich_su_thi')

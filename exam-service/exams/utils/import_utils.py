@@ -282,14 +282,53 @@ def parse_score_row(row, loai):
     return parsed
 
 
+def _find_like(row, contains, exclude=()):
+    """Giá trị ô đầu tiên có tên cột chứa một trong các chuỗi `contains` (dùng cho tiêu đề dài,
+    vd. "Tên phòng thi trên Microsoft Teams", "Ngày thi thử"). Bỏ qua cột trùng tên đã đánh số."""
+    for col in row.index:
+        if re.search(r'[a-z](2|3|4)$', col) and not col.endswith(('thietbi2', 'thietbi3')):
+            continue
+        if any(c in col for c in contains) and not any(e in col for e in exclude):
+            value = clean_excel_val(row.get(col))
+            if value:
+                return value
+    return ''
+
+
+def _login_label(col):
+    if 'seb' in col:
+        return 'SEB'
+    if 'eexam' in col:
+        return 'HUMG e-Exams'
+    if 'teams' in col:
+        return 'MS Teams'
+    return 'Thời gian'
+
+
 def parse_schedule_row(row):
     mssv = extract_mssv(row.get('mssv'))
-    ngay = get_first(row, ['ngaythi', 'ngaykt', 'ngaykiemtra', 'ngay'])
+    ngay = (get_first(row, ['ngaythi', 'ngaykt', 'ngaykiemtra', 'ngay'])
+            or _find_like(row, ['ngaythi', 'ngaykiemtra'], exclude=['ngaysinh']))
     ca = get_first(row, ['cathi', 'ca', 'cakt', 'cakiemtra'])
-    tg = get_first(row, ['thoigian', 'giothi', 'gio'])
+    phong = (get_first(row, ['phongthi', 'phong', 'phongkt'])
+             or _find_like(row, ['phongthi', 'phongkiemtra'], exclude=['taptrung']))
+
+    # Thời gian: cột đầu tiên ghép vào ca thi; các cột sau (đăng nhập SEB / HUMG e-Exams trên
+    # thiết bị 2 của kỳ thi trực tuyến) ghi vào ghi chú.
+    time_notes = []
+    tg = ''
+    for col in row.index:
+        if not (col.startswith('thoigian') or col in ('giothi', 'gio')):
+            continue
+        value = clean_excel_val(row.get(col))
+        if not value:
+            continue
+        if not tg:
+            tg = value
+        elif value != tg:
+            time_notes.append(f'Đăng nhập {_login_label(col)}: {value}')
     if tg and tg not in ca:
         ca = f'{ca} ({tg})' if ca else tg
-    phong = get_first(row, ['phongthi', 'phong', 'phongkt'])
 
     notes = _notes(row, ['ghichu', 'ghichudotbl', 'ghichuvangthi'])
     dot_bl = get_first(row, ['dotbaoluu', 'ghichudotbl'])
@@ -309,7 +348,7 @@ def parse_schedule_row(row):
         'ngay_thi_2': get_first(row, ['ngaythi2', 'ngaykt2', 'ngaynoi'])[:50],
         'ca_thi_2': get_first(row, ['cathi2', 'cakt2', 'canoi'])[:50],
         'phong_thi_2': get_first(row, ['phongthi2', 'phongtaptrung', 'phongnoi', 'phongkt2'])[:50],
-        'ghi_chu': note_text,
+        'ghi_chu': ' | '.join(time_notes + ([note_text] if note_text else [])),
     }
     parsed['skip_reason'] = _skip_by_note(note_text)
     if not parsed['skip_reason'] and not (parsed['ngay_thi'] or parsed['phong_thi'] or parsed['ngay_thi_2']):
