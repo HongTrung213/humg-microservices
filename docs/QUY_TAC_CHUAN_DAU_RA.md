@@ -11,7 +11,7 @@ Mỗi SV nhận tiêu chí khớp nhất: **ngành** > **loại ngành** > **ch�
 |---|---|---|
 | Đại trà | Bậc 3 | QĐ 2323 (sửa Đ2.1) |
 | Chất lượng cao | Bậc 4 | QĐ 2323 (Đ2, khoản 3) |
-| Tiên tiến | IELTS 5.5 / TOEIC L&R 660 / TOEFL ITP 550 / iBT 65 – xét theo **điểm chứng chỉ** (`nguong_chung_chi`), kỳ thi của Trung tâm không thay được | QĐ 2323 (Đ2, khoản 3) |
+| Tiên tiến | Bậc 4; IELTS 5.5 / TOEIC L&R 660 / TOEFL ITP 550 / iBT 65 so theo **điểm chứng chỉ** (`nguong_chung_chi`); chứng chỉ khác nhận nếu bậc quy đổi ≥ 4; kỳ kiểm tra của Trung tâm chỉ tính khi Xếp loại ghi bậc ≥ 4 (đang hỏi bên nghiệp vụ – câu A2) | QĐ 2323 (Đ2, khoản 3) |
 | Ngôn ngữ Anh / Ngôn ngữ Trung Quốc | Bậc 5 **ngoại ngữ của ngành** (`ngon_ngu_yeu_cau` = Anh / Trung) | QĐ 2323 (bổ sung Đ2.4) |
 | CNTT (mọi ngành) | Chuẩn kỹ năng CNTT cơ bản (TT 03/2014) | QĐ 2323 (sửa CNTT Đ2.1) |
 
