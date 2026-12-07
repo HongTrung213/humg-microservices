@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
 {% load static %}
 
-{% block title %}Bảng điều khiển - HUMG Admin{% endblock %}
+{% block title %}Bảng điều khiển{% endblock %}
 {% block body_class %}admin-dashboard-page{% endblock %}
 
 {# Dashboard dùng hero riêng (bố cục theo humg.edu.vn) thay cho tiêu đề mặc định #}
@@ -341,7 +341,7 @@
 
 <!-- ===== 1. HERO ===== -->
 <section class="hd-hero">
-    <div class="hd-kicker">Trung tâm Ngoại ngữ – Tin học · HUMG</div>
+    <div class="hd-kicker">{{ ten_trung_tam }}</div>
     <h1>Xin chào, {{ request.user.get_full_name|default:request.user.username }}</h1>
     <p>Tổng quan đào tạo, thi chuẩn đầu ra và đăng ký lớp — cập nhật lúc {% now "H:i, d/m/Y" %}</p>
     <div class="hd-chips">

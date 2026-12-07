@@ -1,5 +1,5 @@
 """
-Đọc file Excel lịch thi / kết quả thi của Trung tâm Ngoại ngữ – Tin học HUMG.
+Đọc file Excel lịch thi / kết quả thi của Trung tâm Ngoại ngữ - Tin học HUMG.
 
 Hỗ trợ đúng các mẫu file thực tế:
 - Tiêu đề trường/hội đồng ở vài dòng đầu, dòng tiêu đề cột nằm ở giữa trang.

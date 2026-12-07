@@ -1,7 +1,7 @@
 {% extends 'students/base.html' %}
 {% load static %}
 
-{% block title %}{{ post.tieu_de }} - Trung tâm NN-TH HUMG{% endblock %}
+{% block title %}{{ post.tieu_de }} - {{ ten_viet_tat }}{% endblock %}
 {% block extra_css %}
 <meta property="og:type" content="article">
 <meta property="og:title" content="{{ post.tieu_de }}">
@@ -35,8 +35,8 @@
                 <h1 class="post-title">{{ post.tieu_de }}</h1>
                 <div class="post-meta">
                     <span class="post-author">
-                        <span class="post-author-ava" aria-hidden="true">{{ post.ten_nguoi_dang|default:"T"|slice:":1"|upper }}</span>
-                        <span><b>{{ post.ten_nguoi_dang|default:"Trung tâm Ngoại ngữ – Tin học" }}</b>{% if post.don_vi_nguoi_dang %}<small>{{ post.don_vi_nguoi_dang }}</small>{% endif %}</span>
+                        <span class="post-author-ava" aria-hidden="true">{{ post.ten_nguoi_dang|default:ten_trung_tam|slice:":1"|upper }}</span>
+                        <span><b>{{ post.ten_nguoi_dang|default:ten_trung_tam }}</b>{% if post.don_vi_nguoi_dang %}<small>{{ post.don_vi_nguoi_dang }}</small>{% endif %}</span>
                     </span>
                     <span><i class="fa-regular fa-calendar" aria-hidden="true"></i> <time datetime="{{ post.ngay_dang }}">{{ post.ngay_dang|date:"d/m/Y H:i" }}</time></span>
                     {% if post.updated_at|date:"YmdHi" > post.ngay_dang|date:"YmdHi" %}<span class="text-muted" title="Cập nhật lần cuối"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Cập nhật {{ post.updated_at|date:"d/m/Y" }}</span>{% endif %}

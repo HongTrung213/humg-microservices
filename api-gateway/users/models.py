@@ -7,7 +7,7 @@ from django.dispatch import receiver
 class UserProfile(models.Model):
     ROLE_CHOICES = (
         ('admin', 'Quản trị hệ thống'),
-        ('staff', 'Cán bộ Trung tâm NN-TH'),
+        ('staff', 'Cán bộ CFI HUMG'),
         ('teacher', 'Cố vấn học tập / Giảng viên'),
         ('khoa', 'Cán bộ khoa'),
         ('phong_dt', 'Phòng Đào tạo'),

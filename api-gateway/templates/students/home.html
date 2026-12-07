@@ -10,7 +10,7 @@
         <div class="row g-4 align-items-center">
             <div class="col-lg-6">
                 <p class="home-kicker"><i class="fa-solid fa-circle"></i> Cổng thông tin sinh viên</p>
-                <h1>Trung tâm Ngoại ngữ – Tin học <span>HUMG</span></h1>
+                <h1>Trung tâm Ngoại ngữ - Tin học <span>HUMG</span></h1>
                 <p class="home-lead">Đăng ký lớp bồi dưỡng, xem lịch thi, tra cứu kết quả và nộp chứng chỉ để hoàn thành chuẩn đầu ra Ngoại ngữ – Tin học.</p>
                 <div class="home-hero-cta">
                     {% if request.user.is_authenticated %}
@@ -122,7 +122,7 @@
                 <article class="home-featured">
                     <a href="{% url 'students:post_detail' featured.slug %}" class="home-thumb is-wide">
                         {% if featured.anh_hien_thi or featured.hinh_anh %}<img src="{{ featured.anh_hien_thi|default:featured.hinh_anh }}" alt="{{ featured.tieu_de }}">
-                        {% else %}<span class="home-thumb-fallback"><img src="{% static 'html/assets/img/image.png' %}" alt=""><em>CFI HUMG</em></span>{% endif %}
+                        {% else %}<span class="home-thumb-fallback"><img src="{% static 'html/assets/img/image.png' %}" alt=""><em>{{ ten_viet_tat }}</em></span>{% endif %}
                     </a>
                     <div class="home-featured-body">
                         <div class="home-meta"><span class="hu-pill">{{ featured.category.name|default:"Tin tức" }}</span><span><i class="fa-regular fa-calendar"></i>{{ featured.ngay_dang|default:featured.created_at|date:"d/m/Y" }}</span>{% if featured.luot_xem %}<span><i class="fa-regular fa-eye"></i>{{ featured.luot_xem }}</span>{% endif %}</div>
@@ -206,7 +206,7 @@
     <section class="home-help">
         <div>
             <h2>Cần hỗ trợ về chuẩn đầu ra?</h2>
-            <p>Liên hệ Trung tâm Ngoại ngữ – Tin học: tầng 4, nhà C (5 tầng), Khu A, Trường Đại học Mỏ – Địa chất.</p>
+            <p>Liên hệ {{ ten_trung_tam }}: tầng 4, nhà C (5 tầng), Khu A, Trường Đại học Mỏ – Địa chất.</p>
         </div>
         <div class="home-help-actions">
             <a href="tel:0342453637" class="btn home-btn-primary"><i class="fa-solid fa-phone"></i> 034.245.3637</a>

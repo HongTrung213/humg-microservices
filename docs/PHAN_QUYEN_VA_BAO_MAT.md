@@ -7,7 +7,7 @@ Tài liệu mô tả mô hình phân quyền đang cài đặt và kết quả r
 | Vai trò | Ai | Trang quản trị | Ghi dữ liệu | Phạm vi dữ liệu |
 |---|---|---|---|---|
 | `admin` | Quản trị hệ thống | Toàn bộ, kể cả Tài khoản, Nhật ký | Có | Toàn trường |
-| `staff` | Cán bộ Trung tâm NN-TH | Toàn bộ trừ Tài khoản, Nhật ký | Có | Toàn trường |
+| `staff` | Cán bộ CFI HUMG | Toàn bộ trừ Tài khoản, Nhật ký | Có | Toàn trường |
 | `phong_dt` | Phòng Đào tạo | Xem, báo cáo, xét điều kiện CĐR | Chỉ ghi ý kiến tư vấn | Toàn trường |
 | `ctsv` | Phòng CTCT-SV | Xem, báo cáo, cảnh báo | Chỉ ghi ý kiến tư vấn | Toàn trường |
 | `khoa` | Cán bộ khoa | Xem, báo cáo | Chỉ ghi ý kiến tư vấn | Sinh viên của khoa (`khoa_id`) |

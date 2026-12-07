@@ -10,10 +10,10 @@
                     <a id="mobile_btn" href="javascript:void(0);" class="mobile_btn" role="button" aria-label="Mở menu">
                         <span class="bar-icon"><span></span><span></span><span></span></span>
                     </a>
-                    <a href="{% url 'admin_mofi_dashboard' %}" class="navbar-brand logo" aria-label="Trang quản trị CFI HUMG">
+                    <a href="{% url 'admin_mofi_dashboard' %}" class="navbar-brand logo" aria-label="Trang quản trị {{ ten_viet_tat }}">
                         <img src="{% static 'html/assets/img/image.png' %}" alt="HUMG">
                         <span class="admin-brand-text">
-                            <strong>TRUNG TÂM NGOẠI NGỮ – TIN HỌC</strong>
+                            <strong>{{ ten_trung_tam|upper }}</strong>
                             <small>Trường Đại học Mỏ – Địa chất · Quản trị</small>
                         </span>
                     </a>

@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
 {% load static %}
 
-{% block title %}{% if instance %}Sửa tài khoản{% else %}Cấp tài khoản{% endif %} - HUMG Admin{% endblock %}
+{% block title %}{% if instance %}Sửa tài khoản{% else %}Cấp tài khoản{% endif %}{% endblock %}
 
 {% block page_title %}<i class="fas fa-user-gear"></i>{% if instance %}Tài khoản: {{ instance.username }}{% else %}Cấp tài khoản mới{% endif %}{% endblock %}
 

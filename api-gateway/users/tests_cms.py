@@ -133,7 +133,7 @@ class PhanQuyenCmsTests(TestCase):
 
 class CongThongTinTests(TestCase):
     BAI = {'id': 7, 'tieu_de': 'Thông báo thi', 'slug': 'thong-bao-thi', 'noi_dung': '<p>x</p>', 'trang_thai': 'DA_DANG',
-           'ten_nguoi_dang': 'Nguyễn Hồng Trung', 'don_vi_nguoi_dang': 'Trung tâm NN-TH', 'luot_xem': 10,
+           'ten_nguoi_dang': 'Nguyễn Hồng Trung', 'don_vi_nguoi_dang': 'CFI HUMG', 'luot_xem': 10,
            'luot_chia_se': 0, 'category': None, 'ngay_dang': '2026-12-01T08:00:00+07:00',
            'updated_at': '2026-12-01T08:00:00+07:00', 'anh_hien_thi': '', 'anh_bia_url': '',
            'tep_dinh_kem': [{'id': 3, 'ten_goc': 'Lịch thi.pdf', 'kich_thuoc': 2048, 'la_pdf': True, 'hien_thi_pdf': True,

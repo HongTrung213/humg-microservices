@@ -134,6 +134,11 @@ SIMPLE_JWT = {
 
 # ThÃªm vÃ o cuá»‘i file settings.py
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.getenv('CSRF_TRUSTED_ORIGINS', 'http://localhost:8000,http://127.0.0.1:8000').split(',') if o.strip()]
+# Tên thống nhất của đơn vị (dùng trên mọi giao diện, tiêu đề trang, email). Đổi được qua .env.
+TEN_TRUNG_TAM = os.getenv('TEN_TRUNG_TAM', 'Trung tâm Ngoại ngữ - Tin học HUMG')
+TEN_TIENG_ANH = os.getenv('TEN_TIENG_ANH', 'HUMG Centre for Foreign Languages and Informatics')
+TEN_VIET_TAT = os.getenv('TEN_VIET_TAT', 'CFI HUMG')          # tên viết tắt = tên thương hiệu
+
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [
     BASE_DIR / 'static',

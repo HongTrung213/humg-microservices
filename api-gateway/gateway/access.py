@@ -3,7 +3,7 @@ Phân quyền giao diện quản trị theo vai trò (RBAC) – theo thuyết mi
 
 Vai trò (UserProfile.role):
   admin    Quản trị hệ thống: toàn quyền, quản lý tài khoản, nhật ký
-  staff    Cán bộ Trung tâm NN-TH: vận hành (sinh viên, đợt thi, điểm, chứng chỉ, lớp, CMS, cảnh báo)
+  staff    Cán bộ CFI HUMG: vận hành (sinh viên, đợt thi, điểm, chứng chỉ, lớp, CMS, cảnh báo)
   teacher  Cố vấn học tập / giảng viên: xem SV các lớp phụ trách, ghi ý kiến tư vấn
   khoa     Cán bộ khoa: xem, báo cáo SV của khoa, ghi ý kiến tư vấn
   phong_dt Phòng Đào tạo: xem, báo cáo toàn trường, rà soát điều kiện tốt nghiệp
@@ -59,7 +59,11 @@ def context(request):
     """Context processor: biến vai trò cho template (ẩn/hiện menu, nút)."""
     role = vai_tro(getattr(request, 'user', None))
     profile = getattr(getattr(request, 'user', None), 'profile', None) if role else None
+    from django.conf import settings
     return {
+        'ten_trung_tam': settings.TEN_TRUNG_TAM,
+        'ten_tieng_anh': settings.TEN_TIENG_ANH,
+        'ten_viet_tat': settings.TEN_VIET_TAT,
         'vai_tro': role,
         'ten_vai_tro': TEN_VAI_TRO.get(role, ''),
         'la_quan_tri': role in QUAN_TRI,

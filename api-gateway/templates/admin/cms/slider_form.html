@@ -3,7 +3,7 @@
 {% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'slider_list' %}">Slider</a></li><li class="breadcrumb-item active" aria-current="page">{% if instance %}Sửa{% else %}Thêm mới{% endif %}</li>{% endblock %}
 {% load static %}
 
-{% block title %}{% if instance %}Sửa{% else %}Thêm{% endif %} Slider | HUMG CMS{% endblock %}
+{% block title %}{% if instance %}Sửa{% else %}Thêm{% endif %} Slider{% endblock %}
 
 {% block content %}
 <div class="container-fluid">

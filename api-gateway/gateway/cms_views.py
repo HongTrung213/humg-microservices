@@ -31,7 +31,7 @@ TRANG_THAI = {'DA_DANG': ('Đã đăng', 'success'), 'NHAP': ('Bản nháp', 'se
 SAP_XEP_ADMIN = [('moi_nhat_thuan', 'Mới đăng'), ('cap_nhat', 'Mới cập nhật'), ('xem_nhieu', 'Xem nhiều'),
                  ('chia_se_nhieu', 'Chia sẻ nhiều'), ('cu_nhat', 'Cũ nhất'), ('tieu_de', 'Tiêu đề A–Z')]
 INLINE_CMS = ('application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif')
-DON_VI_MAC_DINH = 'Trung tâm Ngoại ngữ – Tin học'
+DON_VI_MAC_DINH = settings.TEN_TRUNG_TAM
 BOT = ('bot', 'crawl', 'spider', 'slurp', 'facebookexternalhit', 'zalo', 'preview', 'curl', 'python-requests', 'wget')
 MAX_TEP_GATEWAY = 20
 

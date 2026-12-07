@@ -1,7 +1,7 @@
 {% extends 'students/base.html' %}
 {% load static %}
 
-{% block title %}{% if category %}{{ category.name }}{% elif query %}Tìm kiếm: {{ query }}{% else %}Tin tức{% endif %} - Trung tâm NN-TH HUMG{% endblock %}
+{% block title %}{% if category %}{{ category.name }}{% elif query %}Tìm kiếm: {{ query }}{% else %}Tin tức{% endif %} - {{ ten_viet_tat }}{% endblock %}
 
 {% block content %}
 <div class="container py-4">
@@ -39,7 +39,7 @@
                     <h2 class="post-row-title"><a href="{% url 'students:post_detail' post.slug %}">{{ post.tieu_de }}</a></h2>
                     {% if post.summary %}<p class="post-row-sum">{{ post.summary|truncatechars:200 }}</p>{% endif %}
                     <div class="post-row-meta">
-                        <span><i class="fa-regular fa-user" aria-hidden="true"></i> {{ post.ten_nguoi_dang|default:"Trung tâm NN-TH" }}</span>
+                        <span><i class="fa-regular fa-user" aria-hidden="true"></i> {{ post.ten_nguoi_dang|default:ten_viet_tat }}</span>
                         <span><i class="fa-regular fa-calendar" aria-hidden="true"></i> {{ post.ngay_dang|date:"d/m/Y" }}</span>
                         <span title="Lượt xem"><i class="fa-regular fa-eye" aria-hidden="true"></i> {{ post.luot_xem }}</span>
                         {% if post.so_tep %}<span title="Tệp đính kèm"><i class="fa-solid fa-paperclip" aria-hidden="true"></i> {{ post.so_tep }}</span>{% endif %}

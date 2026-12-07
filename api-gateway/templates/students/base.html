@@ -4,9 +4,9 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Cổng thông tin sinh viên Trung tâm Ngoại ngữ – Tin học HUMG">
+    <meta name="description" content="Cổng thông tin sinh viên {{ ten_trung_tam }} ({{ ten_viet_tat }})">
     <meta name="theme-color" content="#123b72">
-    <title>{% block title %}Trung tâm Ngoại ngữ – Tin học HUMG{% endblock %}</title>
+    <title>{% block title %}{{ ten_trung_tam }}{% endblock %}</title>
 
     <link rel="icon" href="{% static 'html/assets/img/image.png' %}" type="image/png">
     <link rel="stylesheet" href="{% static 'html/assets/css/bootstrap.min.css' %}">
@@ -32,10 +32,10 @@
             </div>
             <div class="student-nav-wrap">
                 <div class="container">
-                    <a href="{% url 'students:home' %}" class="student-brand" aria-label="Trang chủ CFI HUMG">
+                    <a href="{% url 'students:home' %}" class="student-brand" aria-label="Trang chủ {{ ten_viet_tat }}">
                         <img src="{% static 'html/assets/img/image.png' %}" alt="Logo HUMG">
                         <span>
-                            <strong>TRUNG TÂM NGOẠI NGỮ – TIN HỌC</strong>
+                            <strong>{{ ten_trung_tam|upper }}</strong>
                             <small>Trường Đại học Mỏ – Địa chất</small>
                         </span>
                     </a>
@@ -112,8 +112,8 @@
                 <div class="row g-4">
                     <div class="col-lg-5">
                         <a href="{% url 'students:home' %}" class="student-footer-brand">
-                            <img src="{% static 'html/assets/img/image.png' %}" alt="HUMG">
-                            <span><strong>CFI HUMG</strong><small>Centre for Foreign Languages and Informatics</small></span>
+                            <img src="{% static 'html/assets/img/image.png' %}" alt="{{ ten_viet_tat }}">
+                            <span><strong>{{ ten_viet_tat }}</strong><small>{{ ten_tieng_anh }}</small></span>
                         </a>
                         <p>Đồng hành cùng sinh viên HUMG hoàn thiện chuẩn đầu ra ngoại ngữ và công nghệ thông tin.</p>
                         <div class="student-footer-social">
@@ -143,7 +143,7 @@
                     </div>
                 </div>
                 <div class="student-footer-bottom">
-                    <span>© 2026 Trung tâm Ngoại ngữ – Tin học HUMG.</span>
+                    <span>© {% now "Y" %} {{ ten_trung_tam }}.</span>
                     <span>Thiết kế cho trải nghiệm học tập hiện đại.</span>
                 </div>
             </div>

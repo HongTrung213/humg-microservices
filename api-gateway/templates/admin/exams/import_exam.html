@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
 {% load static %}
 
-{% block title %}{{ cfg.title }} - HUMG Admin{% endblock %}
+{% block title %}{{ cfg.title }}{% endblock %}
 
 {% block page_title %}<i class="fas {% if cfg.kind == 'lich' %}fa-calendar-plus{% else %}fa-file-import{% endif %}"></i>{{ cfg.title }}{% endblock %}
 
