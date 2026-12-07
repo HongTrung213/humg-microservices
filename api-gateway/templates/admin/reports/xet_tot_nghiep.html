@@ -3,10 +3,11 @@
 {% block page_title %}<i class="fas fa-user-graduate"></i>Rà soát điều kiện chuẩn đầu ra (giao đồ án / xét tốt nghiệp){% endblock %}
 {% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Xét điều kiện CĐR</li>{% endblock %}
 {% block page_actions %}
+<a href="{% url 'dot_xet_list' %}" class="btn btn-outline-primary"><i class="fas fa-clipboard-check"></i> Đợt xét & chốt danh sách</a>
 <a href="{% url 'export_bao_cao' 'xet-tot-nghiep' %}?{{ qs }}" class="btn btn-primary"><i class="fa-solid fa-file-excel"></i> Xuất Excel (đủ / chưa đủ)</a>
 {% endblock %}
 {% block content %}
-<p class="text-muted">Mặc định lấy sinh viên <b>năm cuối trở lên</b>; chọn khóa hoặc lớp để rà soát cả lớp. Từ <b>K69</b>: phải đạt chuẩn đầu ra <b>trước khi nhận Đồ án/Khóa luận</b>; <b>K68 trở về trước</b>: trước khi công nhận tốt nghiệp (QĐ 2323 Điều 2).</p>
+<p class="text-muted">Rà soát nhanh (không lưu). Mặc định lấy sinh viên <b>năm cuối trở lên</b>; chọn khóa, lớp hoặc mốc xét để rà soát cả nhóm. Từ <b>K69</b>: phải đạt CĐR <b>trước khi nhận ĐA/KL</b> (CLC: bậc 3), xét lại khi công nhận tốt nghiệp (CLC: bậc 4); <b>K68 trở về trước</b>: trước khi công nhận tốt nghiệp. Kết quả phải còn hiệu lực tại <b>ngày xét</b>. Danh sách chính thức: tạo <a href="{% url 'dot_xet_list' %}">đợt xét</a> và chốt.</p>
 <div class="hu-mini-stats">
     <a class="text-decoration-none" href="?{{ qs }}&trang_thai="><div><strong>{{ tong }}</strong><span>Sinh viên rà soát</span></div></a>
     <a class="text-decoration-none" href="?{{ qs }}&trang_thai=du"><div class="is-green"><strong>{{ du }}</strong><span>Đủ điều kiện CĐR</span></div></a>
@@ -21,7 +22,7 @@
             {% for r in page %}
             <tr>
                 <td><strong>{{ r.ho_ten }}</strong><div class="small text-muted">{{ r.ma_sv }} · {{ r.ten_nganh|default:r.ten_khoa|default:"—" }}</div></td>
-                <td>{{ r.lop|default:"—" }}<div class="small text-muted">{{ r.khoa_hoc }}{% if r.moc_cdr %} · {{ r.moc_cdr }}{% endif %}</div></td>
+                <td>{{ r.lop|default:"—" }}<div class="small text-muted">{{ r.khoa_hoc }}{% if r.moc_ten %} · {{ r.moc_ten }}{% endif %}</div></td>
                 <td class="text-center">{{ r.bac_yeu_cau_ngoai_ngu }}</td>
                 {% include "admin/reports/_cdr_cells.html" %}
                 <td>{% if r.dat_chuan_dau_ra %}<span class="badge-status badge-success">Đủ điều kiện</span>{% else %}<span class="badge-status badge-danger">Chưa đủ</span>{% endif %}</td>

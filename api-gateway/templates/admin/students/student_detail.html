@@ -117,7 +117,7 @@
         <div class="card instructor-card" id="cdr">
             <div class="card-header">
                 <h4>Chuẩn đầu ra</h4>
-                <span class="small text-muted">Tiêu chí: <strong>{{ cdr.tieu_chi|default:"Mặc định" }}</strong> · bậc NN {{ cdr.bac_yeu_cau_ngoai_ngu|default:3 }} · hiệu lực {{ cdr.hieu_luc_thang|default:60 }} tháng</span>
+                <span class="small text-muted">Tiêu chí: <strong>{{ cdr.tieu_chi|default:"Mặc định" }}</strong> · bậc NN {{ cdr.bac_yeu_cau_ngoai_ngu|default:3 }}{% if cdr.moc_ten %} – {{ cdr.moc_ten }}{% endif %}{% if cdr.bac_tot_nghiep and cdr.bac_tot_nghiep != cdr.bac_yeu_cau_ngoai_ngu %}, bậc {{ cdr.bac_tot_nghiep }} khi xét tốt nghiệp{% endif %} · hiệu lực {{ cdr.hieu_luc_thang|default:60 }} tháng</span>
             </div>
             <div class="card-body">
                 <div class="cdr-status">

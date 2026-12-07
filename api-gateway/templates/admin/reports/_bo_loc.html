@@ -17,6 +17,13 @@
         <option value="">Mọi chương trình</option>
         {% for c, l in chuong_trinh_choices %}<option value="{{ c }}" {% if loc.chuong_trinh == c %}selected{% endif %}>{{ l }}</option>{% endfor %}
     </select>
+    {% if moc_choices %}
+    <select name="moc" class="form-select form-select-sm" aria-label="Mốc xét">
+        <option value="">Mốc kế tiếp của SV</option>
+        {% for c, l in moc_choices %}<option value="{{ c }}" {% if loc.moc == c %}selected{% endif %}>{{ l }}</option>{% endfor %}
+    </select>
+    <input type="date" name="ngay_xet" value="{{ loc.ngay_xet }}" class="form-control form-control-sm" aria-label="Ngày xét" title="Ngày xét (để trống = hôm nay)" style="max-width:150px">
+    {% endif %}
     {{ them|default:"" }}
     <button class="btn btn-primary btn-sm" type="submit"><i class="feather-filter"></i> Lọc</button>
     <a href="{{ request.path }}" class="btn btn-outline-secondary btn-sm">Bỏ lọc</a>

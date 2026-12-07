@@ -224,7 +224,7 @@ class ApiScopeTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         cdr_engine.clear_cache()
-        p1 = mock.patch.object(cdr_engine, 'load_records', return_value=({}, {}))
+        p1 = mock.patch.object(cdr_engine, 'load_records', return_value=({}, {}, {}))
         p2 = mock.patch.object(cdr_engine, '_get_json', return_value=[])
         p1.start(); p2.start()
         self.addCleanup(mock.patch.stopall)

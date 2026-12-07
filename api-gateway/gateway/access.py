@@ -21,6 +21,8 @@ from django.urls import reverse
 QUAN_TRI = ('admin', 'staff')                                   # vận hành, ghi dữ liệu
 CAN_BO = ('admin', 'staff', 'teacher', 'khoa', 'phong_dt', 'ctsv')  # vào được trang quản trị
 TU_VAN = ('admin', 'staff', 'teacher', 'khoa', 'phong_dt', 'ctsv')  # ghi ý kiến tư vấn
+XET_CDR = ('admin', 'staff', 'phong_dt')                         # tạo đợt xét CĐR, chốt danh sách (G1, G4)
+MO_KHOA_XET = ('admin', 'phong_dt')                              # mở khóa đợt đã chốt (bắt buộc lý do + người duyệt)
 TEN_VAI_TRO = {
     'admin': 'Quản trị hệ thống', 'staff': 'Cán bộ Trung tâm', 'teacher': 'Cố vấn học tập',
     'khoa': 'Cán bộ khoa', 'phong_dt': 'Phòng Đào tạo', 'ctsv': 'Phòng CTCT-SV', 'student': 'Sinh viên',
@@ -69,6 +71,8 @@ def context(request):
         'la_quan_tri': role in QUAN_TRI,
         'la_admin': role == 'admin',
         'la_can_bo': role in CAN_BO,
+        'co_quyen_xet_cdr': role in XET_CDR,
+        'co_quyen_mo_khoa': role in MO_KHOA_XET,
         'pham_vi_label': (f"Khoa: {getattr(profile, 'ten_khoa', '') or getattr(profile, 'khoa_id', '')}" if role == 'khoa'
                           else f"Lớp: {getattr(profile, 'lop_phu_trach', '')}" if role == 'teacher' else ''),
     }

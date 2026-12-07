@@ -245,6 +245,13 @@ def _loc_ket_qua(rows, p):
     return rows
 
 
+def _moc_xet(request):
+    """?moc=DA_KL|TOT_NGHIEP (mặc định: mốc kế tiếp của từng SV), ?ngay_xet=YYYY-MM-DD (mặc định hôm nay)."""
+    moc = request.GET.get('moc')
+    return {'moc': moc if moc in ('DA_KL', 'TOT_NGHIEP') else None,
+            'today': cdr_engine.parse_date(request.GET.get('ngay_xet'))}
+
+
 @api_view(['GET'])
 @permission_classes([HumgAccessPolicy])
 def student_cdr_status(request, student_id):
@@ -252,7 +259,7 @@ def student_cdr_status(request, student_id):
     sv = _ap_dung_pham_vi(SinhVien.objects.select_related('nganh', 'khoa'), request.user).filter(id=student_id).first()
     if not sv:
         return Response({'error': 'Sinh viên không tồn tại'}, status=404)
-    data = sv.cdr_status()
+    data = cdr_engine.evaluate_one(sv, **_moc_xet(request))
     data.update({'id': sv.id, 'ma_sv': sv.ma_sv, 'ho_ten': sv.ho_ten, 'da_mien_cdr': sv.da_mien_cdr,
                  'check_dat_ngoai_ngu': data['dat_nn'], 'check_dat_tin_hoc': data['dat_th']})
     return Response(data)
@@ -266,7 +273,7 @@ def bulk_cdr_status(request):
     Lọc SV: khoa_id, nganh_id, khoa_hoc, lop, chuong_trinh, ids, search
     Lọc kết quả: dat_chuan, nhom (DAT/CHUA_DAT/CHUA_THI), nguy_co, muc_do, trang_thai_nn, trang_thai_th, nam_cuoi
     """
-    rows = cdr_engine.evaluate_queryset(_loc_sinh_vien(request))
+    rows = cdr_engine.evaluate_queryset(_loc_sinh_vien(request), **_moc_xet(request))
     for r in rows:
         r['khoa'] = r.get('ten_khoa')
         r['check_dat_ngoai_ngu'] = r['dat_nn']
@@ -302,7 +309,7 @@ def _tong_hop(rows, key_fn):
 @permission_classes([HumgAccessPolicy])
 def cdr_thong_ke(request):
     """Tổng hợp CĐR theo khoa / ngành / lớp / khóa (?nhom_theo=khoa|nganh|lop|khoa_hoc|chuong_trinh)."""
-    rows = _loc_ket_qua(cdr_engine.evaluate_queryset(_loc_sinh_vien(request)), request.GET)
+    rows = _loc_ket_qua(cdr_engine.evaluate_queryset(_loc_sinh_vien(request), **_moc_xet(request)), request.GET)
     keys = {
         'khoa': lambda r: r.get('ten_khoa'),
         'nganh': lambda r: r.get('ten_nganh'),

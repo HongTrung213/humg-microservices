@@ -135,6 +135,25 @@ giao diện ở Gateway. Phần *Lớp bồi dưỡng* cũ vẫn giữ nguyên, 
 đợt có **MSSV = tên đăng nhập** trong danh sách đã đóng tiền; xem nhóm được xếp, so sánh lịch các nhóm, lịch tuần của mình,
 đổi nhóm khi đợt đang mở.
 
+## 4d. Đợt xét chuẩn đầu ra (giao ĐA/KL, công nhận tốt nghiệp)
+
+Theo trả lời khảo sát nghiệp vụ lần 1 (đã hỏi ý kiến chuyên môn), mục A1, A2, E1, E2, E3, G1, G4. Quy tắc chi tiết:
+`docs/QUY_TAC_CHUAN_DAU_RA.md` mục *Xét theo mốc*.
+
+1. **Chuẩn đầu ra → Đợt xét CĐR (ĐA/KL, tốt nghiệp)** → *Tạo đợt xét*: tên, **mốc xét** (nhận ĐA/KL / công nhận tốt nghiệp),
+   **ngày xét**, khóa (vd `K69` hoặc `K69, K70`), khoa / ngành / chương trình / lớp nếu cần, căn cứ (thông báo của Phòng ĐT).
+2. Trang đợt hiện danh sách **tính trực tiếp** (nền vàng): bậc yêu cầu theo mốc (CLC: bậc 3 khi nhận ĐA/KL, bậc 4 khi tốt
+   nghiệp), hình thức đạt, số / ngày QĐ, hạn, phần bảo lưu, chứng chỉ chờ xác thực. Lọc *Đủ / Chưa đủ*, tìm SV, *Xuất Excel*.
+3. **Chốt danh sách**: lưu bản chụp (nền xanh), sau đó chỉ xem, không tính lại. SV đủ điều kiện ở đợt *nhận ĐA/KL* được
+   giữ kết quả đến khi tốt nghiệp (kể cả quá 60 tháng).
+4. **Mở khóa** (chỉ Phòng Đào tạo, Quản trị): bắt buộc lý do + người duyệt; ghi vào *Lịch sử đợt xét*.
+- *Rà soát nhanh điều kiện CĐR* (không lưu) có thêm ô **mốc xét** và **ngày xét**.
+- *Tiêu chí CĐR*: thêm *Bậc tại mốc nhận ĐA/KL*, *Tính kỳ kiểm tra CĐR ngoại ngữ của Trung tâm*, *Chỉ nhận chứng chỉ NN
+  đánh dấu "Dùng cho CT tiên tiến"*. *Danh mục chứng chỉ*: thêm ô *Dùng cho CT tiên tiến* (đã đánh dấu sẵn 12 loại).
+- Quyền: tạo, sửa, chốt = Quản trị, Cán bộ Trung tâm, Phòng Đào tạo; mở khóa = Quản trị, Phòng Đào tạo; cán bộ khoa,
+  CVHT, CTCT-SV chỉ xem (khoa / CVHT chỉ thấy SV trong phạm vi). Cập nhật: `migrate` ở **student-service** (0010, 0011)
+  và **certificate-service** (0008, 0009).
+
 ## 5. Sao lưu – khôi phục
 
 - Docker: `./scripts/backup.sh` (đặt cron 1h30 hằng ngày), khôi phục `./scripts/restore.sh backups/<thời điểm>`.
@@ -144,7 +163,7 @@ giao diện ở Gateway. Phần *Lớp bồi dưỡng* cũ vẫn giữ nguyên, 
 ## 6. Kiểm thử
 
 ```bash
-./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 157 kiểm thử, SQLite trong bộ nhớ
+./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 186 kiểm thử, SQLite trong bộ nhớ
 python tests/integration_test.py --admin admin:MATKHAU --sv MSSV:MATKHAU     # tích hợp trên hệ thống đang chạy
 python tests/perf_test.py --admin admin:MATKHAU --users 20 --rounds 3         # hiệu năng (p50/p95)
 ```

@@ -26,10 +26,18 @@ THONG_KE = {'tong': {'nhom': 'Toàn bộ', 'tong': 2, 'dat_nn': 1, 'dat_th': 2, 
 THONG_KE['nhom'] = [dict(THONG_KE['tong'], nhom='L1')]
 
 
+DOT = {'id': 7, 'ten': 'Giao ĐA/KL HK2', 'ten_loai_moc': 'Xét nhận đồ án / khóa luận', 'ngay_xet': '2026-11-30',
+       'khoa_hoc': 'K69', 'ten_trang_thai': 'Đã chốt', 'nguoi_chot': 'phongdt', 'chot_luc': '2026-12-01T09:30:00'}
+
+
 def fake_get(url, params=None, headers=None, timeout=None):
     m = mock.Mock(status_code=200)
-    m.json.return_value = {'count': 2, 'results': ROWS} if 'bulk-cdr-status' in url else THONG_KE if 'thong-ke' in url else []
+    if 'dot-xet' in url:
+        m.json.return_value = {'dot': DOT, 'nguon': 'chot', 'results': ROWS}
+    else:
+        m.json.return_value = {'count': 2, 'results': ROWS} if 'bulk-cdr-status' in url else THONG_KE if 'thong-ke' in url else []
     fake_get.last_headers = headers
+    fake_get.last_url, fake_get.last_params = url, params
     return m
 
 
@@ -61,8 +69,24 @@ class ReportTests(TestCase):
     def test_xet_tot_nghiep(self):
         r = self.c.get('/api/xet-tot-nghiep/?khoa_hoc=K66').json()
         self.assertEqual((r['tong'], r['du_dieu_kien'], r['chua_du_dieu_kien']), (2, 1, 1))
-        x = self.c.get('/api/xet-tot-nghiep/?khoa_hoc=K66&export=1')
-        self.assertEqual(openpyxl.load_workbook(io.BytesIO(x.content)).sheetnames, ['Du dieu kien CDR', 'Chua du dieu kien'])
+        x = self.c.get('/api/xet-tot-nghiep/?khoa_hoc=K66&export=1&moc=TOT_NGHIEP&ngay_xet=2026-12-31')
+        self.assertEqual((fake_get.last_params['moc'], fake_get.last_params['ngay_xet']), ('TOT_NGHIEP', '2026-12-31'))
+        wb = openpyxl.load_workbook(io.BytesIO(x.content))
+        self.assertEqual(wb.sheetnames, ['Du dieu kien CDR', 'Chua du dieu kien'])
+        header = [c.value for c in wb['Du dieu kien CDR'][1]]
+        for col in ('Chương trình', 'Quy định áp dụng', 'Hình thức đạt NN', 'Số, ngày QĐ công nhận NN', 'Bảo lưu NN',
+                    'Trạng thái hồ sơ', 'Mốc xét', 'Ngày xét'):
+            self.assertIn(col, header)
+
+    def test_xuat_dot_xet(self):
+        x = self.c.get('/api/xet-cdr/dot/7/')
+        self.assertTrue(fake_get.last_url.endswith('cdr/dot-xet/7/ket-qua/'))
+        wb = openpyxl.load_workbook(io.BytesIO(x.content))
+        self.assertEqual(wb.sheetnames, ['Thong tin dot', 'Du dieu kien CDR', 'Chua du dieu kien'])
+        info = {r[0].value: r[1].value for r in wb['Thong tin dot'].iter_rows(min_row=2)}
+        self.assertEqual(info['Tên đợt'], 'Giao ĐA/KL HK2')
+        self.assertIn('Bản chụp', info['Dữ liệu'])
+        self.assertEqual(wb['Du dieu kien CDR']['B2'].value, '2121050001')
 
     def test_thong_ke_theo_nhom_va_excel(self):
         r = self.c.get('/api/thong-ke-theo-nhom/?nhom_theo=lop').json()

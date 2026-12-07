@@ -14,6 +14,14 @@ Căn cứ QĐ 1164/QĐ-MĐC (2021), QĐ 2323/QĐ-MĐC (09/10/2025), QĐ 1763/QĐ
 - Chương trình tiên tiến: so ngưỡng điểm theo loại chứng chỉ (IELTS 5.5, TOEIC 660, TOEFL ITP 550, iBT 65).
 - Ngành Ngôn ngữ Anh / Trung Quốc: bậc 5 của ngoại ngữ ngành đào tạo (kỳ kiểm tra của Trung tâm là tiếng Anh).
 
+Theo trả lời khảo sát nghiệp vụ lần 1 (12/2026, đã hỏi ý kiến chuyên môn):
+- Xét theo MỐC: K69 trở đi có mốc nhận ĐA/KL và mốc công nhận tốt nghiệp; K68 trở về trước chỉ có mốc tốt nghiệp.
+  Tiêu chí có thể đặt bậc riêng tại mốc ĐA/KL (CLC: bậc 3 khi nhận ĐA/KL, bậc 4 khi tốt nghiệp).
+- Hiệu lực xét tại ngày xét của mốc. Đã được công nhận đạt tại mốc ĐA/KL (đợt xét đã chốt) thì giữ đến khi
+  tốt nghiệp, kể cả khi quá 60 tháng (trừ khi mốc tốt nghiệp yêu cầu bậc cao hơn – CLC).
+- CT tiên tiến: chỉ nhận chứng chỉ trong danh sách "tương đương" (cờ dung_cho_tien_tien ở danh mục),
+  không tính kỳ kiểm tra của Trung tâm (cấu hình ở tiêu chí).
+
 Dữ liệu thi, chứng chỉ thuộc service khác -> lấy qua API (token dịch vụ), tính trong bộ nhớ.
 """
 import math
@@ -127,24 +135,49 @@ def load_shared(ttl=60):
     danh_muc = _cached('danhmuc', lambda: {d.get('id'): d for d in _get_json(CERT_API + 'danhmuc/')}, ttl)
     tieu_chi = list(TieuChiCDR.objects.filter(is_active=True).values(
         'id', 'ten', 'chuong_trinh', 'loai_nganh', 'nganh_id', 'khoa_tu', 'khoa_den',
-        'bac_ngoai_ngu', 'yeu_cau_tin_hoc', 'hieu_luc_thang', 'ghi_chu', 'ngon_ngu_yeu_cau', 'nguong_chung_chi'))
+        'bac_ngoai_ngu', 'bac_ngoai_ngu_moc_dakl', 'tinh_ky_thi_trung_tam', 'chi_chung_chi_tien_tien',
+        'yeu_cau_tin_hoc', 'hieu_luc_thang', 'ghi_chu', 'ngon_ngu_yeu_cau', 'nguong_chung_chi'))
     cfg = CauHinhCanhBao.get()
     return {'dots': dots, 'danh_muc': danh_muc, 'tieu_chi': tieu_chi, 'cfg': cfg}
 
 
 def load_records(sinh_vien_id=None, ttl=30):
-    """Lịch sử thi + chứng chỉ, nhóm theo sinh_vien_id."""
+    """Lịch sử thi + chứng chỉ + bảo lưu điểm, nhóm theo sinh_vien_id."""
     params = {'sinh_vien_id': sinh_vien_id} if sinh_vien_id else None
     key = f'records:{sinh_vien_id or "all"}'
 
     def _load():
-        exams, certs = {}, {}
+        exams, certs, bao_luu = {}, {}, {}
         for e in _get_json(EXAM_API + 'lichsuthi/', params, timeout=60):
             exams.setdefault(e.get('sinh_vien_id'), []).append(e)
         for c in _get_json(CERT_API + 'chungchi/', params, timeout=60):
             certs.setdefault(c.get('sinh_vien_id'), []).append(c)
-        return exams, certs
+        for b in _get_json(EXAM_API + 'baoluudiem/', params, timeout=60):
+            bao_luu.setdefault(b.get('sinh_vien_id'), []).append(b)
+        return exams, certs, bao_luu
     return _cached(key, _load, ttl)
+
+
+def ket_qua_moc_map(sinh_vien_ids=None):
+    """Kết quả đã được công nhận ĐẠT tại mốc nhận ĐA/KL (đợt xét đã chốt), lấy đợt chốt gần nhất của mỗi SV."""
+    from .models import DotXetCDR, KetQuaXetCDR
+    qs = KetQuaXetCDR.objects.filter(dot__trang_thai=DotXetCDR.DA_CHOT, dot__loai_moc='DA_KL', dat_cdr=True,
+                                     sinh_vien__isnull=False).select_related('dot').order_by('dot__chot_luc', 'id')
+    if sinh_vien_ids is not None:
+        ids = list(sinh_vien_ids)
+        if len(ids) <= 500:              # danh sách lớn: tải hết (số SV đã chốt ít hơn nhiều), tránh giới hạn tham số SQL
+            qs = qs.filter(sinh_vien_id__in=ids)
+    out = {}
+    for kq in qs:
+        d = kq.du_lieu or {}
+        out[kq.sinh_vien_id] = {
+            'dot_id': kq.dot_id, 'ten_dot': kq.dot.ten,
+            'ngay_chot': kq.dot.chot_luc.date().isoformat() if kq.dot.chot_luc else '',
+            'dat_nn': kq.dat_nn, 'dat_th': kq.dat_th,
+            'nguon_nn': d.get('nguon_nn') or '', 'nguon_th': d.get('nguon_th') or '',
+            'bac_yeu_cau_ngoai_ngu': d.get('bac_yeu_cau_ngoai_ngu') or 0,
+        }
+    return out
 
 
 # ------------------------------------------------------------------ tiêu chí
@@ -187,6 +220,10 @@ def chon_tieu_chi(sv, tieu_chi=None):
 
 
 # ------------------------------------------------------------------ đánh giá
+MOC_LABEL = {'DA_KL': 'Trước khi nhận ĐA/KL', 'TOT_NGHIEP': 'Trước khi công nhận tốt nghiệp'}
+MOC_TEN = {'DA_KL': 'Xét nhận ĐA/KL', 'TOT_NGHIEP': 'Xét công nhận tốt nghiệp'}
+
+
 def _ngay_hieu_luc_thi(exam, dots):
     dot = dots.get(exam.get('dot_thi')) or {}
     return (parse_date(dot.get('ngay_qd_cong_nhan')) or parse_date(dot.get('ngay_ket_thuc'))
@@ -201,20 +238,31 @@ def _vang(exam):
     return 'vang thi' in _bo_dau(exam.get('xep_loai'))
 
 
+def _qd_text(so, ngay):
+    ngay = parse_date(ngay)
+    parts = [str(so).strip()] if so else []
+    if ngay:
+        parts.append(ngay.strftime('%d/%m/%Y'))
+    return ', '.join(parts)
+
+
 def _danh_gia_mon(mon, loai_cc, bac_yeu_cau, exams, certs, dots, danh_muc, hieu_luc, today, tc=None, khoa=None):
-    """Trả (trang_thai, nguon, han, so_lan_thi, so_lan_truot, co_cc_cho_duyet)."""
+    """Đánh giá một môn. Trả dict: trang_thai, nguon, han, hinh_thuc, qd, so_lan_thi, so_lan_truot, cc_cho_duyet."""
     tc = tc or {}
     ngon_ngu = tc.get('ngon_ngu_yeu_cau') or ''
     nguong = tc.get('nguong_chung_chi') or {}
+    tinh_ky_thi = not (mon == 'CDR_NGOAI_NGU' and tc.get('tinh_ky_thi_trung_tam') is False)
+    chi_cc_tien_tien = loai_cc == 'NGOAI_NGU' and bool(tc.get('chi_chung_chi_tien_tien'))
     hop_le, het_han = [], []
     so_lan_thi = so_lan_truot = 0
     for e in exams:
         if e.get('mon_thi') != mon or not _co_diem(e):
             continue
-        if (dots.get(e.get('dot_thi')) or {}).get('thi_thu'):
+        dot = dots.get(e.get('dot_thi')) or {}
+        if dot.get('thi_thu'):
             continue                     # thi thử không tính chuẩn đầu ra
-        if _vang(e):
-            continue
+        if _vang(e) or not tinh_ky_thi:
+            continue                     # CT tiên tiến: không tính kỳ kiểm tra của Trung tâm
         so_lan_thi += 1
         if not e.get('ket_qua_dat'):
             so_lan_truot += 1
@@ -226,9 +274,10 @@ def _danh_gia_mon(mon, loai_cc, bac_yeu_cau, exams, certs, dots, danh_muc, hieu_
             continue                     # đạt bậc thấp hơn yêu cầu của ngành/chương trình
         goc = _ngay_hieu_luc_thi(e, dots)
         han = add_months(goc, hieu_luc) if goc else None
-        dot = dots.get(e.get('dot_thi')) or {}
         nguon = f"Kỳ kiểm tra {dot.get('ten_dot') or ''}".strip() + (f" ({e.get('diem_tong'):g} điểm)" if e.get('diem_tong') is not None else '')
-        (hop_le if (han is None or han >= today) else het_han).append((han, nguon))
+        item = {'han': han, 'nguon': nguon, 'hinh_thuc': 'Kỳ kiểm tra của Trung tâm',
+                'qd': _qd_text(dot.get('so_qd_cong_nhan'), dot.get('ngay_qd_cong_nhan'))}
+        (hop_le if (han is None or han >= today) else het_han).append(item)
 
     co_cc_cho_duyet = False
     for c in certs:
@@ -254,6 +303,8 @@ def _danh_gia_mon(mon, loai_cc, bac_yeu_cau, exams, certs, dots, danh_muc, hieu_
         if loai_cc == 'NGOAI_NGU':
             if ngon_ngu and (dm.get('ngon_ngu') or 'Anh') != ngon_ngu:
                 continue
+            if chi_cc_tien_tien and not dm.get('dung_cho_tien_tien'):
+                continue                 # CT tiên tiến: chỉ chứng chỉ trong danh sách tương đương
             nhom = dm.get('nhom') or ''
             if nguong and nhom in nguong and c.get('diem_so') not in (None, ''):
                 if float(c['diem_so']) < float(nguong[nhom]):
@@ -264,41 +315,94 @@ def _danh_gia_mon(mon, loai_cc, bac_yeu_cau, exams, certs, dots, danh_muc, hieu_
             parse_date(c.get('ngay_het_han')) or add_months(parse_date(c.get('ngay_cap')), hieu_luc))
         nguon = f"Chứng chỉ {dm.get('ten_danh_muc') or ''}".strip() + (
             f" ({c['diem_so']:g})" if isinstance(c.get('diem_so'), (int, float)) and c.get('diem_so') else '')
-        (hop_le if (han is None or han >= today) else het_han).append((han, nguon))
+        item = {'han': han, 'nguon': nguon, 'hinh_thuc': 'Văn bằng' if dm.get('vo_thoi_han') else 'Chứng chỉ',
+                'qd': _qd_text(c.get('so_qd_cong_nhan'), c.get('ngay_qd_cong_nhan'))}
+        (hop_le if (han is None or han >= today) else het_han).append(item)
 
+    kq = {'so_lan_thi': so_lan_thi, 'so_lan_truot': so_lan_truot, 'cc_cho_duyet': co_cc_cho_duyet,
+          'nguon': '', 'han': None, 'hinh_thuc': '', 'qd': ''}
     if hop_le:
-        han, nguon = max(hop_le, key=lambda x: x[0] or date.max)
-        return 'DAT', nguon, han, so_lan_thi, so_lan_truot, co_cc_cho_duyet
-    if het_han:
-        han, nguon = max(het_han, key=lambda x: x[0] or date.min)
-        return 'HET_HAN', nguon, han, so_lan_thi, so_lan_truot, co_cc_cho_duyet
-    if so_lan_thi:
-        return 'CHUA_DAT', '', None, so_lan_thi, so_lan_truot, co_cc_cho_duyet
-    return 'CHUA_THI', '', None, so_lan_thi, so_lan_truot, co_cc_cho_duyet
+        kq.update(max(hop_le, key=lambda x: x['han'] or date.max), trang_thai='DAT')
+    elif het_han:
+        kq.update(max(het_han, key=lambda x: x['han'] or date.min), trang_thai='HET_HAN')
+    else:
+        kq['trang_thai'] = 'CHUA_DAT' if so_lan_thi else 'CHUA_THI'
+    return kq
 
 
-def evaluate(sv, exams, certs, shared, today=None):
-    """sv: dict (values) hoặc model SinhVien."""
+def xac_dinh_moc(khoa, moc=None, ket_qua_moc=None):
+    """Mốc xét: K68 trở về trước chỉ có mốc tốt nghiệp. K69 trở đi: theo yêu cầu, mặc định là mốc kế tiếp
+    (chưa được công nhận đạt tại mốc ĐA/KL -> DA_KL; đã công nhận -> TOT_NGHIEP)."""
+    if not khoa:
+        return ''
+    if khoa < 69:
+        return 'TOT_NGHIEP'
+    if moc in MOC_LABEL:
+        return moc
+    return 'TOT_NGHIEP' if ket_qua_moc else 'DA_KL'
+
+
+def _bao_luu_text(records, loai, today):
+    out = []
+    for b in records or []:
+        if b.get('loai') != loai or (b.get('trang_thai') or 'ACTIVE') != 'ACTIVE':
+            continue
+        han = parse_date(b.get('ngay_het_han'))
+        if han and han < today:
+            continue
+        phan = (b.get('danh_sach_phan') or '').strip() or 'Có phần bảo lưu'
+        out.append(phan + (f" (đến {han.strftime('%d/%m/%Y')})" if han else ''))
+    return '; '.join(out)
+
+
+def evaluate(sv, exams, certs, shared, today=None, moc=None, ket_qua_moc=None, bao_luu=None):
+    """sv: dict (values) hoặc model SinhVien. moc: 'DA_KL' | 'TOT_NGHIEP' | None (mốc kế tiếp của SV).
+    ket_qua_moc: kết quả đã công nhận đạt tại mốc ĐA/KL (ket_qua_moc_map). today: ngày xét."""
     today = today or date.today()
     tc = chon_tieu_chi(sv, shared['tieu_chi'])
     cfg = shared['cfg']
     hieu_luc = tc.get('hieu_luc_thang') or 60
+    khoa = so_khoa(_sv_attr(sv, 'khoa_hoc'))
+    moc = xac_dinh_moc(khoa, moc, ket_qua_moc)
     bac = tc.get('bac_ngoai_ngu') or 3
+    if moc == 'DA_KL' and tc.get('bac_ngoai_ngu_moc_dakl'):
+        bac = tc['bac_ngoai_ngu_moc_dakl']
 
     mien_ca_hai = bool(_sv_attr(sv, 'da_mien_cdr'))
-    khoa = so_khoa(_sv_attr(sv, 'khoa_hoc'))
     nn = _danh_gia_mon('CDR_NGOAI_NGU', 'NGOAI_NGU', bac, exams, certs, shared['dots'], shared['danh_muc'], hieu_luc,
                        today, tc, khoa)
     th = _danh_gia_mon('CDR_TIN_HOC', 'TIN_HOC', 0, exams, certs, shared['dots'], shared['danh_muc'], hieu_luc,
                        today, tc, khoa)
-    tt_nn, nguon_nn, han_nn = nn[0], nn[1], nn[2]
-    tt_th, nguon_th, han_th = th[0], th[1], th[2]
+
+    # E1: đã công nhận đạt tại mốc ĐA/KL thì giữ đến khi tốt nghiệp (kể cả quá 60 tháng);
+    # riêng NN chỉ giữ khi mốc tốt nghiệp không đòi bậc cao hơn (CLC: bậc 4 xét riêng).
+    giu_nn = giu_th = False
+    if moc == 'TOT_NGHIEP' and ket_qua_moc:
+        nhan = f"Đạt tại mốc nhận ĐA/KL ({ket_qua_moc.get('ten_dot') or ''}"
+        if ket_qua_moc.get('ngay_chot'):
+            nhan += f", chốt {parse_date(ket_qua_moc['ngay_chot']).strftime('%d/%m/%Y')}"
+        nhan += ')'
+        if nn['trang_thai'] != 'DAT' and ket_qua_moc.get('dat_nn') and int(ket_qua_moc.get('bac_yeu_cau_ngoai_ngu') or 0) >= bac:
+            giu_nn = True
+            nn.update(trang_thai='DAT', han=None, hinh_thuc='Giữ kết quả tại mốc ĐA/KL', qd='',
+                      nguon=f"{nhan}: {ket_qua_moc.get('nguon_nn') or ''}".rstrip(': '))
+        if th['trang_thai'] != 'DAT' and ket_qua_moc.get('dat_th'):
+            giu_th = True
+            th.update(trang_thai='DAT', han=None, hinh_thuc='Giữ kết quả tại mốc ĐA/KL', qd='',
+                      nguon=f"{nhan}: {ket_qua_moc.get('nguon_th') or ''}".rstrip(': '))
+
+    tt_nn, nguon_nn, han_nn = nn['trang_thai'], nn['nguon'], nn['han']
+    tt_th, nguon_th, han_th = th['trang_thai'], th['nguon'], th['han']
+    ht_nn, qd_nn, ht_th, qd_th = nn['hinh_thuc'], nn['qd'], th['hinh_thuc'], th['qd']
     if mien_ca_hai or _sv_attr(sv, 'mien_ngoai_ngu'):
         tt_nn, nguon_nn, han_nn = 'MIEN', _sv_attr(sv, 'ly_do_mien') or 'Được miễn', None
+        ht_nn, qd_nn, giu_nn = 'Miễn', _sv_attr(sv, 'so_qd_mien') or '', False
     if mien_ca_hai or _sv_attr(sv, 'mien_tin_hoc'):
         tt_th, nguon_th, han_th = 'MIEN', _sv_attr(sv, 'ly_do_mien') or 'Được miễn', None
+        ht_th, qd_th, giu_th = 'Miễn', _sv_attr(sv, 'so_qd_mien') or '', False
     elif not tc.get('yeu_cau_tin_hoc', True):
         tt_th, nguon_th, han_th = 'KHONG_YEU_CAU', 'Đối tượng không yêu cầu chuẩn CNTT', None
+        ht_th, qd_th, giu_th = 'Không yêu cầu', '', False
 
     dat_nn, dat_th = tt_nn in DAT_STATES, tt_th in DAT_STATES
 
@@ -320,7 +424,8 @@ def evaluate(sv, exams, certs, shared, today=None):
 
     ly_do, muc_do = [], 0      # 1 thấp, 2 trung bình, 3 cao
     ten_mon = {'nn': 'ngoại ngữ', 'th': 'CNTT'}
-    for key, tt, so_thi, so_truot, han in (('nn', tt_nn, nn[3], nn[4], han_nn), ('th', tt_th, th[3], th[4], han_th)):
+    for key, tt, so_thi, so_truot, han in (('nn', tt_nn, nn['so_lan_thi'], nn['so_lan_truot'], han_nn),
+                                           ('th', tt_th, th['so_lan_thi'], th['so_lan_truot'], han_th)):
         if tt in DAT_STATES:
             if tt == 'DAT' and han and add_months(today, cfg.thang_sap_het_han) >= han:
                 ly_do.append(f"Kết quả CĐR {ten_mon[key]} hết hạn ngày {han.strftime('%d/%m/%Y')}")
@@ -340,19 +445,36 @@ def evaluate(sv, exams, certs, shared, today=None):
         muc_do = 3
 
     # QĐ 2323 Điều 2: từ K69 phải đạt CĐR trước khi nhận Đồ án/Khóa luận; K68 trở về trước: trước khi công nhận tốt nghiệp (QĐ 1164 Đ2)
-    moc_cdr = 'Trước khi nhận ĐA/KL' if (khoa and khoa >= 69) else ('Trước khi công nhận tốt nghiệp' if khoa else '')
+    if khoa and khoa >= 69:
+        quy_dinh = 'QĐ 2323/2025 Điều 2: đạt trước khi nhận ĐA/KL; CLC bậc 4 khi công nhận tốt nghiệp'
+    elif khoa:
+        quy_dinh = 'QĐ 1164/2021 Điều 2: đạt trước khi công nhận tốt nghiệp'
+    else:
+        quy_dinh = ''
+    ho_so = [txt for flag, txt in ((nn['cc_cho_duyet'], 'Chứng chỉ NN chờ xác thực'),
+                                   (th['cc_cho_duyet'], 'Chứng chỉ CNTT chờ xác thực')) if flag]
     return {
         'bac_yeu_cau_ngoai_ngu': bac,
-        'moc_cdr': moc_cdr,
+        'bac_tot_nghiep': tc.get('bac_ngoai_ngu') or 3,      # bậc phải có khi công nhận tốt nghiệp (CLC: 4)
+        'moc': moc,
+        'moc_cdr': MOC_LABEL.get(moc, ''),
+        'moc_ten': MOC_TEN.get(moc, ''),
+        'ngay_xet': today.isoformat(),
+        'quy_dinh_ap_dung': quy_dinh,
         'yeu_cau_tin_hoc': tc.get('yeu_cau_tin_hoc', True),
         'hieu_luc_thang': hieu_luc,
         'tieu_chi': tc.get('ten'),
         'trang_thai_nn': tt_nn, 'trang_thai_nn_label': TRANG_THAI_LABEL[tt_nn],
         'nguon_nn': nguon_nn, 'han_nn': han_nn.isoformat() if han_nn else None,
-        'so_lan_thi_nn': nn[3], 'so_lan_truot_nn': nn[4], 'cc_nn_cho_duyet': nn[5],
+        'hinh_thuc_nn': ht_nn, 'qd_nn': qd_nn, 'giu_ket_qua_moc_nn': giu_nn,
+        'so_lan_thi_nn': nn['so_lan_thi'], 'so_lan_truot_nn': nn['so_lan_truot'], 'cc_nn_cho_duyet': nn['cc_cho_duyet'],
+        'bao_luu_nn': _bao_luu_text(bao_luu, 'NN', today),
         'trang_thai_th': tt_th, 'trang_thai_th_label': TRANG_THAI_LABEL[tt_th],
         'nguon_th': nguon_th, 'han_th': han_th.isoformat() if han_th else None,
-        'so_lan_thi_th': th[3], 'so_lan_truot_th': th[4], 'cc_th_cho_duyet': th[5],
+        'hinh_thuc_th': ht_th, 'qd_th': qd_th, 'giu_ket_qua_moc_th': giu_th,
+        'so_lan_thi_th': th['so_lan_thi'], 'so_lan_truot_th': th['so_lan_truot'], 'cc_th_cho_duyet': th['cc_cho_duyet'],
+        'bao_luu_th': _bao_luu_text(bao_luu, 'TH', today),
+        'ho_so_cho': '; '.join(ho_so),
         'dat_nn': dat_nn, 'dat_th': dat_th, 'dat_chuan_dau_ra': dat_nn and dat_th,
         'nhom': nhom,
         'nam_thu': nam_thu, 'nam_cuoi': nam_cuoi,
@@ -361,28 +483,32 @@ def evaluate(sv, exams, certs, shared, today=None):
     }
 
 
-def evaluate_one(sv, today=None):
+def evaluate_one(sv, today=None, moc=None):
     shared = load_shared()
-    exams, certs = load_records(sv.id)
-    return evaluate(sv, exams.get(sv.id, []), certs.get(sv.id, []), shared, today)
+    exams, certs, bao_luu = load_records(sv.id)
+    return evaluate(sv, exams.get(sv.id, []), certs.get(sv.id, []), shared, today, moc,
+                    ket_qua_moc_map([sv.id]).get(sv.id), bao_luu.get(sv.id, []))
 
 
 SV_FIELDS = ('id', 'ma_sv', 'ho_ten', 'email_truong', 'email_ca_nhan', 'so_dien_thoai', 'lop', 'khoa_id',
              'khoa__ten_khoa', 'nganh_id', 'nganh__ten_nganh', 'nganh__loai_nganh', 'nganh__thoi_gian_dao_tao_nam',
              'khoa_hoc', 'nam_nhap_hoc', 'chuong_trinh', 'he_dao_tao', 'da_mien_cdr', 'mien_ngoai_ngu',
-             'mien_tin_hoc', 'ly_do_mien')
+             'mien_tin_hoc', 'ly_do_mien', 'so_qd_mien')
 
 
-def evaluate_queryset(qs, today=None):
-    """Đánh giá nhiều sinh viên: tải dữ liệu thi + chứng chỉ một lần."""
+def evaluate_queryset(qs, today=None, moc=None):
+    """Đánh giá nhiều sinh viên: tải dữ liệu thi + chứng chỉ + bảo lưu một lần."""
     shared = load_shared()
-    exams, certs = load_records()
+    exams, certs, bao_luu = load_records()
+    values = list(qs.values(*SV_FIELDS))
+    giu = ket_qua_moc_map([v['id'] for v in values]) if values else {}
     rows = []
-    for v in qs.values(*SV_FIELDS):
+    for v in values:
         v['ten_khoa'] = v.pop('khoa__ten_khoa')
         v['ten_nganh'] = v.pop('nganh__ten_nganh')
         v['loai_nganh'] = v.pop('nganh__loai_nganh')
         v['thoi_gian_dao_tao_nam'] = v.pop('nganh__thoi_gian_dao_tao_nam')
-        v.update(evaluate(v, exams.get(v['id'], []), certs.get(v['id'], []), shared, today))
+        v.update(evaluate(v, exams.get(v['id'], []), certs.get(v['id'], []), shared, today, moc,
+                          giu.get(v['id']), bao_luu.get(v['id'], [])))
         rows.append(v)
     return rows

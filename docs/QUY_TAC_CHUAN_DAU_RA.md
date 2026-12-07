@@ -10,20 +10,32 @@ Mỗi SV nhận tiêu chí khớp nhất: **ngành** > **loại ngành** > **ch�
 | Đối tượng | Yêu cầu | Căn cứ |
 |---|---|---|
 | Đại trà | Bậc 3 | QĐ 2323 (sửa Đ2.1) |
-| Chất lượng cao | Bậc 4 | QĐ 2323 (Đ2, khoản 3) |
-| Tiên tiến | Bậc 4; IELTS 5.5 / TOEIC L&R 660 / TOEFL ITP 550 / iBT 65 so theo **điểm chứng chỉ** (`nguong_chung_chi`); chứng chỉ khác nhận nếu bậc quy đổi ≥ 4; kỳ kiểm tra của Trung tâm chỉ tính khi Xếp loại ghi bậc ≥ 4 (đang hỏi bên nghiệp vụ – câu A2) | QĐ 2323 (Đ2, khoản 3) |
+| Chất lượng cao | **Bậc 3 khi nhận ĐA/KL** (K69 trở đi), **bậc 4 khi công nhận tốt nghiệp** (mọi khóa) – ô *Bậc tại mốc nhận ĐA/KL* | QĐ 2323 (Đ2.1, Đ2 khoản 3); khảo sát A1, E1 |
+| Tiên tiến | Bậc 4. Chỉ nhận chứng chỉ **trong danh sách tương đương** (cờ *Dùng cho CT tiên tiến* ở danh mục: IELTS, LanguageCert Academic, OTE, VEPT, TOEIC 4 kỹ năng, TOEFL ITP / iBT, APTIS, PEIC, PTE Academic, VSTEP, Cambridge); IELTS 5.5 / TOEIC L&R 660 / TOEFL ITP 550 / iBT 65 so theo **điểm chứng chỉ**; loại khác phải đạt bậc 4 (VEPT tối đa bậc 3 nên không đủ). **Không tính kỳ kiểm tra của Trung tâm** | QĐ 2323 (Đ2, khoản 3); khảo sát A2 |
 | Ngôn ngữ Anh / Ngôn ngữ Trung Quốc | Bậc 5 **ngoại ngữ của ngành** (`ngon_ngu_yeu_cau` = Anh / Trung) | QĐ 2323 (bổ sung Đ2.4) |
 | CNTT (mọi ngành) | Chuẩn kỹ năng CNTT cơ bản (TT 03/2014) | QĐ 2323 (sửa CNTT Đ2.1) |
 
 Ngành thông thường: chứng chỉ tiếng Nhật, Hàn, Trung… đạt bậc cũng được công nhận (QĐ 1164 Đ5.2, Phụ lục 2, 3).
 
-**Mốc phải đạt** (`moc_cdr`): từ K69 – trước khi nhận Đồ án/Khóa luận; K68 trở về trước – trước khi công nhận
-tốt nghiệp (QĐ 2323 Điều 2; QĐ 1164 Đ2.2). Hiển thị ở màn *Xét điều kiện CĐR* và file xuất.
+## Xét theo mốc (khảo sát A1, E1, E2 – đã hỏi ý kiến chuyên môn)
+- **Mốc**: K69 trở đi có 2 mốc – *nhận ĐA/KL* và *công nhận tốt nghiệp*; K68 trở về trước chỉ có mốc *công nhận tốt nghiệp*
+  (QĐ 2323 Điều 2; QĐ 1164 Đ2.2). Rà soát thường ngày dùng **mốc kế tiếp** của từng SV: K69 chưa được công nhận đạt
+  tại mốc ĐA/KL → mốc ĐA/KL; đã công nhận → mốc tốt nghiệp. Màn *Rà soát nhanh* và *Đợt xét* chọn được mốc + ngày xét.
+- **Hiệu lực xét tại ngày xét** của mốc (không phải hôm nay) – kết quả, chứng chỉ phải còn hạn tại ngày đó.
+- **Giữ kết quả tại mốc**: SV đủ điều kiện trong một *đợt xét nhận ĐA/KL* **đã chốt** được giữ kết quả đến khi công nhận
+  tốt nghiệp, kể cả khi đã quá 60 tháng (hình thức đạt ghi "Giữ kết quả tại mốc ĐA/KL"). Ngoại ngữ chỉ giữ khi mốc tốt
+  nghiệp không đòi bậc cao hơn – CLC phải có bậc 4 còn hiệu lực khi xét tốt nghiệp. Mở khóa đợt thì tạm thôi giữ.
+- **Đợt xét** (Phòng Đào tạo / cán bộ Trung tâm tạo theo thông báo): rà soát trực tiếp → **chốt** = lưu bản chụp từng SV,
+  sau đó chỉ xem; mở khóa chỉ Phòng Đào tạo / Quản trị, bắt buộc lý do + người duyệt; lịch sử lưu người, thời điểm, số đạt.
+- **File xuất** (khảo sát E3): chương trình, tiêu chí, quy định áp dụng, mốc, ngày xét, bậc yêu cầu, hình thức đạt,
+  nguồn, số / ngày QĐ công nhận, hạn, phần bảo lưu còn hạn, trạng thái hồ sơ (chứng chỉ chờ xác thực).
+  Chưa có cột *khóa gốc* (khảo sát A5 – làm ở đợt sau).
 
 ## Đạt ngoại ngữ / CNTT khi có một trong
 - **Kỳ kiểm tra CĐR của Trung tâm**: điểm tổng ≥ điểm đạt. Điểm đạt do **Hội đồng kiểm tra quyết định mỗi kỳ**
   (QĐ 1164 Đ6.5, QĐ 2323 Đ6.5) – nhập ở ô *Điểm đạt* của đợt; bỏ trống dùng mặc định NN 90, CNTT 50.
-  Kỳ kiểm tra NN được công nhận **bậc 3**, trừ khi cột Xếp loại ghi "Bậc 4/5…". Chỉ tính cho ngành yêu cầu tiếng Anh.
+  Kỳ kiểm tra NN được công nhận **bậc 3**, trừ khi cột Xếp loại ghi "Bậc 4/5…". Chỉ tính cho ngành yêu cầu tiếng Anh
+  và khi tiêu chí bật *Tính kỳ kiểm tra CĐR ngoại ngữ của Trung tâm* (CT tiên tiến: tắt).
   Đợt **thi thử** và thi **TĐNN đầu vào** không tính. Vắng thi không tính lượt.
 - **Chứng chỉ** đã được Trung tâm **xác thực** và công nhận (xem dưới), đúng ngôn ngữ, bậc / điểm ≥ yêu cầu.
 - **Miễn** (miễn NN / CNTT / cả hai, ghi lý do + số QĐ trên hồ sơ SV). Lý do theo quy định: bằng ĐH/CĐ Ngôn ngữ Anh,
@@ -53,13 +65,15 @@ tốt nghiệp (QĐ 2323 Điều 2; QĐ 1164 Đ2.2). Hiển thị ở màn *Xét
   văn bằng: không thời hạn.
 - Quá hạn → trạng thái "Đạt nhưng đã hết hạn" (không tính đạt).
 
-## Chưa cài đặt (chờ xác nhận nghiệp vụ)
-- Bảo lưu phần thi đạt (NN ≤ 24 tháng, CNTT ≤ 12 tháng, không bị điểm liệt).
+## Chưa cài đặt (theo thứ tự đợt làm trong file đối chiếu khảo sát lần 1)
+- Bảo lưu phần thi đạt tự động (NN ≤ 24 tháng, CNTT ≤ 12 tháng, tính từ **ngày thi** phần đó, không bị điểm liệt) –
+  hiện file xuất mới hiển thị bảo lưu nhập tay còn hạn.
 - Điểm liệt từng phần bài thi CNTT (Hội đồng quyết định – QĐ 1164 CNTT Đ5.5).
 - Miễn học và chuyển điểm học phần (Phụ lục 1a, 1b, phụ lục tin học – QĐ 1763 mục I.1, II.1).
 - Số / ngày QĐ Hiệu trưởng công nhận chứng chỉ (QĐ 1763 Đ8.1c).
 - Ngày dừng 31/12/2027 cho chứng chỉ theo TT 23/2021, TT 18/2021 (QĐ 1763 Đ8.2b).
 - Quy định cho khóa tuyển sinh 2026 trở đi (TT 56/2026, Khung năng lực số TT 02/2025) – hiện áp dụng như K69–K70.
+- Xét theo khóa tuyển sinh gốc, trạng thái học (thôi học / xóa tên) – khảo sát A5, A6.
 
 ## Nhóm sinh viên
 Đã đạt (cả hai) · Đã thi, chưa đạt (có lượt trượt hoặc hết hạn) · Chưa thi.

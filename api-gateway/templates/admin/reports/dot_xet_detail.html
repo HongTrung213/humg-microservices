@@ -1,0 +1,132 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ dot.ten }} – Đợt xét CĐR{% endblock %}
+{% block page_title %}<i class="fas fa-clipboard-check"></i>{{ dot.ten }}{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'dot_xet_list' %}">Đợt xét CĐR</a></li><li class="breadcrumb-item active" aria-current="page">{{ dot.ten|truncatechars:40 }}</li>{% endblock %}
+{% block page_actions %}
+<a href="{% url 'dot_xet_export' dot.id %}" class="btn btn-outline-primary"><i class="fa-solid fa-file-excel"></i> Xuất Excel</a>
+{% if not da_chot and co_quyen_xet_cdr %}
+<button class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#suaDotModal"><i class="feather-edit"></i> Sửa</button>
+<form method="post" action="{% url 'dot_xet_chot' dot.id %}" class="d-inline" onsubmit="return confirm('Chốt danh sách {{ tong }} sinh viên? Sau khi chốt, đợt chỉ xem và kết quả không tính lại.')">{% csrf_token %}
+    <button class="btn btn-primary" type="submit" {% if not tong %}disabled{% endif %}><i class="fas fa-lock"></i> Chốt danh sách</button></form>
+{% endif %}
+{% if da_chot and co_quyen_mo_khoa %}
+<button class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#moKhoaModal"><i class="fas fa-lock-open"></i> Mở khóa</button>
+{% endif %}
+{% endblock %}
+{% block content %}
+<div class="dx-info card">
+    <div class="card-body">
+        <div class="dx-info-grid">
+            <div><span>Mốc xét</span><strong>{{ dot.ten_loai_moc }}</strong></div>
+            <div><span>Ngày xét</span><strong>{{ dot.ngay_xet|date:"d/m/Y" }}</strong></div>
+            <div><span>Đối tượng</span><strong>{{ dot.khoa_hoc|default:"Mọi khóa" }}{% if dot.ten_khoa %} · {{ dot.ten_khoa }}{% endif %}{% if dot.ten_nganh %} · {{ dot.ten_nganh }}{% endif %}{% if dot.chuong_trinh %} · {% for c, l in chuong_trinh_choices %}{% if c == dot.chuong_trinh %}{{ l }}{% endif %}{% endfor %}{% endif %}{% if dot.lop %} · Lớp {{ dot.lop }}{% endif %}</strong></div>
+            <div><span>Trạng thái</span><strong>{% if da_chot %}<span class="badge-status badge-success"><i class="fas fa-lock"></i> Đã chốt</span>{% else %}<span class="badge-status badge-warning">Đang rà soát</span>{% endif %}</strong></div>
+            {% if dot.can_cu %}<div><span>Căn cứ</span><strong>{{ dot.can_cu }}</strong></div>{% endif %}
+            {% if da_chot %}<div><span>Người chốt</span><strong>{{ dot.nguoi_chot }} · {{ dot.chot_luc|date:"d/m/Y H:i" }}</strong></div>{% endif %}
+        </div>
+        {% if dot.ghi_chu %}<p class="small text-muted mb-0 mt-2">{{ dot.ghi_chu|linebreaksbr }}</p>{% endif %}
+    </div>
+</div>
+{% if da_chot %}
+<div class="alert alert-success d-flex gap-2 align-items-start" role="status"><i class="fas fa-lock mt-1"></i><div><strong>Bản chụp lúc chốt.</strong> Danh sách không tính lại khi dữ liệu thi, chứng chỉ thay đổi.{% if dot.loai_moc == 'DA_KL' %} Sinh viên đủ điều kiện được giữ kết quả CĐR đến khi công nhận tốt nghiệp (CLC xét thêm bậc 4 ở mốc tốt nghiệp).{% endif %}</div></div>
+{% else %}
+<div class="alert alert-warning d-flex gap-2 align-items-start" role="status"><i class="fas fa-rotate mt-1"></i><div><strong>Đang tính trực tiếp.</strong> Số liệu thay đổi khi có điểm thi, chứng chỉ mới cho tới khi bấm <b>Chốt danh sách</b>.</div></div>
+{% endif %}
+
+<div class="hu-mini-stats">
+    <a class="text-decoration-none" href="?{{ qs_loc }}"><div {% if not trang_thai %}class="is-active"{% endif %}><strong>{{ tong }}</strong><span>Sinh viên</span></div></a>
+    <a class="text-decoration-none" href="?{{ qs_loc }}&trang_thai=du"><div class="is-green {% if trang_thai == 'du' %}is-active{% endif %}"><strong>{{ du }}</strong><span>Đủ điều kiện CĐR</span></div></a>
+    <a class="text-decoration-none" href="?{{ qs_loc }}&trang_thai=chua"><div class="is-red {% if trang_thai == 'chua' %}is-active{% endif %}"><strong>{{ chua }}</strong><span>Chưa đủ điều kiện</span></div></a>
+</div>
+
+<div class="card">
+    <div class="card-header d-block">
+        <form method="get" class="cdr-filter" role="search" aria-label="Tìm trong đợt">
+            {% if trang_thai %}<input type="hidden" name="trang_thai" value="{{ trang_thai }}">{% endif %}
+            <input type="search" name="search" value="{{ search }}" class="form-control form-control-sm" placeholder="MSSV, họ tên, lớp…" aria-label="Tìm sinh viên">
+            <button class="btn btn-primary btn-sm" type="submit"><i class="feather-search"></i> Tìm</button>
+            <a href="{{ request.path }}" class="btn btn-outline-secondary btn-sm">Bỏ lọc</a>
+        </form>
+    </div>
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr><th>Sinh viên</th><th>Chương trình</th><th>Ngoại ngữ</th><th>CNTT</th><th>Kết luận</th><th></th></tr></thead>
+            <tbody>
+            {% for r in page %}
+            <tr>
+                <td class="dx-sv"><strong>{{ r.ho_ten }}</strong><div class="small text-muted">{{ r.ma_sv }} · {{ r.lop|default:"—" }} · {{ r.khoa_hoc }}</div>
+                    <div class="small text-muted">{{ r.ten_nganh|default:r.ten_khoa|default:"" }}</div></td>
+                <td class="small">{{ r.ten_chuong_trinh|default:"—" }}<div class="text-muted">NN yêu cầu bậc {{ r.bac_yeu_cau_ngoai_ngu }}</div></td>
+                <td>
+                    <span class="badge-status badge-{{ r.tone_nn }}">{{ r.trang_thai_nn_label }}</span>
+                    {% if r.hinh_thuc_nn %}<div class="small fw-semibold">{{ r.hinh_thuc_nn }}</div>{% endif %}
+                    {% if r.nguon_nn %}<div class="small text-muted text-truncate" style="max-width:260px" title="{{ r.nguon_nn }}">{{ r.nguon_nn }}</div>{% endif %}
+                    {% if r.qd_nn %}<div class="small text-muted">QĐ {{ r.qd_nn }}</div>{% endif %}
+                    {% if r.han_nn %}<div class="small text-muted">Hạn {{ r.han_nn|date:"d/m/Y" }}</div>{% endif %}
+                    {% if r.bao_luu_nn %}<div class="small text-info">Bảo lưu: {{ r.bao_luu_nn }}</div>{% endif %}
+                </td>
+                <td>
+                    <span class="badge-status badge-{{ r.tone_th }}">{{ r.trang_thai_th_label }}</span>
+                    {% if r.hinh_thuc_th %}<div class="small fw-semibold">{{ r.hinh_thuc_th }}</div>{% endif %}
+                    {% if r.nguon_th %}<div class="small text-muted text-truncate" style="max-width:260px" title="{{ r.nguon_th }}">{{ r.nguon_th }}</div>{% endif %}
+                    {% if r.qd_th %}<div class="small text-muted">QĐ {{ r.qd_th }}</div>{% endif %}
+                    {% if r.han_th %}<div class="small text-muted">Hạn {{ r.han_th|date:"d/m/Y" }}</div>{% endif %}
+                    {% if r.bao_luu_th %}<div class="small text-info">Bảo lưu: {{ r.bao_luu_th }}</div>{% endif %}
+                </td>
+                <td>{% if r.dat_chuan_dau_ra %}<span class="badge-status badge-success">Đủ điều kiện</span>{% else %}<span class="badge-status badge-danger">Chưa đủ</span>{% endif %}
+                    {% if r.ho_so_cho %}<div class="small text-warning-emphasis"><i class="fas fa-hourglass-half"></i> {{ r.ho_so_cho }}</div>{% endif %}</td>
+                <td class="text-end">{% if r.id %}<a href="{% url 'student_detail' r.id %}" class="btn btn-info btn-sm" aria-label="Chi tiết {{ r.ho_ten }}"><i class="feather-eye"></i></a>{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6"><div class="empty-state"><i class="feather-users"></i><strong>Không có sinh viên</strong>Kiểm tra khóa / khoa / ngành / lớp của đợt.</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include "admin/reports/_phan_trang.html" %}
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h4 class="card-title">Lịch sử đợt xét</h4></div>
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table mb-0 align-middle">
+            <thead><tr><th>Thời điểm</th><th>Thao tác</th><th>Người thực hiện</th><th>Lý do / người duyệt</th><th class="text-center">Đủ / tổng</th></tr></thead>
+            <tbody>
+            {% for l in lich_su %}
+            <tr>
+                <td class="text-nowrap">{{ l.luc|date:"d/m/Y H:i" }}</td>
+                <td>{% if l.hanh_dong == 'CHOT' %}<span class="badge-status badge-success">{{ l.ten_hanh_dong }}</span>{% elif l.hanh_dong == 'MO_KHOA' %}<span class="badge-status badge-danger">{{ l.ten_hanh_dong }}</span>{% else %}{{ l.ten_hanh_dong }}{% endif %}</td>
+                <td>{{ l.nguoi|default:"—" }}{% if l.vai_tro %} <span class="small text-muted">({{ l.vai_tro }})</span>{% endif %}</td>
+                <td class="small">{% if l.ly_do %}{{ l.ly_do }}{% endif %}{% if l.nguoi_duyet %}<div class="text-muted">Người duyệt: {{ l.nguoi_duyet }}</div>{% endif %}</td>
+                <td class="text-center">{% if l.so_sv is not None %}{{ l.so_dat }} / {{ l.so_sv }}{% endif %}</td>
+            </tr>
+            {% empty %}<tr><td colspan="5" class="text-muted text-center py-3">Chưa có thao tác.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div></div>
+</div>
+
+{% if not da_chot and co_quyen_xet_cdr %}
+{% include "admin/reports/_dot_xet_form.html" with modal_id="suaDotModal" form_action="" %}
+{% if not da_tung_chot %}
+<form method="post" action="{% url 'dot_xet_xoa' dot.id %}" class="text-end mb-4" onsubmit="return confirm('Xoá đợt xét này?')">{% csrf_token %}
+    <button class="btn btn-link text-danger btn-sm" type="submit"><i class="feather-trash-2"></i> Xoá đợt xét</button></form>
+{% endif %}
+{% endif %}
+
+{% if da_chot and co_quyen_mo_khoa %}
+<div class="modal fade" id="moKhoaModal" tabindex="-1" aria-labelledby="moKhoaTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" action="{% url 'dot_xet_mo_khoa' dot.id %}" class="modal-content">{% csrf_token %}
+        <div class="modal-header"><h5 class="modal-title" id="moKhoaTitle">Mở khóa đợt xét đã chốt</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body">
+            <p class="small text-muted">Sau khi mở khóa, danh sách tính lại trực tiếp và kết quả "đạt tại mốc" của đợt này tạm không được giữ cho tới khi chốt lại. Lý do và người duyệt được ghi vào lịch sử.</p>
+            <div class="mb-3"><label class="form-label" for="mkLyDo">Lý do *</label><textarea id="mkLyDo" name="ly_do" rows="3" class="form-control" required placeholder="vd: Bổ sung chứng chỉ được Hiệu trưởng công nhận sau ngày chốt"></textarea></div>
+            <div class="mb-0"><label class="form-label" for="mkDuyet">Người duyệt *</label><input id="mkDuyet" name="nguoi_duyet" class="form-control" required maxlength="150" placeholder="Họ tên, chức vụ người đồng ý mở khóa"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button class="btn btn-danger" type="submit"><i class="fas fa-lock-open"></i> Mở khóa</button></div>
+    </form></div>
+</div>
+{% endif %}
+{% endblock %}

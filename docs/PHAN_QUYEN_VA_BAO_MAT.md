@@ -79,6 +79,15 @@ Tài liệu mô tả mô hình phân quyền đang cài đặt và kết quả r
 - File import chỉ nhận `.xls` / `.xlsx` ≤ 10 MB. Mỗi lần sinh viên đổi nhóm ghi *Nhật ký hệ thống* và lưu nguồn
   thay đổi (SV / cán bộ / import) cùng tài khoản thực hiện.
 
+### Đợt xét chuẩn đầu ra (12/2026 – khảo sát G1, G4)
+
+- Tạo, sửa, **chốt** đợt xét: `admin`, `staff`, `phong_dt` (Phòng Đào tạo chủ trì; lãnh đạo Trường dùng vai trò
+  xem toàn trường như Phòng ĐT). Không ai sửa được dữ liệu CĐR qua đợt xét – chỉ rà soát và chốt.
+- **Mở khóa** đợt đã chốt: chỉ `admin`, `phong_dt`; API bắt buộc `ly_do` + `nguoi_duyet`, ghi `LichSuDotXet`
+  (người, vai trò, thời điểm, số đạt / tổng). Gateway cũng ghi *Nhật ký hệ thống* cho mọi POST trang quản trị.
+- Sau chốt: bản chụp (`KetQuaXetCDR`) không tính lại; đợt đã từng chốt không xoá được.
+- Cán bộ khoa / CVHT xem đợt nhưng chỉ thấy SV trong phạm vi (lọc ở Student Service theo token).
+
 ## 5. Việc cần làm khi triển khai
 
 1. `.env`: `SECRET_KEY`, `JWT_SIGNING_KEY` (giống nhau ở 8 service) là chuỗi ngẫu nhiên dài:

@@ -42,7 +42,7 @@
                                 {% if chungchi.loai == 'NGOAI_NGU' %}Ngoại ngữ{% elif chungchi.loai == 'TIN_HOC' %}Tin học{% else %}{{ chungchi.loai }}{% endif %}
                             </span>
                         </td>
-                        <td>{{ chungchi.bac|default:"-" }}</td>
+                        <td>{{ chungchi.bac|default:"-" }}{% if chungchi.dung_cho_tien_tien %} <span class="hu-pill is-blue" title="Thuộc danh sách tương đương của CT tiên tiến">Tiên tiến</span>{% endif %}</td>
                         <td class="text-end">
                             <a href="{% url 'chungchi_edit' chungchi.id %}" class="btn btn-warning btn-sm" title="Sửa" aria-label="Sửa {{ chungchi.ten_danh_muc }}">
                                 <i class="feather-edit"></i>

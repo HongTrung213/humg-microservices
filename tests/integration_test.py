@@ -114,9 +114,9 @@ def main():
         r = admin.get(base + '/admin/bao-cao-cdr/?nhom_theo=lop', timeout=120)
         m = re.search(r'<strong>([\d.,]+)</strong><span>Sinh viên', r.text)
         check('Báo cáo CĐR có số liệu', bool(m), 'không thấy tổng sinh viên')
-        for path in ('/admin/cms/', '/admin/posts/', '/admin/posts/add/', '/admin/van-ban/', '/admin/dang-ky-lop/'):
+        for path in ('/admin/cms/', '/admin/posts/', '/admin/posts/add/', '/admin/van-ban/', '/admin/dang-ky-lop/', '/admin/dot-xet-cdr/', '/admin/xet-tot-nghiep/?moc=TOT_NGHIEP'):
             r = admin.get(base + path, timeout=60, allow_redirects=False)
-            check(f'CMS: GET {path}', r.status_code == 200 and 'Traceback' not in r.text, str(r.status_code))
+            check(f'Trang quản trị: GET {path}', r.status_code == 200 and 'Traceback' not in r.text, str(r.status_code))
         r = admin.get(base + '/admin/he-thong/tep/', timeout=120, allow_redirects=False)
         check('Quản trị tệp (chỉ admin hệ thống)', r.status_code in (200, 403) and 'Traceback' not in r.text, str(r.status_code))
         if r.status_code == 200:

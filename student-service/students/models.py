@@ -93,6 +93,14 @@ class TieuChiCDR(models.Model):
     khoa_tu = models.PositiveSmallIntegerField('Áp dụng từ khóa', null=True, blank=True)
     khoa_den = models.PositiveSmallIntegerField('Đến khóa', null=True, blank=True)
     bac_ngoai_ngu = models.PositiveSmallIntegerField('Bậc ngoại ngữ yêu cầu (KNLNN 6 bậc)', default=3)
+    bac_ngoai_ngu_moc_dakl = models.PositiveSmallIntegerField(
+        'Bậc ngoại ngữ tại mốc nhận ĐA/KL', null=True, blank=True,
+        help_text='Để trống = như bậc yêu cầu. CLC: bậc 3 khi nhận ĐA/KL, bậc 4 khi công nhận tốt nghiệp.')
+    tinh_ky_thi_trung_tam = models.BooleanField(
+        'Tính kỳ kiểm tra CĐR ngoại ngữ của Trung tâm', default=True,
+        help_text='Tắt cho CT tiên tiến: chỉ nhận chứng chỉ trong danh sách tương đương.')
+    chi_chung_chi_tien_tien = models.BooleanField(
+        'Chỉ nhận chứng chỉ NN đánh dấu "Dùng cho CT tiên tiến"', default=False)
     yeu_cau_tin_hoc = models.BooleanField('Yêu cầu chuẩn CNTT', default=True)
     hieu_luc_thang = models.PositiveSmallIntegerField('Hiệu lực kết quả / chứng chỉ (tháng)', default=60)
     ngon_ngu_yeu_cau = models.CharField('Ngoại ngữ bắt buộc', max_length=10, blank=True, default='',
@@ -131,6 +139,79 @@ class CauHinhCanhBao(models.Model):
     def get(cls):
         obj = cls.objects.order_by('id').first()
         return obj or cls.objects.create()
+
+
+MOC_CHOICES = [('DA_KL', 'Xét nhận đồ án / khóa luận'), ('TOT_NGHIEP', 'Xét công nhận tốt nghiệp')]
+
+
+class DotXetCDR(models.Model):
+    """Đợt rà soát CĐR do Phòng Đào tạo thông báo (giao ĐA/KL hoặc xét tốt nghiệp). Chốt = lưu bản chụp, chỉ xem."""
+    DANG_MO, DA_CHOT = 'DANG_MO', 'DA_CHOT'
+    TRANG_THAI_CHOICES = [(DANG_MO, 'Đang rà soát'), (DA_CHOT, 'Đã chốt')]
+
+    ten = models.CharField('Tên đợt', max_length=200)
+    loai_moc = models.CharField('Mốc xét', max_length=20, choices=MOC_CHOICES)
+    ngay_xet = models.DateField('Ngày xét (tính hiệu lực kết quả, chứng chỉ)')
+    khoa_hoc = models.CharField('Khóa', max_length=100, blank=True, default='',
+                                help_text='vd "K69" hoặc "K69, K70"; để trống = mọi khóa')
+    khoa = models.ForeignKey(Khoa, on_delete=models.SET_NULL, null=True, blank=True, verbose_name='Khoa')
+    nganh = models.ForeignKey(NganhDaoTao, on_delete=models.SET_NULL, null=True, blank=True, verbose_name='Ngành')
+    chuong_trinh = models.CharField('Chương trình', max_length=20, choices=CHUONG_TRINH_CHOICES, blank=True, default='')
+    lop = models.CharField('Lớp', max_length=50, blank=True, default='')
+    can_cu = models.CharField('Căn cứ (thông báo của Phòng Đào tạo)', max_length=255, blank=True, default='')
+    ghi_chu = models.TextField('Ghi chú', blank=True, default='')
+    trang_thai = models.CharField(max_length=10, choices=TRANG_THAI_CHOICES, default=DANG_MO)
+    nguoi_tao = models.CharField(max_length=150, blank=True, default='')
+    tao_luc = models.DateTimeField(auto_now_add=True)
+    nguoi_chot = models.CharField(max_length=150, blank=True, default='')
+    chot_luc = models.DateTimeField(null=True, blank=True)
+    so_sv = models.PositiveIntegerField(default=0)
+    so_dat = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['-ngay_xet', '-id']
+
+    def __str__(self):
+        return self.ten
+
+    def danh_sach_khoa(self):
+        import re
+        return [f'K{n}' for n in re.findall(r'\d+', self.khoa_hoc or '')]
+
+
+class KetQuaXetCDR(models.Model):
+    """Bản chụp kết quả rà soát của một sinh viên tại thời điểm chốt đợt (không tính lại)."""
+    dot = models.ForeignKey(DotXetCDR, on_delete=models.CASCADE, related_name='ket_qua')
+    sinh_vien = models.ForeignKey(SinhVien, on_delete=models.SET_NULL, null=True, related_name='ket_qua_xet_cdr')
+    ma_sv = models.CharField(max_length=20)
+    ho_ten = models.CharField(max_length=100, blank=True, default='')
+    lop = models.CharField(max_length=50, blank=True, default='')
+    khoa_id = models.IntegerField(null=True, blank=True)
+    dat_nn = models.BooleanField(default=False)
+    dat_th = models.BooleanField(default=False)
+    dat_cdr = models.BooleanField(default=False)
+    du_lieu = models.JSONField(default=dict)
+
+    class Meta:
+        ordering = ['lop', 'ma_sv']
+        constraints = [models.UniqueConstraint(fields=['dot', 'ma_sv'], name='uniq_ket_qua_dot_ma_sv')]
+
+
+class LichSuDotXet(models.Model):
+    """Nhật ký đợt xét: tạo, sửa, chốt, mở khóa (mở khóa bắt buộc lý do + người duyệt)."""
+    HANH_DONG = [('TAO', 'Tạo đợt'), ('SUA', 'Sửa thông tin'), ('CHOT', 'Chốt danh sách'), ('MO_KHOA', 'Mở khóa')]
+    dot = models.ForeignKey(DotXetCDR, on_delete=models.CASCADE, related_name='lich_su')
+    hanh_dong = models.CharField(max_length=10, choices=HANH_DONG)
+    nguoi = models.CharField(max_length=150, blank=True, default='')
+    vai_tro = models.CharField(max_length=20, blank=True, default='')
+    luc = models.DateTimeField(auto_now_add=True)
+    ly_do = models.TextField(blank=True, default='')
+    nguoi_duyet = models.CharField(max_length=150, blank=True, default='')
+    so_sv = models.PositiveIntegerField(null=True, blank=True)
+    so_dat = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-luc', '-id']
 
 
 class GhiChuTuVan(models.Model):

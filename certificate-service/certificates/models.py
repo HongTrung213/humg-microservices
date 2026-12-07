@@ -24,6 +24,9 @@ class DanhMucChungChi(models.Model):
     khoa_den = models.PositiveSmallIntegerField('Áp dụng đến khóa', null=True, blank=True)
     vo_thoi_han = models.BooleanField('Văn bằng – không hết hạn', default=False)
     can_cu = models.CharField('Căn cứ', max_length=120, blank=True, default='')
+    dung_cho_tien_tien = models.BooleanField(
+        'Dùng cho CT tiên tiến', default=False,
+        help_text='Thuộc danh sách chứng chỉ "tương đương" của chương trình tiên tiến (phải đạt bậc 4).')
     is_active = models.BooleanField('Đang công nhận', default=True)
     thu_tu = models.PositiveIntegerField(default=0)
 

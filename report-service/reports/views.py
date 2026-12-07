@@ -22,7 +22,8 @@ STUDENT_API = getattr(settings, 'STUDENT_SERVICE_URL', 'http://127.0.0.1:8001/ap
 EXAM_API = getattr(settings, 'EXAM_SERVICE_URL', 'http://127.0.0.1:8003/api/')
 
 LOC_SV = ('khoa_id', 'nganh_id', 'khoa_hoc', 'lop', 'chuong_trinh', 'search', 'ids',
-          'dat_chuan', 'nhom', 'nguy_co', 'muc_do', 'trang_thai_nn', 'trang_thai_th', 'nam_cuoi')
+          'dat_chuan', 'nhom', 'nguy_co', 'muc_do', 'trang_thai_nn', 'trang_thai_th', 'nam_cuoi', 'moc', 'ngay_xet')
+CHUONG_TRINH = {'DAI_TRA': 'Đại trà', 'CLC': 'Chất lượng cao', 'TIEN_TIEN': 'Tiên tiến'}
 
 
 def _headers(request):
@@ -97,14 +98,26 @@ def _row_excel(i, r):
         'Ngành': r.get('ten_nganh') or '',
         'Email trường': r.get('email_truong') or '',
         'Điện thoại': r.get('so_dien_thoai') or '',
+        'Chương trình': CHUONG_TRINH.get(r.get('chuong_trinh'), r.get('chuong_trinh') or ''),
+        'Tiêu chí áp dụng': r.get('tieu_chi') or '',
+        'Quy định áp dụng': r.get('quy_dinh_ap_dung') or '',
+        'Mốc xét': r.get('moc_ten') or '',
+        'Ngày xét': _vn_date(r.get('ngay_xet')),
         'Bậc NN yêu cầu': r.get('bac_yeu_cau_ngoai_ngu'),
         'Mốc phải đạt': r.get('moc_cdr') or '',
         'Ngoại ngữ': r.get('trang_thai_nn_label', ''),
+        'Hình thức đạt NN': r.get('hinh_thuc_nn') or '',
         'Nguồn NN': r.get('nguon_nn') or '',
+        'Số, ngày QĐ công nhận NN': r.get('qd_nn') or '',
         'Hạn NN': _vn_date(r.get('han_nn')),
+        'Bảo lưu NN': r.get('bao_luu_nn') or '',
         'CNTT': r.get('trang_thai_th_label', ''),
+        'Hình thức đạt CNTT': r.get('hinh_thuc_th') or '',
         'Nguồn CNTT': r.get('nguon_th') or '',
+        'Số, ngày QĐ công nhận CNTT': r.get('qd_th') or '',
         'Hạn CNTT': _vn_date(r.get('han_th')),
+        'Bảo lưu CNTT': r.get('bao_luu_th') or '',
+        'Trạng thái hồ sơ': r.get('ho_so_cho') or '',
         'Đạt CĐR': 'Đạt' if r.get('dat_chuan_dau_ra') else 'Chưa đạt',
         'Năm thứ': r.get('nam_thu'),
         'Mức nguy cơ': {'HIGH': 'Cao', 'MEDIUM': 'Trung bình', 'LOW': 'Thấp'}.get(r.get('muc_do'), ''),
@@ -245,6 +258,43 @@ def export_thong_ke(request):
 
 
 # ---------- XÉT ĐIỀU KIỆN TỐT NGHIỆP (CĐR) ----------
+# Cột theo trả lời khảo sát E3: chương trình, quy định áp dụng, hình thức đạt, số / ngày QĐ, hiệu lực, bảo lưu, hồ sơ chờ
+COT_XET = ['STT', 'MSSV', 'Họ và tên', 'Lớp', 'Khóa', 'Khoa', 'Ngành', 'Chương trình', 'Tiêu chí áp dụng',
+           'Quy định áp dụng', 'Mốc xét', 'Ngày xét', 'Bậc NN yêu cầu',
+           'Ngoại ngữ', 'Hình thức đạt NN', 'Nguồn NN', 'Số, ngày QĐ công nhận NN', 'Hạn NN', 'Bảo lưu NN',
+           'CNTT', 'Hình thức đạt CNTT', 'Nguồn CNTT', 'Số, ngày QĐ công nhận CNTT', 'Hạn CNTT', 'Bảo lưu CNTT',
+           'Trạng thái hồ sơ', 'Đạt CĐR', 'Nội dung cần chăm sóc']
+
+
+def _df_xet(rows):
+    return pd.DataFrame([{k: v for k, v in _row_excel(i, r).items() if k in COT_XET} for i, r in enumerate(rows, 1)],
+                        columns=COT_XET)
+
+
+@api_view(['GET'])
+@permission_classes([HumgAccessPolicy])
+def xet_cdr_dot(request, dot_id):
+    """Xuất Excel danh sách của một đợt xét CĐR (đã chốt: bản chụp; chưa chốt: tính trực tiếp)."""
+    data = _get(f'{STUDENT_API}cdr/dot-xet/{dot_id}/ket-qua/', request, timeout=120)
+    if not isinstance(data, dict) or 'dot' not in data:
+        return Response({'error': 'Không lấy được dữ liệu đợt xét'}, status=404)
+    dot, rows = data['dot'], data.get('results') or []
+    du = [r for r in rows if r.get('dat_chuan_dau_ra')]
+    chua = [r for r in rows if not r.get('dat_chuan_dau_ra')]
+    thong_tin = [
+        ('Tên đợt', dot.get('ten')), ('Mốc xét', dot.get('ten_loai_moc')), ('Ngày xét', _vn_date(dot.get('ngay_xet'))),
+        ('Khóa', dot.get('khoa_hoc') or 'Mọi khóa'), ('Khoa', dot.get('ten_khoa') or 'Toàn trường'),
+        ('Ngành', dot.get('ten_nganh') or ''), ('Chương trình', CHUONG_TRINH.get(dot.get('chuong_trinh'), '')),
+        ('Lớp', dot.get('lop') or ''), ('Căn cứ', dot.get('can_cu') or ''), ('Trạng thái', dot.get('ten_trang_thai')),
+        ('Người chốt', dot.get('nguoi_chot') or ''),
+        ('Thời điểm chốt', (dot.get('chot_luc') or '')[:16].replace('T', ' ')),
+        ('Dữ liệu', 'Bản chụp lúc chốt (không tính lại)' if data.get('nguon') == 'chot'
+         else 'Tính trực tiếp – đợt CHƯA chốt, số liệu còn thay đổi'),
+        ('Tổng sinh viên', len(rows)), ('Đủ điều kiện CĐR', len(du)), ('Chưa đủ điều kiện', len(chua)),
+    ]
+    sheets = [('Thong tin dot', pd.DataFrame(thong_tin, columns=['Mục', 'Nội dung'])),
+              ('Du dieu kien CDR', _df_xet(du)), ('Chua du dieu kien', _df_xet(chua))]
+    return _excel_response(sheets, f'dot_xet_cdr_{dot_id}')
 @api_view(['GET'])
 @permission_classes([HumgAccessPolicy])
 def xet_tot_nghiep(request):
@@ -259,11 +309,7 @@ def xet_tot_nghiep(request):
     du = [r for r in rows if r['dat_chuan_dau_ra']]
     chua = [r for r in rows if not r['dat_chuan_dau_ra']]
     if request.GET.get('export'):
-        cols = ['STT', 'MSSV', 'Họ và tên', 'Lớp', 'Khóa', 'Khoa', 'Ngành', 'Bậc NN yêu cầu', 'Mốc phải đạt', 'Ngoại ngữ', 'Nguồn NN',
-                'Hạn NN', 'CNTT', 'Nguồn CNTT', 'Hạn CNTT', 'Đạt CĐR', 'Nội dung cần chăm sóc']
-        df_du = pd.DataFrame([{k: v for k, v in _row_excel(i, r).items() if k in cols} for i, r in enumerate(du, 1)], columns=cols)
-        df_chua = pd.DataFrame([{k: v for k, v in _row_excel(i, r).items() if k in cols} for i, r in enumerate(chua, 1)], columns=cols)
-        return _excel_response([('Du dieu kien CDR', df_du), ('Chua du dieu kien', df_chua)], 'xet_dieu_kien_cdr')
+        return _excel_response([('Du dieu kien CDR', _df_xet(du)), ('Chua du dieu kien', _df_xet(chua))], 'xet_dieu_kien_cdr')
     return Response({
         'tong': len(rows), 'du_dieu_kien': len(du), 'chua_du_dieu_kien': len(chua),
         'results': rows,

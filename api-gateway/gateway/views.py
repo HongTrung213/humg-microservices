@@ -782,6 +782,7 @@ def chungchi_create(request):
             'ten_danh_muc': (request.POST.get('ten_danh_muc') or '').strip(),
             'loai': request.POST.get('loai') or 'NGOAI_NGU',
             'bac': request.POST.get('bac') or 1,
+            'dung_cho_tien_tien': request.POST.get('loai', 'NGOAI_NGU') == 'NGOAI_NGU' and request.POST.get('dung_cho_tien_tien') == 'on',
         }
         resp = call_api(request, 'POST', CERT_SERVICE + 'danhmuc/', data=data)
         if resp and resp.status_code == 201:
@@ -800,6 +801,7 @@ def chungchi_edit(request, pk):
             'ten_danh_muc': (request.POST.get('ten_danh_muc') or '').strip(),
             'loai': request.POST.get('loai') or 'NGOAI_NGU',
             'bac': request.POST.get('bac') or 1,
+            'dung_cho_tien_tien': request.POST.get('loai', 'NGOAI_NGU') == 'NGOAI_NGU' and request.POST.get('dung_cho_tien_tien') == 'on',
         }
         resp = call_api(request, 'PUT', CERT_SERVICE + f'danhmuc/{pk}/', data=data)
         if resp and resp.status_code == 200:

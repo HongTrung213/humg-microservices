@@ -190,6 +190,7 @@
                             <span class="sd-cdr-ic"><i class="fa-solid fa-language"></i></span>
                             <div>
                                 <strong>Ngoại ngữ – yêu cầu bậc {{ bac_yeu_cau_nn }}/6</strong>
+                                {% if cdr.bac_tot_nghiep and cdr.bac_tot_nghiep != bac_yeu_cau_nn %}<small>Bậc {{ bac_yeu_cau_nn }} khi nhận ĐA/KL; cần bậc {{ cdr.bac_tot_nghiep }}/6 khi công nhận tốt nghiệp</small>{% endif %}
                                 {% if cdr.nguon_nn %}<small>{{ cdr.nguon_nn }}{% if cdr.han_nn %} · hiệu lực đến {{ cdr.han_nn|date:"d/m/Y" }}{% endif %}</small>
                                 {% else %}<small>Thi CĐR từ 90/100 điểm hoặc chứng chỉ bậc {{ bac_yeu_cau_nn }}/6 tương đương{% if cdr.so_lan_thi_nn %} · đã thi {{ cdr.so_lan_thi_nn }} lần{% endif %}</small>{% endif %}
                                 {% if cdr.cc_nn_cho_duyet %}<small style="color:#9a5b00">Có chứng chỉ đang chờ Trung tâm duyệt</small>{% endif %}

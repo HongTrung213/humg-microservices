@@ -9,6 +9,7 @@
 <div class="cdr-rule d-block">
     <strong>Cách áp dụng:</strong> mỗi sinh viên nhận tiêu chí khớp nhất — <b>ngành</b> &gt; <b>loại ngành</b> (Ngôn ngữ Anh/Trung) &gt; <b>chương trình</b> (đại trà, CLC, tiên tiến); khoảng khóa (nếu có) giới hạn thêm. Không khớp tiêu chí nào: bậc 3, có yêu cầu CNTT, hiệu lực 60 tháng.
     Kỳ kiểm tra CĐR ngoại ngữ của Trung tâm công nhận <b>bậc 3</b> (hoặc bậc ghi ở cột Xếp loại); chứng chỉ quốc tế quy đổi bậc theo <a href="{% url 'chungchi_list' %}">danh mục chứng chỉ</a> (Phụ lục 2 – QĐ 2323).
+    <div class="mt-1"><b>Theo mốc:</b> K69 trở đi xét ở mốc <b>nhận ĐA/KL</b> và mốc <b>công nhận tốt nghiệp</b> (K68 trở về trước chỉ mốc tốt nghiệp). Tiêu chí có <i>bậc tại mốc ĐA/KL</i> thì dùng bậc đó khi xét nhận ĐA/KL (CLC: bậc 3), bậc yêu cầu dùng khi xét tốt nghiệp (CLC: bậc 4).</div>
 </div>
 <div class="card">
     <div class="card-header"><h4 class="card-title">Danh sách tiêu chí</h4><span class="badge-status badge-primary">{{ tong }} tiêu chí</span></div>
@@ -26,7 +27,9 @@
                     {% if tc.khoa_tu or tc.khoa_den %}<span class="hu-pill is-gray">K{{ tc.khoa_tu|default:"…" }}–K{{ tc.khoa_den|default:"…" }}</span>{% endif %}
                     {% if not tc.ten_nganh and not tc.loai_nganh and not tc.chuong_trinh %}Tất cả sinh viên{% endif %}
                 </td>
-                <td class="text-center"><strong>Bậc {{ tc.bac_ngoai_ngu }}</strong></td>
+                <td class="text-center"><strong>Bậc {{ tc.bac_ngoai_ngu }}</strong>{% if tc.bac_ngoai_ngu_moc_dakl %}<div class="small text-muted text-nowrap">ĐA/KL: bậc {{ tc.bac_ngoai_ngu_moc_dakl }}</div>{% endif %}
+                    {% if tc.tinh_ky_thi_trung_tam is False %}<div><span class="hu-pill is-orange">Không tính kỳ KT Trung tâm</span></div>{% endif %}
+                    {% if tc.chi_chung_chi_tien_tien %}<div><span class="hu-pill is-blue">Chỉ CC tiên tiến</span></div>{% endif %}</td>
                 <td class="text-center">{% if tc.yeu_cau_tin_hoc %}Có{% else %}Không{% endif %}</td>
                 <td class="text-center text-nowrap">{{ tc.hieu_luc_thang }} tháng</td>
                 <td>{% if tc.is_active %}<span class="badge-status badge-success">Đang áp dụng</span>{% else %}<span class="badge-status badge-secondary">Tạm dừng</span>{% endif %}</td>
@@ -35,7 +38,8 @@
                     <button class="btn btn-outline-primary btn-sm js-edit" data-bs-toggle="modal" data-bs-target="#tcModal"
                         data-id="{{ tc.id }}" data-ten="{{ tc.ten }}" data-chuong_trinh="{{ tc.chuong_trinh }}" data-loai_nganh="{{ tc.loai_nganh }}"
                         data-nganh="{{ tc.nganh|default:'' }}" data-khoa_tu="{{ tc.khoa_tu|default:'' }}" data-khoa_den="{{ tc.khoa_den|default:'' }}"
-                        data-bac_ngoai_ngu="{{ tc.bac_ngoai_ngu }}" data-yeu_cau_tin_hoc="{{ tc.yeu_cau_tin_hoc|yesno:'1,' }}" data-hieu_luc_thang="{{ tc.hieu_luc_thang }}"
+                        data-bac_ngoai_ngu="{{ tc.bac_ngoai_ngu }}" data-bac_ngoai_ngu_moc_dakl="{{ tc.bac_ngoai_ngu_moc_dakl|default:'' }}"
+                        data-tinh_ky_thi_trung_tam="{{ tc.tinh_ky_thi_trung_tam|yesno:'1,' }}" data-chi_chung_chi_tien_tien="{{ tc.chi_chung_chi_tien_tien|yesno:'1,' }}" data-yeu_cau_tin_hoc="{{ tc.yeu_cau_tin_hoc|yesno:'1,' }}" data-hieu_luc_thang="{{ tc.hieu_luc_thang }}"
                         data-ghi_chu="{{ tc.ghi_chu }}" data-is_active="{{ tc.is_active|yesno:'1,' }}" aria-label="Sửa {{ tc.ten }}"><i class="feather-edit"></i></button>
                     <form method="post" class="d-inline" onsubmit="return confirm('Xóa tiêu chí này?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ tc.id }}"><button class="btn btn-outline-danger btn-sm" aria-label="Xóa {{ tc.ten }}"><i class="feather-trash-2"></i></button></form>
                 </td>
@@ -62,9 +66,12 @@
             <div class="col-md-3"><label class="form-label" for="tcKt">Từ khóa (số)</label><input id="tcKt" name="khoa_tu" type="number" min="40" max="99" class="form-control" placeholder="vd 66"></div>
             <div class="col-md-3"><label class="form-label" for="tcKd">Đến khóa</label><input id="tcKd" name="khoa_den" type="number" min="40" max="99" class="form-control"></div>
             <div class="col-md-3"><label class="form-label" for="tcBac">Bậc ngoại ngữ</label><select id="tcBac" name="bac_ngoai_ngu" class="form-select">{% for b in "123456" %}<option value="{{ b }}" {% if b == "3" %}selected{% endif %}>Bậc {{ b }}</option>{% endfor %}</select></div>
+            <div class="col-md-3"><label class="form-label" for="tcBacDk">Bậc tại mốc nhận ĐA/KL</label><select id="tcBacDk" name="bac_ngoai_ngu_moc_dakl" class="form-select"><option value="">— Như bậc yêu cầu —</option>{% for b in "123456" %}<option value="{{ b }}">Bậc {{ b }}</option>{% endfor %}</select></div>
             <div class="col-md-3"><label class="form-label" for="tcHl">Hiệu lực (tháng)</label><input id="tcHl" name="hieu_luc_thang" type="number" min="1" max="240" value="60" class="form-control"></div>
             <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tcTh" name="yeu_cau_tin_hoc" checked><label class="form-check-label" for="tcTh">Yêu cầu chuẩn CNTT cơ bản</label></div></div>
             <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tcAc" name="is_active" checked><label class="form-check-label" for="tcAc">Đang áp dụng</label></div></div>
+            <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tcKt" name="tinh_ky_thi_trung_tam" checked><label class="form-check-label" for="tcKt">Tính kỳ kiểm tra CĐR ngoại ngữ của Trung tâm</label></div></div>
+            <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tcCcTt" name="chi_chung_chi_tien_tien"><label class="form-check-label" for="tcCcTt">Chỉ nhận chứng chỉ NN đánh dấu "Dùng cho CT tiên tiến"</label></div></div>
             <div class="col-12"><label class="form-label" for="tcGc">Ghi chú / căn cứ</label><textarea id="tcGc" name="ghi_chu" rows="2" class="form-control"></textarea></div>
         </div>
         <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button class="btn btn-primary" type="submit"><i class="feather-save"></i> Lưu</button></div>
@@ -77,11 +84,13 @@
 document.getElementById('tcModal') && document.getElementById('tcModal').addEventListener('show.bs.modal', function (e) {
     var b = e.relatedTarget, f = this.querySelector('form'), d = (b && b.dataset) || {};
     f.reset();
-    ['id','ten','chuong_trinh','loai_nganh','nganh','khoa_tu','khoa_den','bac_ngoai_ngu','hieu_luc_thang','ghi_chu'].forEach(function (k) {
+    ['id','ten','chuong_trinh','loai_nganh','nganh','khoa_tu','khoa_den','bac_ngoai_ngu','bac_ngoai_ngu_moc_dakl','hieu_luc_thang','ghi_chu'].forEach(function (k) {
         if (f.elements[k]) f.elements[k].value = d[k] !== undefined ? d[k] : (k === 'bac_ngoai_ngu' ? '3' : k === 'hieu_luc_thang' ? '60' : '');
     });
     f.elements.yeu_cau_tin_hoc.checked = d.id ? d.yeu_cau_tin_hoc === '1' : true;
     f.elements.is_active.checked = d.id ? d.is_active === '1' : true;
+    f.elements.tinh_ky_thi_trung_tam.checked = d.id ? d.tinh_ky_thi_trung_tam === '1' : true;
+    f.elements.chi_chung_chi_tien_tien.checked = d.id ? d.chi_chung_chi_tien_tien === '1' : false;
 });
 </script>
 {% endblock %}

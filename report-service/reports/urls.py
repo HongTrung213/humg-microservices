@@ -12,6 +12,7 @@ from .views import (
     thong_ke_theo_nhom,
     export_thong_ke,
     xet_tot_nghiep,
+    xet_cdr_dot,
 )
 
 urlpatterns = [
@@ -30,4 +31,5 @@ urlpatterns = [
     path('thong-ke-theo-nhom/', thong_ke_theo_nhom, name='thong_ke_theo_nhom'),
     path('export-thong-ke/', export_thong_ke, name='export_thong_ke'),
     path('xet-tot-nghiep/', xet_tot_nghiep, name='xet_tot_nghiep'),
+    path('xet-cdr/dot/<int:dot_id>/', xet_cdr_dot, name='xet_cdr_dot'),
 ]
