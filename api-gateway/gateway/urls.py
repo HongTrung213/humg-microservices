@@ -6,6 +6,7 @@ from .token_api import HumgTokenRefreshView, HumgTokenView
 from . import views as gateway_views
 from . import cms_views
 from . import file_admin_views
+from . import dangky_views
 from . import cdr_views
 from . import support_views
 from . import cert_views
@@ -145,6 +146,24 @@ urlpatterns = [
     path('admin/bao-luu/', gateway_views.bao_luu_diem_list, name='bao_luu_diem_list'),
     path('admin/certificates/', cert_views.cert_list, name='cert_list'),
     path('admin/classes/registration/', gateway_views.registration_list, name='registration_list'),
+    # Đăng ký lớp TĐNN theo đợt (dữ liệu ở training-service /api/dangky/)
+    path('admin/dang-ky-lop/', dangky_views.dk_dot_list, name='dk_dot_list'),
+    path('admin/dang-ky-lop/<int:did>/', dangky_views.dk_dot_detail, name='dk_dot_detail'),
+    path('admin/dang-ky-lop/<int:did>/buoc-2/', dangky_views.dk_buoc_2, name='dk_buoc_2'),
+    path('admin/dang-ky-lop/<int:did>/import-sinh-vien/', dangky_views.dk_import_sv, name='dk_import_sv'),
+    path('admin/dang-ky-lop/<int:did>/import-tkb/', dangky_views.dk_import_tkb, name='dk_import_tkb'),
+    path('admin/dang-ky-lop/<int:did>/mo-dong/', dangky_views.dk_mo_dong, name='dk_mo_dong'),
+    path('admin/dang-ky-lop/<int:did>/delete/', dangky_views.dk_dot_delete, name='dk_dot_delete'),
+    path('admin/dang-ky-lop/<int:did>/export/', dangky_views.dk_xuat, name='dk_xuat'),
+    path('admin/dang-ky-lop/<int:did>/si-so.json', dangky_views.dk_si_so, name='dk_si_so'),
+    path('admin/dang-ky-lop/<int:did>/sinh-vien/<int:sid>/edit/', dangky_views.dk_sv_edit, name='dk_sv_edit'),
+    path('admin/dang-ky-lop/<int:did>/sinh-vien/<int:sid>/delete/', dangky_views.dk_sv_delete, name='dk_sv_delete'),
+    path('admin/dang-ky-lop/<int:did>/sinh-vien/<int:sid>/doi-nhom/', dangky_views.dk_doi_nhom, name='dk_doi_nhom'),
+    path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/si-so/', dangky_views.dk_nhom_si_so, name='dk_nhom_si_so'),
+    path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/export/', dangky_views.dk_xuat_nhom, name='dk_xuat_nhom'),
+    path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/lich/add/', dangky_views.dk_lich_them, name='dk_lich_them'),
+    path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/lich/<int:lid>/edit/', dangky_views.dk_lich_sua, name='dk_lich_sua'),
+    path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/lich/<int:lid>/delete/', dangky_views.dk_lich_xoa, name='dk_lich_xoa'),
     path('admin/export-chua-dat-chuan/', gateway_views.export_chua_dat_chuan, name='export_chua_dat_chuan'),
 
     # Import sinh viên vào l?p & schedule

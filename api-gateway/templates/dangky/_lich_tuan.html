@@ -1,0 +1,41 @@
+{% comment %}Lịch tuần dạng khối. Biến: week, cal_admin (True: bấm khối mở danh sách nhóm), nhom_id (nhóm của SV, tô xanh){% endcomment %}
+<div class="dk-week-bar">
+    <a class="btn btn-outline-secondary btn-sm" href="?tuan={{ week.prev_week }}#tuan" aria-label="Tuần trước"><i class="fa-solid fa-chevron-left"></i> Tuần trước</a>
+    <div><strong>{{ week.week_start|date:"d/m" }} – {{ week.week_end|date:"d/m/Y" }}</strong>
+        <span>Mỗi buổi học là một khối theo đúng khoảng tiết; chỉ hiện trong khoảng Từ ngày – Đến ngày của lịch.</span></div>
+    <a class="btn btn-outline-secondary btn-sm" href="?tuan={{ week.next_week }}#tuan" aria-label="Tuần sau">Tuần sau <i class="fa-solid fa-chevron-right"></i></a>
+</div>
+{% if not week.week_has_events %}
+<div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> <span>Tuần này không có buổi học{% if not cal_admin and not nhom_id %} – bạn chưa có nhóm{% endif %}.</span></div>
+{% endif %}
+<div class="dk-cal-scroll">
+    <div class="dk-cal" role="table" aria-label="Thời khoá biểu tuần {{ week.week_start|date:'d/m' }} – {{ week.week_end|date:'d/m/Y' }}">
+        <div class="dk-cal-head" role="row">
+            <div role="columnheader"><span>Tiết</span></div>
+            {% now "Y-m-d" as hom_nay %}
+            {% for day in week.calendar_days %}<div role="columnheader" class="{% if day.date == hom_nay %}is-today{% endif %}"><strong>{{ day.label }}</strong><span>{{ day.date|date:"d/m" }}</span></div>{% endfor %}
+        </div>
+        <div class="dk-cal-body">
+            <div class="dk-cal-axis" aria-hidden="true">{% for p in week.period_labels %}<div class="{% if p == 6 %}is-break{% endif %}">{{ p }}</div>{% endfor %}</div>
+            {% for day in week.calendar_days %}
+            <div class="dk-cal-col" role="cell">
+                <div class="dk-cal-grid" aria-hidden="true">{% for p in week.period_labels %}<div class="dk-cal-slot {% if p == 6 %}is-break{% endif %}"></div>{% endfor %}</div>
+                {% for e in day.events %}
+                {% if cal_admin %}
+                <button type="button" class="dk-cal-block" data-bs-toggle="modal" data-bs-target="#nhomModal{{ e.group_id }}" data-live-group="{{ e.group_id }}"
+                        style="--start:{{ e.row_offset }};--span:{{ e.row_span }};--lane:{{ e.lane }};--lanes:{{ e.lane_count }}"
+                        aria-label="Nhóm {{ e.group_code }}, {{ day.label }} tiết {{ e.start_period }} đến {{ e.end_period }}, phòng {{ e.room|default:'chưa xếp' }}">
+                {% else %}
+                <div class="dk-cal-block {% if e.group_id == nhom_id %}is-mine{% endif %}" style="--start:{{ e.row_offset }};--span:{{ e.row_span }};--lane:{{ e.lane }};--lanes:{{ e.lane_count }}">
+                {% endif %}
+                    <b>Nhóm {{ e.group_code }}</b>
+                    <small>Tiết {{ e.start_period }}–{{ e.end_period }} · {{ e.room|default:"Chưa xếp phòng" }}</small>
+                    {% if e.start_date %}<small>{{ e.start_date|date:"d/m" }} → {{ e.end_date|date:"d/m" }}</small>{% endif %}
+                    {% if cal_admin %}<span><b class="d-inline" data-dem>{{ e.registered }}</b>/{{ e.capacity }} SV</span>{% endif %}
+                {% if cal_admin %}</button>{% else %}</div>{% endif %}
+                {% endfor %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>

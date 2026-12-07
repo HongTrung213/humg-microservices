@@ -5,6 +5,9 @@
 
 {% block content %}
 <div class="container py-4">
+    <div class="alert alert-info d-flex flex-wrap align-items-center gap-2"><i class="fa-solid fa-people-group"></i>
+        <span class="flex-grow-1"><b>Lớp Trình độ ngoại ngữ (tiếng Anh tăng cường) đã đóng học phí?</b> Xem nhóm được xếp, lịch học và đổi nhóm trong thời gian đợt mở.</span>
+        <a href="{% url 'students:dk_list' %}" class="btn btn-humg-blue btn-sm">Đăng ký lớp TĐNN</a></div>
     <nav aria-label="Breadcrumb">
         <ol class="breadcrumb bg-transparent p-0 m-0">
             <li class="breadcrumb-item"><a href="{% url 'students:home' %}" class="text-decoration-none">Trang chủ</a></li>

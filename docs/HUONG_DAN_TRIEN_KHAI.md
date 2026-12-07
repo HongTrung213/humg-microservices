@@ -112,6 +112,29 @@ email / sao chép liên kết; danh sách tin có tìm kiếm không dấu, phâ
 - `/media/` chỉ phục vụ ảnh công khai (ảnh bìa, ảnh trong bài, thông báo đợt thi) và ảnh đại diện (phải đăng nhập).
   Minh chứng chứng chỉ, tệp yêu cầu hỗ trợ, tệp đính kèm đi qua đường dẫn riêng có kiểm tra quyền.
 
+## 4c. Đăng ký lớp TĐNN theo đợt
+
+Ghép từ ứng dụng *class-registration-standalone* (v11). Dữ liệu ở **training-service** (app `dangky`, API `/api/dangky/`),
+giao diện ở Gateway. Phần *Lớp bồi dưỡng* cũ vẫn giữ nguyên, chạy song song.
+
+**Cán bộ Trung tâm** (Đào tạo → *Đăng ký lớp TĐNN theo đợt*, chỉ admin / cán bộ Trung tâm):
+1. *Tạo đợt mới*: tên, học kỳ, năm học, giờ mở / đóng (để trống = mở / đóng bằng nút) + file TKB
+   (`TKBtiengAnhtangcuong….xls`: NH = Nhóm, Số SV = sĩ số kế hoạch, Thứ, Tiết BĐ, Số tiết, Phòng, Thời gian học).
+2. *Bước 2*: file danh sách đã đóng tiền `DanhsachTATC….xls` – mỗi phần có “Môn học: … (mã)” và “Nhóm: 01”; hệ thống tạo
+   danh sách sinh viên của đợt và xếp nhóm ban đầu theo file.
+3. Kiểm tra 3 tab *Theo nhóm / Theo tuần / Sinh viên đủ điều kiện* rồi bấm **Mở đăng ký** (có giờ mở trong tương lai thì
+   đợt ở trạng thái *Chờ mở* và tự mở đúng giờ; quá giờ đóng thì tự đóng).
+4. Trong lúc mở: theo dõi sĩ số (tự cập nhật 5 giây/lần), đổi lớp hộ sinh viên trong cửa sổ từng nhóm.
+5. Đóng đợt → sửa sĩ số kế hoạch / thêm, sửa, xoá buổi học nếu cần → **Xuất Excel** (cả đợt hoặc từng nhóm) theo mẫu
+   DanhsachTATC (STT | Mã SV | Họ đệm | Tên | Ngày sinh | Phái | Mã lớp | HL | Ghi chú).
+- Import lại TKB khi đã đóng: cập nhật lịch + sĩ số theo mã nhóm, giữ nguyên sinh viên; bị chặn nếu file mới bỏ mất nhóm
+  đang có sinh viên. Import lại danh sách: cập nhật hồ sơ, **không** đặt lại nhóm sinh viên đã chọn.
+- Sĩ số là **kế hoạch**: sinh viên vẫn đổi được sang nhóm đã đủ, giao diện báo “Vượt kế hoạch +n”.
+
+**Sinh viên**: bắt buộc đăng nhập cổng → menu tài khoản *Đăng ký lớp TĐNN* (hoặc banner ở trang Lớp bồi dưỡng). Chỉ thấy
+đợt có **MSSV = tên đăng nhập** trong danh sách đã đóng tiền; xem nhóm được xếp, so sánh lịch các nhóm, lịch tuần của mình,
+đổi nhóm khi đợt đang mở.
+
 ## 5. Sao lưu – khôi phục
 
 - Docker: `./scripts/backup.sh` (đặt cron 1h30 hằng ngày), khôi phục `./scripts/restore.sh backups/<thời điểm>`.
@@ -121,7 +144,7 @@ email / sao chép liên kết; danh sách tin có tìm kiếm không dấu, phâ
 ## 6. Kiểm thử
 
 ```bash
-./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 136 kiểm thử, SQLite trong bộ nhớ
+./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 157 kiểm thử, SQLite trong bộ nhớ
 python tests/integration_test.py --admin admin:MATKHAU --sv MSSV:MATKHAU     # tích hợp trên hệ thống đang chạy
 python tests/perf_test.py --admin admin:MATKHAU --users 20 --rounds 3         # hiệu năng (p50/p95)
 ```

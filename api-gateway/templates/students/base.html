@@ -53,7 +53,7 @@
                         <a href="{% url 'students:post_list' %}" {% if request.resolver_match.url_name == 'post_list' or request.resolver_match.url_name == 'post_detail' or request.resolver_match.url_name == 'post_list_by_category' %}class="active"{% endif %}>Tin tức</a>
                         <div class="student-nav-extra">
                             {% if request.user.is_authenticated %}
-                            {% if la_can_bo %}<a href="{% url 'admin_dashboard' %}"><i class="fa-solid fa-gauge-high me-2"></i>Trang quản trị</a>{% else %}<a href="{% url 'students:dashboard' %}"><i class="fa-regular fa-user me-2"></i>Trang của tôi</a><a href="{% url 'students:yeu_cau_ho_tro' %}"><i class="fa-regular fa-life-ring me-2"></i>Yêu cầu hỗ trợ</a>{% endif %}
+                            {% if la_can_bo %}<a href="{% url 'admin_dashboard' %}"><i class="fa-solid fa-gauge-high me-2"></i>Trang quản trị</a>{% else %}<a href="{% url 'students:dashboard' %}"><i class="fa-regular fa-user me-2"></i>Trang của tôi</a><a href="{% url 'students:dk_list' %}"><i class="fa-solid fa-people-group me-2"></i>Đăng ký lớp TĐNN</a><a href="{% url 'students:yeu_cau_ho_tro' %}"><i class="fa-regular fa-life-ring me-2"></i>Yêu cầu hỗ trợ</a>{% endif %}
                             <a href="{% url 'students:nop_chung_chi' %}"><i class="fa-solid fa-file-arrow-up me-2"></i>Nộp chứng chỉ</a>
                             <a href="{% url 'students:dang_xuat' %}" class="text-danger"><i class="fa-solid fa-arrow-right-from-bracket me-2"></i>Đăng xuất</a>
                             {% else %}
@@ -79,7 +79,7 @@
                                     <small class="text-muted">Tài khoản sinh viên</small>
                                 </li>
                                 <li><hr class="dropdown-divider"></li>
-                                {% if la_can_bo %}<li><a class="dropdown-item" href="{% url 'admin_dashboard' %}"><i class="fa-solid fa-gauge-high me-2"></i> Trang quản trị</a></li>{% else %}<li><a class="dropdown-item" href="{% url 'students:dashboard' %}"><i class="fa-solid fa-gauge-high me-2"></i> Trang của tôi</a></li><li><a class="dropdown-item" href="{% url 'students:yeu_cau_ho_tro' %}"><i class="fa-regular fa-life-ring me-2"></i> Yêu cầu hỗ trợ</a></li>{% endif %}
+                                {% if la_can_bo %}<li><a class="dropdown-item" href="{% url 'admin_dashboard' %}"><i class="fa-solid fa-gauge-high me-2"></i> Trang quản trị</a></li>{% else %}<li><a class="dropdown-item" href="{% url 'students:dashboard' %}"><i class="fa-solid fa-gauge-high me-2"></i> Trang của tôi</a></li><li><a class="dropdown-item" href="{% url 'students:dk_list' %}"><i class="fa-solid fa-people-group me-2"></i> Đăng ký lớp TĐNN</a></li><li><a class="dropdown-item" href="{% url 'students:yeu_cau_ho_tro' %}"><i class="fa-regular fa-life-ring me-2"></i> Yêu cầu hỗ trợ</a></li>{% endif %}
                                 <li><a class="dropdown-item text-danger" href="{% url 'students:dang_xuat' %}"><i class="fa-solid fa-arrow-right-from-bracket me-2"></i> Đăng xuất</a></li>
                             </ul>
                         </div>

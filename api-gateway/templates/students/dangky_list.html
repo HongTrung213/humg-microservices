@@ -1,0 +1,29 @@
+{% extends 'students/base.html' %}
+{% block title %}Đăng ký lớp TĐNN - {{ ten_viet_tat }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <nav aria-label="Breadcrumb"><ol class="breadcrumb bg-transparent p-0 m-0">
+        <li class="breadcrumb-item"><a href="{% url 'students:home' %}">Trang chủ</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Đăng ký lớp TĐNN</li></ol></nav>
+    <div class="post-list-head mt-3"><h1 class="post-list-title">Đăng ký lớp Trình độ ngoại ngữ</h1></div>
+    <p class="text-muted">Chỉ hiện các đợt mà bạn có tên trong danh sách sinh viên đã đóng học phí. Bạn được xếp sẵn một nhóm; trong thời gian đợt mở có thể xem lịch các nhóm và đổi sang nhóm phù hợp.</p>
+
+    <ul class="vb-list">
+        {% for c in dots %}
+        <li><a href="{% url 'students:dk_dot' c.id %}" class="vb-item">
+            <i class="fa-solid fa-people-group vb-ic" aria-hidden="true"></i>
+            <span class="vb-main"><b>{{ c.name }}</b>
+                <span class="vb-meta">
+                    <span class="badge-status badge-{{ c.tone }}">{% if c.is_open %}Đang mở{% else %}{{ c.status_label }}{% endif %}</span>
+                    <span>{{ c.semester }} {{ c.academic_year }}</span>
+                    {% if c.end_at %}<span><i class="fa-regular fa-clock"></i> hạn {{ c.end_at|date:"H:i d/m/Y" }}</span>{% endif %}
+                    <span>{% if c.group_code %}Nhóm của bạn: <b>{{ c.group_code }}</b>{% else %}Chưa có nhóm{% endif %}</span>
+                </span></span>
+            <i class="fa-solid fa-chevron-right vb-go" aria-hidden="true"></i></a></li>
+        {% empty %}
+        <li><div class="empty-state py-5"><i class="fa-solid fa-people-group"></i><strong>Bạn chưa có đợt đăng ký lớp nào</strong>
+            Danh sách được Trung tâm cập nhật sau khi bạn đóng học phí. Cần hỗ trợ: <a href="{% url 'students:yeu_cau_ho_tro' %}">gửi yêu cầu</a>.</div></li>
+        {% endfor %}
+    </ul>
+</div>
+{% endblock %}

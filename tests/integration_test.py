@@ -114,7 +114,7 @@ def main():
         r = admin.get(base + '/admin/bao-cao-cdr/?nhom_theo=lop', timeout=120)
         m = re.search(r'<strong>([\d.,]+)</strong><span>Sinh viên', r.text)
         check('Báo cáo CĐR có số liệu', bool(m), 'không thấy tổng sinh viên')
-        for path in ('/admin/cms/', '/admin/posts/', '/admin/posts/add/', '/admin/van-ban/'):
+        for path in ('/admin/cms/', '/admin/posts/', '/admin/posts/add/', '/admin/van-ban/', '/admin/dang-ky-lop/'):
             r = admin.get(base + path, timeout=60, allow_redirects=False)
             check(f'CMS: GET {path}', r.status_code == 200 and 'Traceback' not in r.text, str(r.status_code))
         r = admin.get(base + '/admin/he-thong/tep/', timeout=120, allow_redirects=False)
@@ -151,6 +151,8 @@ def main():
             check('Trang nộp chứng chỉ có danh mục', r.status_code == 200 and so_muc >= 10, f'{r.status_code}, {so_muc} mục')
             r = sv.get(base + '/yeu-cau-ho-tro/', timeout=30)
             check('Trang yêu cầu hỗ trợ', r.status_code == 200, str(r.status_code))
+            r = sv.get(base + '/dang-ky-lop-tdnn/', timeout=60)
+            check('Trang đăng ký lớp TĐNN của sinh viên', r.status_code == 200 and 'Traceback' not in r.text, str(r.status_code))
             r = sv.get(base + '/api/students/sinhvien/', timeout=30)
             check('Sinh viên không dùng được API chuyển tiếp', r.status_code in (401, 403), str(r.status_code))
             tok = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', sv.get(base + '/nop-chung-chi/', timeout=30).text)

@@ -1,0 +1,78 @@
+{% extends "admin/base.html" %}
+{% block title %}Đăng ký lớp TĐNN{% endblock %}
+{% block page_title %}<i class="fa-solid fa-people-group"></i>Đăng ký lớp TĐNN theo đợt{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item">Đào tạo</li><li class="breadcrumb-item active" aria-current="page">Đăng ký lớp TĐNN</li>{% endblock %}
+{% block page_actions %}
+<button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#taoDotModal"><i class="fa-solid fa-plus"></i> Tạo đợt mới</button>
+{% endblock %}
+
+{% block content %}
+<ol class="dk-steps">
+    <li><b>Tạo đợt + tải TKB</b><span>File TKB tạo Nhóm, sĩ số kế hoạch (cột Số SV), lịch học.</span></li>
+    <li><b>Tải danh sách đã đóng tiền</b><span>File DanhsachTATC: sinh viên + Nhóm ban đầu.</span></li>
+    <li><b>Kiểm tra rồi Mở đăng ký</b><span>Sinh viên đăng nhập cổng để xem lịch, đổi nhóm.</span></li>
+    <li><b>Đóng đợt, xuất danh sách lớp</b><span>Excel theo mẫu DanhsachTATC, từng nhóm hoặc cả đợt.</span></li>
+</ol>
+
+<div class="hu-mini-stats">
+    <div class="is-blue"><strong>{{ dots|length }}</strong><span>Tất cả đợt</span></div>
+    <div class="is-green"><strong>{{ dem.OPEN }}</strong><span>Đang mở</span></div>
+    <div class="is-orange"><strong>{{ dem.SCHEDULED }}</strong><span>Chờ mở</span></div>
+    <div class="is-gray"><strong>{{ dem.DRAFT }}</strong><span>Nháp</span></div>
+    <div class="is-red"><strong>{{ dem.CLOSED }}</strong><span>Đã đóng</span></div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Đợt đăng ký</th><th>Thời gian đăng ký</th><th class="text-center">Nhóm</th><th>Sinh viên đã đăng ký</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr></thead>
+            <tbody>
+            {% for c in dots %}
+            <tr>
+                <td><a href="{% url 'dk_dot_detail' c.id %}" class="fw-semibold text-body">{{ c.name }}</a>
+                    <div class="small text-muted">{{ c.semester|default:"—" }} · {{ c.academic_year|default:"—" }}</div></td>
+                <td class="small text-nowrap">{% if c.start_at %}{{ c.start_at|date:"H:i d/m/Y" }}{% else %}Khi bấm mở{% endif %}<br><span class="text-muted">→ {% if c.end_at %}{{ c.end_at|date:"H:i d/m/Y" }}{% else %}khi bấm đóng{% endif %}</span></td>
+                <td class="text-center tabular">{{ c.group_total }}</td>
+                <td style="min-width:180px"><span class="tabular fw-semibold">{{ c.registered_total }}/{{ c.student_total }}</span>
+                    <div class="dk-bar"><i style="width:{% if c.student_total %}{% widthratio c.registered_total c.student_total 100 %}{% else %}0{% endif %}%"></i></div></td>
+                <td><span class="badge-status badge-{{ c.tone }}">{{ c.status_label }}</span></td>
+                <td class="text-end text-nowrap">
+                    {% if c.status == 'DRAFT' and not c.student_total %}<a href="{% url 'dk_buoc_2' c.id %}" class="btn btn-outline-primary btn-sm">Bước 2: tải DS sinh viên</a>{% endif %}
+                    <a href="{% url 'dk_dot_detail' c.id %}" class="btn btn-outline-primary btn-sm" aria-label="Mở đợt {{ c.name }}"><i class="feather-arrow-right"></i></a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6"><div class="empty-state"><i class="fa-solid fa-people-group"></i><strong>Chưa có đợt đăng ký</strong>Bấm “Tạo đợt mới” và tải file thời khoá biểu.</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div></div>
+</div>
+
+<div class="modal fade" id="taoDotModal" tabindex="-1" aria-labelledby="taoDotTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg"><form method="post" enctype="multipart/form-data" class="modal-content">{% csrf_token %}
+        <div class="modal-header"><h5 class="modal-title" id="taoDotTitle">Bước 1 – Tạo đợt và tải thời khoá biểu</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body">
+            <div class="row g-3">
+                <div class="col-12"><label class="form-label fw-semibold" for="tenDot">Tên đợt *</label>
+                    <input id="tenDot" name="name" class="form-control" required maxlength="200" value="{{ form.name|default:'' }}" placeholder="vd Tiếng Anh tăng cường 2 – HK1 2026-2027"></div>
+                <div class="col-sm-6"><label class="form-label" for="hk">Học kỳ</label><input id="hk" name="semester" class="form-control" maxlength="50" value="{{ form.semester|default:'' }}" placeholder="vd HK1"></div>
+                <div class="col-sm-6"><label class="form-label" for="nh">Năm học</label><input id="nh" name="academic_year" class="form-control" maxlength="50" value="{{ form.academic_year|default:'' }}" placeholder="vd 2026-2027"></div>
+                <div class="col-sm-6"><label class="form-label" for="moLuc">Mở đăng ký lúc</label><input id="moLuc" type="datetime-local" name="start_at" class="form-control" value="{{ form.start_at|default:'' }}">
+                    <div class="form-text">Để trống: mở ngay khi bấm “Mở đăng ký”.</div></div>
+                <div class="col-sm-6"><label class="form-label" for="dongLuc">Đóng đăng ký lúc</label><input id="dongLuc" type="datetime-local" name="end_at" class="form-control" value="{{ form.end_at|default:'' }}">
+                    <div class="form-text">Quá giờ này hệ thống tự đóng.</div></div>
+                <div class="col-12"><label class="form-label fw-semibold" for="tkb">File thời khoá biểu (.xls / .xlsx) *</label>
+                    <input id="tkb" type="file" name="timetable_file" class="form-control" accept=".xls,.xlsx" required>
+                    <div class="form-text">Báo cáo TKB của Trường (vd <code>TKBtiengAnhtangcuong….xls</code>): cột <b>NH</b> = Nhóm, <b>Số SV</b> = sĩ số kế hoạch,
+                        <b>Thứ</b>, <b>Tiết BĐ</b>, <b>Số tiết</b>, <b>Phòng</b>, <b>Thời gian học</b> (dd/mm/yyyy - dd/mm/yyyy). Một nhóm có thể nhiều dòng.</div></div>
+            </div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button>
+            <button class="btn btn-primary" type="submit"><i class="fa-solid fa-arrow-right"></i> Tạo đợt, sang bước 2</button></div>
+    </form></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+{% if form.name %}<script>document.addEventListener('DOMContentLoaded', function () { new bootstrap.Modal(document.getElementById('taoDotModal')).show(); });</script>{% endif %}
+{% endblock %}

@@ -63,7 +63,7 @@ class AuditLogMiddleware:
         if method in ('POST', 'PUT', 'PATCH', 'DELETE') and dang_nhap and (
                 path.startswith('/admin/') or path.startswith('/profile/') or url_name in (
                     'nop_chung_chi', 'quick_add_cert_portal', 'student_delete_cert', 'cap_nhat_ho_so',
-                    'yeu_cau_ho_tro', 'yeu_cau_tao')):
+                    'yeu_cau_ho_tro', 'yeu_cau_tao', 'dk_chon')):
             data = {k: (v if k.lower() not in AN_TRUONG and not any(a in k.lower() for a in AN_TRUONG) else '***')
                     for k, v in request.POST.items()}
             chi_tiet = ', '.join(f'{k}={str(v)[:80]}' for k, v in list(data.items())[:25])

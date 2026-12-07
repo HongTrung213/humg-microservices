@@ -67,6 +67,18 @@ Tài liệu mô tả mô hình phân quyền đang cài đặt và kết quả r
   `/api/he-thong/tep-tham-chieu/` (chỉ role admin / token dịch vụ). Service nào không trả lời thì **không cho dọn**.
   Dọn tệp mồ côi = chuyển vào `_media/.thung_rac/<lô>/` (khôi phục được); mọi thao tác ghi *Nhật ký hệ thống*.
 
+### Đăng ký lớp TĐNN theo đợt (12/2026)
+
+- Trang quản trị đợt (tạo, import, mở / đóng, đổi nhóm hộ, sửa lịch, xuất Excel): chỉ `admin`, `staff`.
+  API `/api/dangky/` của training-service chỉ nhận token role `admin`, `staff` hoặc token dịch vụ – CVHT, cán bộ
+  khoa, phòng ban **không** gọi trực tiếp được.
+- Sinh viên bắt buộc đăng nhập cổng. MSSV luôn lấy từ tài khoản đăng nhập (không nhận MSSV từ form / URL), nên
+  không xem hay đổi nhóm hộ người khác được; chỉ thấy đợt có tên mình trong danh sách đã đóng tiền, lịch tuần chỉ
+  hiện nhóm của mình. Sĩ số tự cập nhật chỉ trả về cho đợt sinh viên đang xem.
+- Chỉ đổi nhóm khi đợt *Đang mở*; khi mở thì khoá sửa sĩ số / lịch / import để danh sách không đổi giữa chừng.
+- File import chỉ nhận `.xls` / `.xlsx` ≤ 10 MB. Mỗi lần sinh viên đổi nhóm ghi *Nhật ký hệ thống* và lưu nguồn
+  thay đổi (SV / cán bộ / import) cùng tài khoản thực hiện.
+
 ## 5. Việc cần làm khi triển khai
 
 1. `.env`: `SECRET_KEY`, `JWT_SIGNING_KEY` (giống nhau ở 8 service) là chuỗi ngẫu nhiên dài:

@@ -36,7 +36,7 @@
                         </li>
 
                         {% if la_quan_tri %}
-                        <li class="has-submenu {% if u in 'student_list student_add student_edit student_detail import_excel_student khoa_list khoa_add khoa_edit nganh_list nganh_add nganh_edit class_list class_add class_edit import_class_list import_class_schedule registration_list chungchi_list chungchi_add chungchi_edit cert_list tieu_chi_list yeu_cau_list yeu_cau_chi_tiet' %}active{% endif %}">
+                        <li class="has-submenu {% if u in 'student_list student_add student_edit student_detail import_excel_student khoa_list khoa_add khoa_edit nganh_list nganh_add nganh_edit class_list class_add class_edit import_class_list import_class_schedule registration_list dk_dot_list dk_dot_detail dk_buoc_2 chungchi_list chungchi_add chungchi_edit cert_list tieu_chi_list yeu_cau_list yeu_cau_chi_tiet' %}active{% endif %}">
                             <a href="#">Đào tạo <i class="fas fa-chevron-down"></i></a>
                             <ul class="submenu">
                                 <li class="{% if u == 'student_list' or u == 'student_add' or u == 'student_edit' or u == 'student_detail' or u == 'import_excel_student' %}active{% endif %}"><a href="{% url 'student_list' %}">Sinh viên</a></li>
@@ -44,6 +44,7 @@
                                 <li class="{% if u == 'nganh_list' or u == 'nganh_add' or u == 'nganh_edit' %}active{% endif %}"><a href="{% url 'nganh_list' %}">Ngành</a></li>
                                 <li class="{% if u == 'class_list' or u == 'class_add' or u == 'class_edit' or u == 'import_class_list' or u == 'import_class_schedule' %}active{% endif %}"><a href="{% url 'class_list' %}">Lớp bồi dưỡng</a></li>
                                 <li class="{% if u == 'registration_list' %}active{% endif %}"><a href="{% url 'registration_list' %}">Đăng ký lớp</a></li>
+                                <li class="{% if u == 'dk_dot_list' or u == 'dk_dot_detail' or u == 'dk_buoc_2' %}active{% endif %}"><a href="{% url 'dk_dot_list' %}">Đăng ký lớp TĐNN theo đợt</a></li>
                                 <li class="{% if u == 'chungchi_list' or u == 'chungchi_add' or u == 'chungchi_edit' %}active{% endif %}"><a href="{% url 'chungchi_list' %}">Danh mục chứng chỉ</a></li>
                                 <li class="{% if u == 'cert_list' %}active{% endif %}"><a href="{% url 'cert_list' %}">Duyệt chứng chỉ sinh viên</a></li>
                                 <li class="{% if u == 'tieu_chi_list' %}active{% endif %}"><a href="{% url 'tieu_chi_list' %}">Tiêu chí CĐR</a></li>
@@ -114,7 +115,7 @@
                                 {{ request.user.username|first }}
                                 {% endif %}
                             </span>
-                            <span class="d-none d-md-inline">{{ request.user.get_full_name|default:request.user.username }}</span>
+                            <span class="admin-user-name d-none d-md-inline">{{ request.user.get_full_name|default:request.user.username }}</span>
                             <i class="fas fa-chevron-down"></i>
                         </a>
                         <ul class="dropdown-menu dropdown-menu-end">
