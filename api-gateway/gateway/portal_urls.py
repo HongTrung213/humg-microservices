@@ -2,6 +2,7 @@ from django.urls import path
 from . import views as gateway_views
 from . import support_views
 from . import cert_views
+from . import cms_views
 
 app_name = 'students'
 
@@ -14,8 +15,9 @@ urlpatterns = [
     path('dang-xuat/', gateway_views.dang_xuat, name='dang_xuat'),
 
     # Quy chế - Văn bản
-    path('quy-che/', gateway_views.quy_che_list, name='quy_che_list'),
-    path('quy-che/<slug:slug>/', gateway_views.quy_che_detail, name='quy_che_detail'),
+    path('quy-che/', cms_views.quy_che_list, name='quy_che_list'),
+    path('quy-che/<slug:slug>/', cms_views.quy_che_detail, name='quy_che_detail'),
+    path('quy-che/<slug:slug>/tep-goc/', cms_views.quy_che_tep_goc, name='quy_che_tep_goc'),
 
     # Chứng chỉ
     path('nop-chung-chi/', cert_views.nop_chung_chi, name='nop_chung_chi'),
@@ -24,9 +26,12 @@ urlpatterns = [
     path('cert/<int:cert_id>/delete/', gateway_views.student_delete_cert, name='student_delete_cert'),
 
     # Tin tức / CMS
-    path('tin-tuc/', gateway_views.post_list_portal, name='post_list'),
-    path('tin-tuc/<slug:slug>/', gateway_views.post_detail, name='post_detail'),
-    path('tin-tuc/danh-muc/<slug:slug>/', gateway_views.post_list_by_category, name='post_list_by_category'),
+    path('tin-tuc/', cms_views.post_list_portal, name='post_list'),
+    path('tin-tuc/danh-muc/<slug:slug>/', cms_views.post_list_by_category, name='post_list_by_category'),
+    path('tin-tuc/tep/<int:tid>/xem/', cms_views.tep_xem, name='tep_xem'),
+    path('tin-tuc/tep/<int:tid>/tai/', cms_views.tep_tai, name='tep_tai'),
+    path('tin-tuc/<slug:slug>/', cms_views.post_detail, name='post_detail'),
+    path('tin-tuc/<slug:slug>/chia-se/', cms_views.post_chia_se, name='post_chia_se'),
 
     # Lớp bồi dưỡng
     path('danh-sach-lop/', gateway_views.danh_sach_lop, name='danh_sach_lop'),

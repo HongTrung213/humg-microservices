@@ -1,9 +1,11 @@
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, include, re_path
 from django.conf import settings
 from django.conf.urls.static import static
 from .token_api import HumgTokenRefreshView, HumgTokenView
 from . import views as gateway_views
+from . import cms_views
+from . import file_admin_views
 from . import cdr_views
 from . import support_views
 from . import cert_views
@@ -75,10 +77,28 @@ urlpatterns = [
     path('admin/classes/import/', gateway_views.import_class_list, name='import_class_list'),
 
     # CMS
-    path('admin/posts/', gateway_views.post_list, name='post_list'),
-    path('admin/posts/add/', gateway_views.post_create, name='post_add'),
-    path('admin/posts/<int:pk>/edit/', gateway_views.post_edit, name='post_edit'),
-    path('admin/posts/<int:pk>/delete/', gateway_views.post_delete, name='post_delete'),
+    path('admin/cms/', cms_views.cms_dashboard, name='cms_dashboard'),
+    path('admin/posts/', cms_views.post_list, name='post_list'),
+    path('admin/posts/add/', cms_views.post_create, name='post_add'),
+    path('admin/posts/<int:pk>/edit/', cms_views.post_edit, name='post_edit'),
+    path('admin/posts/<int:pk>/delete/', cms_views.post_delete, name='post_delete'),
+    path('admin/posts/<int:pk>/duplicate/', cms_views.post_duplicate, name='post_duplicate'),
+    path('admin/posts/<int:pk>/quick/', cms_views.post_quick, name='post_quick'),
+    path('admin/cms/tep/them/', cms_views.cms_tep_them, name='cms_tep_them'),
+    path('admin/cms/tep/<int:tid>/', cms_views.cms_tep_xem, name='cms_tep_xem'),
+    path('admin/cms/tep/<int:tid>/sua/', cms_views.cms_tep_sua, name='cms_tep_sua'),
+    path('admin/cms/tep/<int:tid>/delete/', cms_views.cms_tep_xoa, name='cms_tep_xoa'),
+    path('admin/cms/anh/', cms_views.cms_anh_list, name='cms_anh_list'),
+    path('admin/cms/anh/tai-len/', cms_views.cms_anh_tai_len, name='cms_anh_tai_len'),
+    path('admin/van-ban/', cms_views.van_ban_list, name='van_ban_list'),
+    path('admin/van-ban/add/', cms_views.van_ban_create, name='van_ban_add'),
+    path('admin/van-ban/<int:pk>/edit/', cms_views.van_ban_edit, name='van_ban_edit'),
+    path('admin/van-ban/<int:pk>/delete/', cms_views.van_ban_delete, name='van_ban_delete'),
+    path('admin/van-ban/<int:pk>/file/', cms_views.van_ban_file_admin, name='van_ban_file_admin'),
+    path('admin/he-thong/tep/', file_admin_views.quan_tri_tep, name='quan_tri_tep'),
+    path('admin/he-thong/tep/tai/', file_admin_views.quan_tri_tep_tai, name='quan_tri_tep_tai'),
+    path('admin/he-thong/tep/don/', file_admin_views.quan_tri_tep_don, name='quan_tri_tep_don'),
+    path('admin/he-thong/tep/thung-rac/', file_admin_views.quan_tri_thung_rac, name='quan_tri_thung_rac'),
     path('admin/categories/', gateway_views.category_list, name='category_list'),
     path('admin/categories/add/', gateway_views.category_create, name='category_add'),
     path('admin/categories/<int:pk>/edit/', gateway_views.category_edit, name='category_edit'),
@@ -161,6 +181,9 @@ urlpatterns = [
     path('profile/avatar/', gateway_views.profile_upload_avatar, name='profile_upload_avatar'),
 ]
 
+# /media/: KHÔNG phục vụ cả thư mục (trong đó có minh chứng chứng chỉ, tệp yêu cầu hỗ trợ…). Chỉ ảnh công khai
+# và ảnh đại diện (cần đăng nhập) đi qua view kiểm tra; chạy cả khi DEBUG=False (production).
+urlpatterns += [re_path(r'^media/(?P<path>.+)$', cms_views.media_an_toan, name='media_an_toan')]
+
 if settings.DEBUG:
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

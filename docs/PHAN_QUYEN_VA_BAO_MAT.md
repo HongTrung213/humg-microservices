@@ -50,9 +50,22 @@ Tài liệu mô tả mô hình phân quyền đang cài đặt và kết quả r
 | Trung bình | Refresh token giữ vai trò cũ, vẫn dùng được khi tài khoản bị khoá | Kiểm tra lại người dùng khi làm mới |
 | Trung bình | CVHT sửa / xoá ý kiến tư vấn của người khác; giả tên người ghi | Chỉ sửa / xoá của mình; tài khoản ghi lấy từ token |
 | Trung bình | Bài viết chưa xuất bản, văn bản đã ẩn vẫn xem được trên cổng thông tin | Chỉ cán bộ thấy |
+| Cao | Khi `DEBUG=True`, `/media/` phục vụ cả thư mục `_media` (Gateway và student-service) ⇒ ai biết đường dẫn tải được minh chứng chứng chỉ, tệp yêu cầu hỗ trợ; khi `DEBUG=False` thì ảnh đại diện lại không hiện | Gateway phục vụ `/media/` qua view kiểm tra: chỉ `cms/anh_bia/`, `cms/anh/`, `announcements/` (công khai) và `avatars/` (phải đăng nhập); service không phục vụ `/media/` |
+| Trung bình | API CMS công khai trả tài khoản người đăng; đếm bài nháp trong số bài của danh mục | Ẩn tài khoản / đường dẫn lưu trữ với khách; chỉ đếm bài công khai |
 | Thấp | Chuyển hướng `next` ra ngoài hệ thống (`/\evil.com`) | `url_has_allowed_host_and_scheme` |
 | Thấp | JSON nhúng trong `<script>` không thoát ký tự | Thoát `< > &` |
 | Thấp | API gán vai trò cũ không ghi nhật ký, vai trò giới hạn | Ghi nhật ký, đủ vai trò |
+
+### CMS và tệp (12/2026)
+
+- Tệp đính kèm, ảnh bìa, ảnh trong bài: kiểm tra đuôi + nội dung đầu tệp (chặn `.html`, `.svg`, `.exe` đổi tên),
+  ảnh kiểm tra bằng Pillow; một tệp sai thì cả lượt tải lên bị từ chối. Chỉ PDF / ảnh được hiển thị trực tiếp,
+  loại khác luôn tải về (`nosniff`). `<iframe>` trong nội dung chỉ nhận YouTube / Vimeo / Facebook.
+- Tệp của bài nháp / hẹn giờ / văn bản ẩn không tải được qua cổng thông tin. API `/api/tep/`, `/api/anh-tai-len/`,
+  `/api/thong-ke/` của cms-service không công khai.
+- Trang *Dữ liệu tệp trên máy chủ* chỉ dành cho quản trị hệ thống; đối chiếu CSDL của 5 service qua
+  `/api/he-thong/tep-tham-chieu/` (chỉ role admin / token dịch vụ). Service nào không trả lời thì **không cho dọn**.
+  Dọn tệp mồ côi = chuyển vào `_media/.thung_rac/<lô>/` (khôi phục được); mọi thao tác ghi *Nhật ký hệ thống*.
 
 ## 5. Việc cần làm khi triển khai
 

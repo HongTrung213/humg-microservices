@@ -86,6 +86,32 @@ Phạm vi khoa/lớp nằm trong JWT; Student Service và Report Service tự l�
   `python manage.py check --deploy` báo lỗi `humg.E001` và Docker không khởi động Gateway.
 - **Microsoft 365**: bắt buộc `MS_TENANT_ID`; thiếu thì nút đăng nhập M365 tự ẩn.
 
+## 4b. CMS – tin tức, văn bản, tệp trên máy chủ
+
+| Chức năng | Ở đâu | Ai dùng |
+|---|---|---|
+| Thống kê nội dung: số bài (đã đăng / nháp / hẹn giờ), lượt xem, lượt chia sẻ, lượt tải tệp theo ngày (7 / 30 / 90 ngày / 12 tháng, so với kỳ trước), bài xem nhiều, theo danh mục, theo người đăng, kênh chia sẻ, tệp tải nhiều | CMS → Thống kê nội dung (`/admin/cms/`) | Quản trị, cán bộ Trung tâm |
+| Bài viết: người đăng (tài khoản ghi tự động + tên hiển thị, đơn vị), người sửa cuối, ảnh bìa tải lên hoặc chọn thư viện, ghim, hẹn giờ đăng, nhân bản, đăng / gỡ nhanh, lọc theo danh mục / trạng thái / người đăng, tìm không dấu | CMS → Bài viết | Quản trị, cán bộ Trung tâm |
+| Nhiều tệp đính kèm (kéo-thả, ≤ 20 tệp/lần, mỗi tệp ≤ 20 MB): PDF, Word, Excel, PowerPoint, ảnh, ZIP/RAR, TXT/CSV, MP3/MP4. Đổi tên hiển thị, bật / tắt "hiện nội dung PDF", xoá | Form soạn bài / văn bản | Quản trị, cán bộ Trung tâm |
+| Ảnh trong nội dung: nút Ảnh → thẻ *Tải lên*, hoặc kéo-thả / dán ảnh vào trình soạn thảo | Form soạn bài / văn bản | Quản trị, cán bộ Trung tâm |
+| Văn bản – Quy chế – Biểu mẫu: số hiệu, ngày ban hành, nhiều tệp, ẩn / hiện | CMS → Văn bản – Quy chế | Quản trị, cán bộ Trung tâm |
+| Dữ liệu tệp trên máy chủ: dung lượng theo nguồn / loại, ổ đĩa còn trống, tệp mồ côi, bản ghi mất tệp, thùng rác (khôi phục được) | Hệ thống → Dữ liệu tệp trên máy chủ | Chỉ quản trị hệ thống |
+
+Trên cổng thông tin: bài viết hiện người đăng, ngày đăng / cập nhật, lượt xem, tệp đính kèm, **nội dung PDF xem ngay
+trong bài** (cả trên điện thoại, không cần cài gì), nút chia sẻ Facebook / ứng dụng của điện thoại (Zalo, Messenger…) /
+email / sao chép liên kết; danh sách tin có tìm kiếm không dấu, phân trang, “Xem nhiều”.
+
+- Lượt xem tính 1 lần / phiên trình duyệt / bài, bỏ qua bot; lượt chia sẻ ghi khi bấm nút chia sẻ; lượt tải tính khi
+  bấm *Tải về* (1 lần / phiên / tệp).
+- Tệp lưu trong thư mục `_media` dùng chung (`cms/tep/`, `cms/anh/`, `cms/anh_bia/`). Xoá bài / tệp thì tệp trên đĩa
+  cũng được xoá.
+- Giới hạn có thể đổi trong `.env` của cms-service: `CMS_MAX_FILE_MB=20`, `CMS_MAX_IMAGE_MB=5`.
+  Nếu đặt Nginx phía trước Gateway: `client_max_body_size 200m;`.
+- Trình xem PDF dùng pdf.js đặt sẵn trong `api-gateway/static/vendor/pdfjs/` (không cần Internet). Trình soạn thảo
+  (CKEditor) và biểu đồ (Chart.js) vẫn tải từ CDN – máy cán bộ cần có Internet.
+- `/media/` chỉ phục vụ ảnh công khai (ảnh bìa, ảnh trong bài, thông báo đợt thi) và ảnh đại diện (phải đăng nhập).
+  Minh chứng chứng chỉ, tệp yêu cầu hỗ trợ, tệp đính kèm đi qua đường dẫn riêng có kiểm tra quyền.
+
 ## 5. Sao lưu – khôi phục
 
 - Docker: `./scripts/backup.sh` (đặt cron 1h30 hằng ngày), khôi phục `./scripts/restore.sh backups/<thời điểm>`.
@@ -95,7 +121,7 @@ Phạm vi khoa/lớp nằm trong JWT; Student Service và Report Service tự l�
 ## 6. Kiểm thử
 
 ```bash
-./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 97 kiểm thử, SQLite trong bộ nhớ
+./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 136 kiểm thử, SQLite trong bộ nhớ
 python tests/integration_test.py --admin admin:MATKHAU --sv MSSV:MATKHAU     # tích hợp trên hệ thống đang chạy
 python tests/perf_test.py --admin admin:MATKHAU --users 20 --rounds 3         # hiệu năng (p50/p95)
 ```

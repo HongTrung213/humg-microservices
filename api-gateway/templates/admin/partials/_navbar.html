@@ -59,10 +59,12 @@
                             </ul>
                         </li>
 
-                        <li class="has-submenu {% if u in 'post_list post_add post_edit category_list category_add category_edit slider_list slider_add slider_edit quicklink_list quicklink_add quicklink_edit thongbao_list thongbao_add thongbao_edit' %}active{% endif %}">
+                        <li class="has-submenu {% if u in 'cms_dashboard post_list post_add post_edit van_ban_list van_ban_add van_ban_edit category_list category_add category_edit slider_list slider_add slider_edit quicklink_list quicklink_add quicklink_edit thongbao_list thongbao_add thongbao_edit' %}active{% endif %}">
                             <a href="#">CMS <i class="fas fa-chevron-down"></i></a>
                             <ul class="submenu">
+                                <li class="{% if u == 'cms_dashboard' %}active{% endif %}"><a href="{% url 'cms_dashboard' %}">Thống kê nội dung</a></li>
                                 <li class="{% if u == 'post_list' or u == 'post_add' or u == 'post_edit' %}active{% endif %}"><a href="{% url 'post_list' %}">Bài viết</a></li>
+                                <li class="{% if u == 'van_ban_list' or u == 'van_ban_add' or u == 'van_ban_edit' %}active{% endif %}"><a href="{% url 'van_ban_list' %}">Văn bản – Quy chế</a></li>
                                 <li class="{% if u == 'category_list' or u == 'category_add' or u == 'category_edit' %}active{% endif %}"><a href="{% url 'category_list' %}">Danh mục</a></li>
                                 <li class="{% if u == 'slider_list' or u == 'slider_add' or u == 'slider_edit' %}active{% endif %}"><a href="{% url 'slider_list' %}">Slider</a></li>
                                 <li class="{% if u == 'quicklink_list' or u == 'quicklink_add' or u == 'quicklink_edit' %}active{% endif %}"><a href="{% url 'quicklink_list' %}">Quicklink</a></li>
@@ -87,12 +89,13 @@
                         </li>
 
                         {% if la_admin %}
-                        <li class="has-submenu {% if u in 'user_list user_add user_edit group_list group_add group_edit nhat_ky' %}active{% endif %}">
+                        <li class="has-submenu {% if u in 'user_list user_add user_edit group_list group_add group_edit nhat_ky quan_tri_tep' %}active{% endif %}">
                             <a href="#">Hệ thống <i class="fas fa-chevron-down"></i></a>
                             <ul class="submenu">
                                 <li class="{% if u == 'user_list' or u == 'user_add' or u == 'user_edit' %}active{% endif %}"><a href="{% url 'user_list' %}">Người dùng & vai trò</a></li>
                                 <li class="{% if u == 'group_list' or u == 'group_add' or u == 'group_edit' %}active{% endif %}"><a href="{% url 'group_list' %}">Nhóm quyền</a></li>
                                 <li class="{% if u == 'nhat_ky' %}active{% endif %}"><a href="{% url 'nhat_ky' %}">Nhật ký hệ thống</a></li>
+                                <li class="{% if u == 'quan_tri_tep' %}active{% endif %}"><a href="{% url 'quan_tri_tep' %}">Dữ liệu tệp trên máy chủ</a></li>
                                 <li><a href="{% url 'students:home' %}">Xem cổng sinh viên</a></li>
                             </ul>
                         </li>

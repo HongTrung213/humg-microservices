@@ -76,6 +76,7 @@ def main():
     ap.add_argument('--admin', required=True, help='tài khoản:mật khẩu cán bộ quản trị')
     ap.add_argument('--sv', help='MSSV:mật khẩu sinh viên (tùy chọn)')
     ap.add_argument('--services', default='http://127.0.0.1:8001,http://127.0.0.1:8003,http://127.0.0.1:8004,http://127.0.0.1:8007')
+    ap.add_argument('--cms', default='http://127.0.0.1:8006')
     a = ap.parse_args()
     base = a.base.rstrip('/')
     admin_tk = tach(a.admin, '--admin')
@@ -113,6 +114,28 @@ def main():
         r = admin.get(base + '/admin/bao-cao-cdr/?nhom_theo=lop', timeout=120)
         m = re.search(r'<strong>([\d.,]+)</strong><span>Sinh viên', r.text)
         check('Báo cáo CĐR có số liệu', bool(m), 'không thấy tổng sinh viên')
+        for path in ('/admin/cms/', '/admin/posts/', '/admin/posts/add/', '/admin/van-ban/'):
+            r = admin.get(base + path, timeout=60, allow_redirects=False)
+            check(f'CMS: GET {path}', r.status_code == 200 and 'Traceback' not in r.text, str(r.status_code))
+        r = admin.get(base + '/admin/he-thong/tep/', timeout=120, allow_redirects=False)
+        check('Quản trị tệp (chỉ admin hệ thống)', r.status_code in (200, 403) and 'Traceback' not in r.text, str(r.status_code))
+        if r.status_code == 200:
+            check('Quản trị tệp: đối chiếu đủ các service', 'Chưa đối chiếu được' not in r.text,
+                  'có service không trả lời /api/he-thong/tep-tham-chieu/')
+
+    print('2b. Cổng thông tin & tệp')
+    for path in ('/tin-tuc/', '/quy-che/'):
+        r = requests.get(base + path, timeout=60)
+        check(f'GET {path}', r.status_code == 200 and 'Traceback' not in r.text, str(r.status_code))
+    r = requests.get(base + '/media/chung_chi/khong-duoc-lo.pdf', timeout=20)
+    check('/media/ không lộ minh chứng chứng chỉ', r.status_code == 404, str(r.status_code))
+    try:
+        r = requests.get(a.cms.rstrip('/') + '/api/thong-ke/', timeout=10)
+        check('CMS: thống kê không công khai', r.status_code in (401, 403), str(r.status_code))
+        r = requests.get(a.cms.rstrip('/') + '/api/tep/', timeout=10)
+        check('CMS: danh sách tệp không công khai', r.status_code in (401, 403), str(r.status_code))
+    except requests.RequestException:
+        pass
 
     if sv_tk:
         print('3. Cổng sinh viên')

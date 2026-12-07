@@ -1,0 +1,192 @@
+{% extends "admin/base.html" %}
+{% block title %}Quản trị tệp trên máy chủ{% endblock %}
+{% block page_title %}<i class="fa-solid fa-hard-drive"></i>Dữ liệu tệp trên máy chủ{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item">Hệ thống</li><li class="breadcrumb-item active" aria-current="page">Quản trị tệp</li>{% endblock %}
+
+{% block content %}
+{% if loi_dv %}
+<div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation"></i>
+    <span><b>Chưa đối chiếu được với:</b> {{ loi_dv|join:"; " }}. Trạng thái “mồ côi” tạm ẩn và chức năng dọn tệp bị khoá cho đến khi các service trên chạy lại – tránh xoá nhầm tệp đang dùng.</span></div>
+{% endif %}
+
+<div class="cms-kpis">
+    <div class="cms-kpi"><span class="cms-kpi-ic"><i class="fa-solid fa-database"></i></span>
+        <div><strong>{{ tong|dung_luong }}</strong><span>Dung lượng tệp</span><small>{{ so_tep }} tệp trong thư mục lưu trữ</small></div></div>
+    <div class="cms-kpi"><span class="cms-kpi-ic"><i class="fa-solid fa-hard-drive"></i></span>
+        <div>{% if o_dia %}<strong>{{ o_dia.free|dung_luong }}</strong><span>Ổ đĩa còn trống</span>
+            <small>đã dùng {{ o_dia_pct }}% của {{ o_dia.total|dung_luong }}</small>
+            <div class="cms-meter {% if o_dia_pct >= 90 %}is-danger{% elif o_dia_pct >= 75 %}is-warning{% endif %}" role="meter" aria-valuenow="{{ o_dia_pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Mức dùng ổ đĩa"><i style="width:{{ o_dia_pct }}%"></i></div>
+            {% else %}<strong>—</strong><span>Ổ đĩa</span>{% endif %}</div></div>
+    <div class="cms-kpi"><span class="cms-kpi-ic"><i class="fa-solid fa-link-slash"></i></span>
+        <div><strong>{% if du_lieu_day_du %}{{ mo_coi_so }}{% else %}?{% endif %}</strong><span>Tệp mồ côi</span>
+            <small>{% if du_lieu_day_du %}{{ mo_coi_kt|dung_luong }} không còn bản ghi nào dùng{% else %}chưa đối chiếu đủ{% endif %}</small></div></div>
+    <div class="cms-kpi"><span class="cms-kpi-ic"><i class="fa-solid fa-file-circle-exclamation"></i></span>
+        <div><strong>{{ mat_tep_so }}</strong><span>Bản ghi mất tệp</span><small>CSDL trỏ tới tệp không còn trên đĩa</small></div></div>
+    <div class="cms-kpi"><span class="cms-kpi-ic"><i class="fa-regular fa-trash-can"></i></span>
+        <div><strong>{{ rac_so }}</strong><span>Trong thùng rác</span><small>{{ rac_kt|dung_luong }}</small></div></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-xl-6">
+        <div class="card h-100">
+            <div class="card-header"><h2 class="card-title mb-0">Theo nguồn dữ liệu</h2></div>
+            <div class="card-body p-0"><div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>Nguồn</th><th class="text-end">Số tệp</th><th style="width:40%">Dung lượng</th><th class="text-end">Mồ côi</th></tr></thead>
+                    <tbody>{% for r in theo_nguon %}
+                    <tr><td><a href="?nguon={{ r.ten|urlencode }}#ds-tep">{{ r.ten }}</a></td><td class="text-end tabular">{{ r.so }}</td>
+                        <td><div class="cms-inline-bar"><i style="width:{{ r.ti_le }}%"></i><b class="tabular">{{ r.kich_thuoc|dung_luong }}</b></div></td>
+                        <td class="text-end tabular">{% if du_lieu_day_du %}{% if r.mo_coi %}<a href="?nguon={{ r.ten|urlencode }}&tt=mo_coi#ds-tep" class="text-danger">{{ r.mo_coi }}</a>{% else %}0{% endif %}{% else %}—{% endif %}</td></tr>
+                    {% empty %}<tr><td colspan="4" class="text-muted small p-3">Thư mục lưu trữ đang trống.</td></tr>{% endfor %}</tbody>
+                </table>
+            </div></div>
+        </div>
+    </div>
+    <div class="col-xl-6">
+        <div class="card h-100">
+            <div class="card-header"><h2 class="card-title mb-0">Theo loại tệp</h2></div>
+            <div class="card-body p-0"><div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>Loại</th><th class="text-end">Số tệp</th><th style="width:48%">Dung lượng</th></tr></thead>
+                    <tbody>{% for r in theo_loai %}
+                    <tr><td><a href="?nhom={{ r.ma }}#ds-tep">{{ r.ten }}</a></td><td class="text-end tabular">{{ r.so }}</td>
+                        <td><div class="cms-inline-bar"><i style="width:{{ r.ti_le }}%"></i><b class="tabular">{{ r.kich_thuoc|dung_luong }}</b></div></td></tr>
+                    {% empty %}<tr><td colspan="3" class="text-muted small p-3">—</td></tr>{% endfor %}</tbody>
+                </table>
+            </div></div>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-3" id="ds-tep">
+    <div class="card-header d-block">
+        <form method="get" class="cdr-filter" role="search" action="#ds-tep">
+            <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Tên / đường dẫn tệp" aria-label="Tìm tệp">
+            <select name="nguon" class="form-select form-select-sm" aria-label="Nguồn"><option value="">Mọi nguồn</option>{% for n in nguon_choices %}<option value="{{ n }}" {% if nguon == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+            <select name="nhom" class="form-select form-select-sm" aria-label="Loại tệp"><option value="">Mọi loại</option>{% for m, n in nhom_choices %}<option value="{{ m }}" {% if nhom == m %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+            <select name="tt" class="form-select form-select-sm" aria-label="Trạng thái"><option value="">Mọi trạng thái</option><option value="dang_dung" {% if tt == 'dang_dung' %}selected{% endif %}>Đang được dùng</option><option value="mo_coi" {% if tt == 'mo_coi' %}selected{% endif %}>Mồ côi</option></select>
+            <select name="sx" class="form-select form-select-sm" aria-label="Sắp xếp"><option value="lon" {% if sx == 'lon' %}selected{% endif %}>Lớn nhất</option><option value="moi" {% if sx == 'moi' %}selected{% endif %}>Mới nhất</option><option value="cu" {% if sx == 'cu' %}selected{% endif %}>Cũ nhất</option><option value="ten" {% if sx == 'ten' %}selected{% endif %}>Theo tên</option></select>
+            <button class="btn btn-primary btn-sm"><i class="feather-filter"></i> Lọc</button>
+            {% if qs %}<a href="{% url 'quan_tri_tep' %}#ds-tep" class="btn btn-link btn-sm">Bỏ lọc</a>{% endif %}
+        </form>
+    </div>
+    <form method="post" action="{% url 'quan_tri_tep_don' %}" id="donForm">{% csrf_token %}
+        <input type="hidden" name="qs" value="{{ qs }}">
+        <div class="card-body p-0"><div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr>
+                    <th style="width:36px">{% if du_lieu_day_du %}<input type="checkbox" class="form-check-input" id="chonHet" aria-label="Chọn mọi tệp mồ côi trên trang">{% endif %}</th>
+                    <th>Tệp</th><th>Nguồn</th><th>Được dùng bởi</th><th class="text-end">Dung lượng</th><th>Ngày</th><th class="text-end">Tải</th></tr></thead>
+                <tbody>
+                {% for f in files %}
+                <tr>
+                    <td>{% if f.mo_coi %}<input type="checkbox" class="form-check-input" name="p" value="{{ f.path }}" data-mo-coi aria-label="Chọn {{ f.ten }}">{% endif %}</td>
+                    <td><i class="fa-solid {{ f.ten|bieu_tuong_tep }} me-1"></i><span class="fw-semibold">{{ f.ten|truncatechars:60 }}</span><div class="small text-muted text-break">{{ f.path }}</div></td>
+                    <td class="small">{{ f.nguon }}</td>
+                    <td class="small">{% if f.dung_boi %}<span class="text-muted">{{ f.dung_boi }}</span>{% elif f.mo_coi %}<span class="badge-status badge-danger">Mồ côi</span>{% elif du_lieu_day_du %}<span class="badge-status badge-warning" title="Tệp mới hơn {{ tuoi_gio }} giờ">Mới tải lên</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                    <td class="text-end tabular text-nowrap">{{ f.kich_thuoc|dung_luong }}</td>
+                    <td class="small text-nowrap">{{ f.ngay|date:"d/m/Y H:i" }}</td>
+                    <td class="text-end text-nowrap">
+                        {% if f.nhom == 'anh' or f.nhom == 'pdf' %}<a class="btn btn-outline-info btn-sm" href="{% url 'quan_tri_tep_tai' %}?p={{ f.path|urlencode }}&xem=1" target="_blank" rel="noopener" aria-label="Xem {{ f.ten }}"><i class="feather-eye"></i></a>{% endif %}
+                        <a class="btn btn-outline-secondary btn-sm" href="{% url 'quan_tri_tep_tai' %}?p={{ f.path|urlencode }}" aria-label="Tải {{ f.ten }}"><i class="feather-download"></i></a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7"><div class="empty-state"><i class="fa-regular fa-folder-open"></i><strong>Không có tệp</strong>phù hợp bộ lọc.</div></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div></div>
+        <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex gap-2 align-items-center flex-wrap">
+                {% if du_lieu_day_du and mo_coi_so %}
+                <button type="submit" class="btn btn-outline-danger btn-sm" id="btnDonChon" disabled><i class="fa-regular fa-trash-can"></i> Chuyển tệp đã chọn vào thùng rác</button>
+                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#donHetModal"><i class="fa-solid fa-broom"></i> Dọn tất cả {{ mo_coi_so }} tệp mồ côi ({{ mo_coi_kt|dung_luong }})</button>
+                {% endif %}
+                <span class="small text-muted">{{ so_ket_qua }} tệp{% if so_trang > 1 %} · trang {{ page }}/{{ so_trang }}{% endif %}</span>
+            </div>
+            {% if so_trang > 1 %}
+            <nav aria-label="Phân trang"><ul class="pagination pagination-sm mb-0">
+                {% if page > 1 %}<li class="page-item"><a class="page-link" href="?{% if qs %}{{ qs }}&{% endif %}page={{ page|add:-1 }}#ds-tep" aria-label="Trang trước">‹</a></li>{% endif %}
+                {% for n in cac_trang %}<li class="page-item {% if n == page %}active{% endif %}"><a class="page-link" href="?{% if qs %}{{ qs }}&{% endif %}page={{ n }}#ds-tep">{{ n }}</a></li>{% endfor %}
+                {% if page < so_trang %}<li class="page-item"><a class="page-link" href="?{% if qs %}{{ qs }}&{% endif %}page={{ page|add:1 }}#ds-tep" aria-label="Trang sau">›</a></li>{% endif %}
+            </ul></nav>
+            {% endif %}
+        </div>
+    </form>
+</div>
+<p class="small text-muted mt-2"><i class="fa-solid fa-circle-info"></i> Tệp <b>mồ côi</b> là tệp nằm trong thư mục lưu trữ nhưng không còn bản ghi nào trong CSDL trỏ tới (thường do tải lại ảnh, xoá dữ liệu bằng công cụ ngoài). Tệp mới hơn {{ tuoi_gio }} giờ không bị coi là mồ côi. Dọn tệp chỉ chuyển vào thùng rác, khôi phục được.</p>
+
+{% if mat_tep %}
+<div class="card mt-3">
+    <div class="card-header"><h2 class="card-title mb-0">Bản ghi mất tệp ({{ mat_tep_so }})</h2></div>
+    <div class="card-body p-0"><div class="table-responsive" style="max-height:320px">
+        <table class="table table-sm mb-0"><thead><tr><th>Đường dẫn trong CSDL</th><th>Bản ghi</th></tr></thead>
+            <tbody>{% for p, n in mat_tep %}<tr><td class="small text-break">{{ p }}</td><td class="small text-muted">{{ n }}</td></tr>{% endfor %}</tbody></table>
+    </div></div>
+    <div class="card-footer small text-muted">Người dùng sẽ gặp lỗi “không tìm thấy tệp” ở các bản ghi này. Kiểm tra bản sao lưu (scripts/restore) hoặc yêu cầu tải lại tệp.</div>
+</div>
+{% endif %}
+
+<div class="card mt-3" id="thung-rac">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h2 class="card-title mb-0"><i class="fa-regular fa-trash-can"></i> Thùng rác ({{ rac_so }} tệp · {{ rac_kt|dung_luong }})</h2>
+        {% if rac_so %}<button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#donRacModal">Xoá vĩnh viễn toàn bộ</button>{% endif %}
+    </div>
+    {% if rac %}
+    <form method="post" action="{% url 'quan_tri_thung_rac' %}" id="racForm">{% csrf_token %}
+        <div class="card-body p-0"><div class="table-responsive" style="max-height:420px">
+            <table class="table table-hover table-sm align-middle mb-0">
+                <thead><tr><th style="width:36px"><input type="checkbox" class="form-check-input" id="chonRac" aria-label="Chọn tất cả trong thùng rác"></th><th>Tệp (vị trí gốc)</th><th>Nguồn</th><th class="text-end">Dung lượng</th><th>Lô dọn</th><th class="text-end">Tải</th></tr></thead>
+                <tbody>{% for t in rac %}
+                <tr><td><input type="checkbox" class="form-check-input" name="p" value="{{ t.path }}" data-rac aria-label="Chọn {{ t.ten }}"></td>
+                    <td><span class="fw-semibold">{{ t.ten|truncatechars:60 }}</span><div class="small text-muted text-break">{{ t.goc }}</div></td>
+                    <td class="small">{{ t.nguon }}</td><td class="text-end tabular">{{ t.kich_thuoc|dung_luong }}</td>
+                    <td class="small text-muted">{{ t.lo }}</td>
+                    <td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="{% url 'quan_tri_tep_tai' %}?rac=1&p={{ t.path|urlencode }}" aria-label="Tải {{ t.ten }}"><i class="feather-download"></i></a></td></tr>
+                {% endfor %}</tbody>
+            </table>
+        </div></div>
+        <div class="card-footer d-flex gap-2">
+            <button type="submit" name="hanh_dong" value="khoi_phuc" class="btn btn-outline-primary btn-sm" data-can-chon disabled><i class="fa-solid fa-rotate-left"></i> Khôi phục về vị trí cũ</button>
+            <button type="submit" name="hanh_dong" value="xoa" class="btn btn-outline-danger btn-sm" data-can-chon disabled onclick="return confirm('Xoá vĩnh viễn các tệp đã chọn? Không hoàn tác được.')"><i class="fa-regular fa-trash-can"></i> Xoá vĩnh viễn</button>
+        </div>
+    </form>
+    {% else %}
+    <div class="card-body"><div class="empty-state"><i class="fa-regular fa-trash-can"></i><strong>Thùng rác trống</strong></div></div>
+    {% endif %}
+</div>
+
+<div class="modal fade" id="donHetModal" tabindex="-1" aria-labelledby="donHetTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" action="{% url 'quan_tri_tep_don' %}" class="modal-content">{% csrf_token %}
+        <input type="hidden" name="tat_ca" value="1"><input type="hidden" name="qs" value="{{ qs }}">
+        <div class="modal-header"><h5 class="modal-title" id="donHetTitle">Dọn tất cả tệp mồ côi?</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body"><p>{{ mo_coi_so }} tệp ({{ mo_coi_kt|dung_luong }}) sẽ được chuyển vào thùng rác. Hệ thống kiểm tra lại với CSDL ngay lúc bấm; tệp nào đang được dùng sẽ được bỏ qua.</p>
+            <p class="small text-muted mb-0">Có thể khôi phục trong mục Thùng rác cho tới khi xoá vĩnh viễn.</p></div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-danger" type="submit">Chuyển vào thùng rác</button></div>
+    </form></div>
+</div>
+<div class="modal fade" id="donRacModal" tabindex="-1" aria-labelledby="donRacTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" action="{% url 'quan_tri_thung_rac' %}" class="modal-content">{% csrf_token %}
+        <input type="hidden" name="hanh_dong" value="don_sach">
+        <div class="modal-header"><h5 class="modal-title" id="donRacTitle">Xoá vĩnh viễn thùng rác?</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body"><p class="mb-0">{{ rac_so }} tệp ({{ rac_kt|dung_luong }}) sẽ bị xoá khỏi máy chủ và <b>không khôi phục được</b>.</p></div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-danger" type="submit">Xoá vĩnh viễn</button></div>
+    </form></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    function noi(chonHetId, sel, nutSel) {
+        var all = document.getElementById(chonHetId), boxes = document.querySelectorAll(sel), nut = document.querySelectorAll(nutSel);
+        function cap() { var n = Array.prototype.filter.call(boxes, function (b) { return b.checked; }).length; nut.forEach(function (x) { x.disabled = !n; }); }
+        if (all) all.addEventListener('change', function () { boxes.forEach(function (b) { b.checked = all.checked; }); cap(); });
+        boxes.forEach(function (b) { b.addEventListener('change', cap); });
+    }
+    noi('chonHet', '[data-mo-coi]', '#btnDonChon');
+    noi('chonRac', '[data-rac]', '[data-can-chon]');
+})();
+</script>
+{% endblock %}

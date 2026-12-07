@@ -1,61 +1,58 @@
 {% extends 'students/base.html' %}
 {% load static %}
 
-{% block title %}Quy chế & Văn bản - HUMG{% endblock %}
+{% block title %}Quy chế &amp; Văn bản - Trung tâm NN-TH HUMG{% endblock %}
 
 {% block content %}
 <div class="container py-4">
     <nav aria-label="Breadcrumb">
         <ol class="breadcrumb bg-transparent p-0 m-0">
             <li class="breadcrumb-item"><a href="{% url 'students:home' %}" class="text-decoration-none">Trang chủ</a></li>
-            <li class="breadcrumb-item active">Quy chế & Văn bản</li>
+            <li class="breadcrumb-item active" aria-current="page">Quy chế &amp; Văn bản</li>
         </ol>
     </nav>
 
-    <h3 class="fw-bold text-red-primary border-start border-4 border-red-primary ps-3 mb-4">
-        <i class="fa-regular fa-file-lines me-2"></i>Quy chế & Văn bản
-    </h3>
+    <div class="post-list-head mt-3">
+        <h1 class="post-list-title"><i class="fa-regular fa-file-lines me-2" aria-hidden="true"></i>Quy chế &amp; Văn bản</h1>
+        <form method="get" class="d-flex gap-2" role="search">
+            {% if loai_hien_tai %}<input type="hidden" name="loai" value="{{ loai_hien_tai }}">{% endif %}
+            <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Số hiệu, tên văn bản…" aria-label="Tìm văn bản" style="min-width:220px">
+            <button class="btn btn-humg-blue btn-sm" aria-label="Tìm"><i class="fa-solid fa-magnifying-glass"></i></button>
+        </form>
+    </div>
 
-    <!-- Bộ lọc -->
-    <div class="d-flex gap-2 mb-4 flex-wrap">
-        <a href="{% url 'students:quy_che_list' %}" class="btn btn-sm {% if not loai_hien_tai %}btn-red-primary{% else %}btn-outline-secondary{% endif %}">Tất cả</a>
+    <div class="post-list-sort mb-3" role="group" aria-label="Loại văn bản">
+        <a href="{% url 'students:quy_che_list' %}{% if q %}?q={{ q|urlencode }}{% endif %}" class="{% if not loai_hien_tai %}is-active{% endif %}">Tất cả</a>
         {% for code, label in loai_choices %}
-        <a href="?loai={{ code }}" class="btn btn-sm {% if loai_hien_tai == code %}btn-red-primary{% else %}btn-outline-secondary{% endif %}">{{ label }}</a>
+        <a href="?loai={{ code }}{% if q %}&q={{ q|urlencode }}{% endif %}" class="{% if loai_hien_tai == code %}is-active{% endif %}">{{ label }}</a>
         {% endfor %}
     </div>
 
-    <!-- Danh sách -->
-    <div class="list-group shadow-sm border-0 rounded-3">
+    <ul class="vb-list">
         {% for vb in van_ban_list %}
-        <a href="{% url 'students:quy_che_detail' vb.slug %}" class="list-group-item list-group-item-action p-4 border-light">
-            <div class="d-flex justify-content-between align-items-start">
-                <div>
-                    <h5 class="fw-bold text-red-primary"><i class="fa-regular fa-file-pdf text-danger me-2"></i>{{ vb.tieu_de }}</h5>
-                    <p class="text-muted small ps-4 ms-2 mb-1">{{ vb.noi_dung|striptags|truncatechars:150 }}</p>
-                    <span class="badge bg-light text-dark border">{{ vb.get_loai_display }}</span>
-                    <small class="text-muted ms-2"><i class="fa-regular fa-clock me-1"></i>{{ vb.updated_at|date:"d/m/Y" }}</small>
-                </div>
-            </div>
-        </a>
+        <li>
+            <a href="{% url 'students:quy_che_detail' vb.slug %}" class="vb-item">
+                <i class="fa-regular fa-file-lines vb-ic" aria-hidden="true"></i>
+                <span class="vb-main">
+                    <b>{{ vb.tieu_de }}</b>
+                    {% if vb.noi_dung %}<span class="vb-sum">{{ vb.noi_dung|striptags|truncatechars:160 }}</span>{% endif %}
+                    <span class="vb-meta">
+                        <span class="post-tag">{{ vb.get_loai_display }}</span>
+                        {% if vb.so_hieu %}<span>{{ vb.so_hieu }}</span>{% endif %}
+                        <span><i class="fa-regular fa-clock"></i> {{ vb.ngay_ban_hanh|default:vb.updated_at|date:"d/m/Y" }}</span>
+                        {% if vb.so_tep %}<span><i class="fa-solid fa-paperclip"></i> {{ vb.so_tep }} tệp</span>{% endif %}
+                    </span>
+                </span>
+                <i class="fa-solid fa-chevron-right vb-go" aria-hidden="true"></i>
+            </a>
+        </li>
         {% empty %}
-        <div class="text-center py-5"><i class="fa-regular fa-file-lines fa-3x mb-3 opacity-25"></i><h5>Chưa có văn bản nào</h5></div>
+        <li><div class="empty-state py-5"><i class="fa-regular fa-file-lines"></i><strong>{% if q %}Không tìm thấy văn bản phù hợp{% else %}Chưa có văn bản{% endif %}</strong></div></li>
         {% endfor %}
-    </div>
+    </ul>
 
-    {% if request.user.is_staff %}
-    <div class="mt-4 text-end">
-        <a href="#" class="btn btn-outline-red-primary btn-sm">
-            <i class="fa-regular fa-pen-to-square me-1"></i> Quản lý văn bản
-        </a>
-    </div>
+    {% if la_quan_tri %}
+    <div class="mt-4 text-end"><a href="{% url 'van_ban_list' %}" class="btn btn-outline-humg-blue btn-sm"><i class="fa-regular fa-pen-to-square me-1"></i> Quản lý văn bản</a></div>
     {% endif %}
 </div>
-
-<style>
-    .btn-red-primary { background-color: var(--red-primary); color:#fff; }
-    .btn-red-primary:hover { background-color: var(--red-dark); color:#fff; }
-    .btn-outline-red-primary { border:2px solid var(--red-primary); color:var(--red-primary); }
-    .btn-outline-red-primary:hover { background-color:var(--red-primary); color:#fff; }
-    .text-red-primary { color: var(--red-primary) !important; }
-</style>
 {% endblock %}

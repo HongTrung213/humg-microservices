@@ -306,8 +306,6 @@ def parallel_api_get(request, urls, ttl=60, timeout=30):
 # ===== END PERFORMANCE HELPERS =====
 
 
-
-
 # ----- HÀM GỌI API CHUNG -----
 def call_api(request, method, url, data=None, files=None, params=None):
     """Gọi API của service kèm JWT còn hạn; gặp 401 thì cấp token mới và thử lại 1 lần."""
@@ -1463,208 +1461,7 @@ def danh_sach_lop(request):
     })
 
 
-@admin_required
-def post_list(request):
-    """Admin: danh sách bài viết (CMS)."""
-    resp = call_api(request, 'GET', CMS_SERVICE + 'baiviet/')
-    posts = resp.json() if resp and resp.status_code == 200 else []
-    if isinstance(posts, dict):
-        posts = posts.get('results', [])
-    return render(request, 'admin/cms/post_list.html', {'posts': posts})
-
-
-# ============================================
-# PORTAL VIEWS - Bài viết cho sinh viên
-# ============================================
-def post_list_portal(request):
-    """Portal: danh sách bài viết cho sinh viên (có search + sidebar danh mục)."""
-    query = (request.GET.get('q') or '').strip()
-
-    # --- Lấy bài viết ---
-    posts = []
-    try:
-        url = CMS_SERVICE + 'baiviet/'
-        params = {}
-        if query:
-            params['search'] = query
-        resp = requests.get(url, params=params, timeout=5, headers=_svc_headers())
-        if resp.status_code == 200:
-            data = resp.json()
-            posts = data if isinstance(data, list) else data.get('results', [])
-    except Exception:
-        posts = []
-
-    # --- Lấy danh mục cho sidebar ---
-    categories = []
-    try:
-        resp_cat = requests.get(CMS_SERVICE + 'danhmuc/?is_active=true', timeout=5, headers=_svc_headers())
-        if resp_cat.status_code == 200:
-            data_cat = resp_cat.json()
-            categories = data_cat if isinstance(data_cat, list) else data_cat.get('results', [])
-    except Exception:
-        categories = []
-
-    context = {
-        'posts': posts,
-        'categories': categories,
-        'query': query,
-        'category': None,
-    }
-    return render(request, 'students/post_list.html', context)
-
-
-def post_detail(request, slug):
-    """Portal: chi tiết bài viết."""
-    try:
-        resp = requests.get(CMS_SERVICE + f'baiviet/?slug={slug}', timeout=5, headers=_svc_headers())
-        if resp.status_code == 200:
-            data = resp.json()
-            posts = data if isinstance(data, list) else data.get('results', [])
-            post = posts[0] if posts else None
-        else:
-            post = None
-    except Exception:
-        post = None
-
-    if not post:
-        raise Http404("Không tìm thấy bài viết")
-
-    # Lấy bài viết liên quan (5 bài mới nhất khác slug)
-    try:
-        resp2 = requests.get(CMS_SERVICE + 'baiviet/', timeout=5, headers=_svc_headers())
-        if resp2.status_code == 200:
-            data2 = resp2.json()
-            all_posts = data2 if isinstance(data2, list) else data2.get('results', [])
-            related = [p for p in all_posts if p.get('slug') != slug][:5]
-        else:
-            related = []
-    except Exception:
-        related = []
-
-    # Quick links sidebar
-    try:
-        resp3 = requests.get(CMS_SERVICE + 'quicklink/', timeout=5, headers=_svc_headers())
-        quick_links = resp3.json() if resp3.status_code == 200 else []
-    except Exception:
-        quick_links = []
-
-    context = {
-        'post': post,
-        'related_posts': related,
-        'quick_links': quick_links,
-    }
-    return render(request, 'students/post_detail.html', context)
-
-
-def post_list_by_category(request, slug):
-    """Portal: bài viết theo danh mục (slug)."""
-    # --- Lấy thông tin danh mục ---
-    category = None
-    try:
-        resp_cat = requests.get(CMS_SERVICE + f'danhmuc/?slug={slug}', timeout=5, headers=_svc_headers())
-        if resp_cat.status_code == 200:
-            data_cat = resp_cat.json()
-            cat_list = data_cat if isinstance(data_cat, list) else data_cat.get('results', [])
-            category = cat_list[0] if cat_list else None
-    except Exception:
-        category = None
-
-    # --- Lấy bài viết theo danh mục ---
-    posts = []
-    if category:
-        try:
-            resp = requests.get(
-                CMS_SERVICE + f'baiviet/?category__slug={slug}',
-                headers=_svc_headers(),
-                timeout=5,
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                posts = data if isinstance(data, list) else data.get('results', [])
-        except Exception:
-            posts = []
-
-    # --- Lấy tất cả danh mục cho sidebar ---
-    categories = []
-    try:
-        resp_cat2 = requests.get(CMS_SERVICE + 'danhmuc/?is_active=true', timeout=5, headers=_svc_headers())
-        if resp_cat2.status_code == 200:
-            data_cat2 = resp_cat2.json()
-            categories = data_cat2 if isinstance(data_cat2, list) else data_cat2.get('results', [])
-    except Exception:
-        categories = []
-
-    context = {
-        'posts': posts,
-        'categories': categories,
-        'category': category,
-        'query': '',
-    }
-    return render(request, 'students/post_list.html', context)
-
-@admin_required
-def post_create(request):
-    if request.method == 'POST':
-        data = {
-            'tieu_de': request.POST.get('tieu_de') or request.POST.get('title') or '',
-            'noi_dung': request.POST.get('noi_dung') or request.POST.get('content') or '',
-            'slug': request.POST.get('slug') or '',
-            'hinh_anh': request.POST.get('hinh_anh') or request.POST.get('image') or '',
-            'summary': request.POST.get('summary') or '',
-            'category_id': request.POST.get('category') or None,
-            'is_published': request.POST.get('is_published') == 'on',
-        }
-        files = None
-        if 'image' in request.FILES:
-            files = {'image': request.FILES['image']}
-        resp = call_api(request, 'POST', CMS_SERVICE + 'baiviet/', data=data, files=files)
-        if resp and resp.status_code == 201:
-            messages.success(request, 'Thêm bài viết thành công!')
-            return redirect('post_list')
-        else:
-            messages.error(request, 'Thêm thất bại!')
-    resp_cat = call_api(request, 'GET', CMS_SERVICE + 'danhmuc/')
-    categories = resp_cat.json() if resp_cat and resp_cat.status_code == 200 else []
-    return render(request, 'admin/cms/post_form.html', {'instance': None, 'categories': categories})
-
-@admin_required
-def post_edit(request, pk):
-    if request.method == 'POST':
-        data = {
-            'tieu_de': request.POST.get('tieu_de') or request.POST.get('title') or '',
-            'noi_dung': request.POST.get('noi_dung') or request.POST.get('content') or '',
-            'slug': request.POST.get('slug') or '',
-            'hinh_anh': request.POST.get('hinh_anh') or request.POST.get('image') or '',
-            'summary': request.POST.get('summary') or '',
-            'category_id': request.POST.get('category') or None,
-            'is_published': request.POST.get('is_published') == 'on',
-        }
-        files = None
-        if 'image' in request.FILES:
-            files = {'image': request.FILES['image']}
-        resp = call_api(request, 'PUT', CMS_SERVICE + f'baiviet/{pk}/', data=data, files=files)
-        if resp and resp.status_code == 200:
-            messages.success(request, 'Cập nhật thành công!')
-            return redirect('post_list')
-        else:
-            messages.error(request, 'Cập nhật thất bại!')
-    resp = call_api(request, 'GET', CMS_SERVICE + f'baiviet/{pk}/')
-    instance = resp.json() if resp and resp.status_code == 200 else None
-    resp_cat = call_api(request, 'GET', CMS_SERVICE + 'danhmuc/')
-    categories = resp_cat.json() if resp_cat and resp_cat.status_code == 200 else []
-    return render(request, 'admin/cms/post_form.html', {'instance': instance, 'categories': categories})
-
-@admin_required
-def post_delete(request, pk):
-    if request.method == 'POST':
-        resp = call_api(request, 'DELETE', CMS_SERVICE + f'baiviet/{pk}/')
-        if resp and resp.status_code == 204:
-            messages.success(request, 'Xóa thành công!')
-        else:
-            messages.error(request, 'Xóa thất bại!')
-    return redirect('post_list')
-
-
+# Bài viết, văn bản quy chế (quản trị + cổng thông tin): xem gateway/cms_views.py
 # ----- QUẢN LÝ DANH MỤC BÀI VIẾT (CMS) -----
 @admin_required
 def category_list(request):
@@ -2113,7 +1910,7 @@ def home(request):
 
     home_blocks = []
     if categories:
-        cat_urls = [CMS_SERVICE + f'baiviet/?category={cat.get("id")}&limit=4' for cat in categories]
+        cat_urls = [CMS_SERVICE + f'baiviet/?category={cat.get("id")}&limit=4&gon=1' for cat in categories]
         cat_results = parallel_get_json(cat_urls, ttl=60)
         for cat, url in zip(categories, cat_urls):
             home_blocks.append({
@@ -2535,62 +2332,6 @@ def dang_xuat(request):
     messages.info(request, 'Bạn đã đăng xuất thành công.')
     return redirect('students:home')
 
-def quy_che_list(request):
-    headers = _auth_headers(request)
-    
-    try:
-        resp = requests.get(CMS_SERVICE + 'van-ban/', headers=headers, timeout=5)
-        if resp.status_code == 200:
-            van_ban_list = resp.json()
-        else:
-            van_ban_list = []
-    except Exception:
-        van_ban_list = []
-    
-    LOAI_VAN_BAN = [('QUY_CHE', 'Quy chế'), ('BIEU_MAU', 'Biểu mẫu'), ('HUONG_DAN', 'Hướng dẫn'), ('VAN_BAN', 'Văn bản khác')]
-    loai_map = dict(LOAI_VAN_BAN)
-    if isinstance(van_ban_list, dict):
-        van_ban_list = van_ban_list.get('results', [])
-    for vb in van_ban_list:
-        vb['get_loai_display'] = loai_map.get(vb.get('loai'), vb.get('loai') or '')
-
-    loai = request.GET.get('loai')
-    if loai:
-        van_ban_list = [vb for vb in van_ban_list if vb.get('loai') == loai]
-    
-    context = {
-        'van_ban_list': van_ban_list,
-        'loai_hien_tai': loai,
-        'loai_choices': LOAI_VAN_BAN,
-    }
-    return render(request, 'students/quy_che_list.html', context)
-
-
-def quy_che_detail(request, slug):
-    headers = _auth_headers(request)
-    
-    try:
-        resp = requests.get(
-            CMS_SERVICE + f'van-ban/?slug={slug}',
-            headers=headers,
-            timeout=5
-        )
-        if resp.status_code == 200:
-            results = resp.json()
-            van_ban = results[0] if results else None
-        else:
-            van_ban = None
-    except Exception:
-        van_ban = None
-    
-    if not van_ban:
-        raise Http404("Không tìm thấy văn bản")
-    van_ban['get_loai_display'] = dict([('QUY_CHE', 'Quy chế'), ('BIEU_MAU', 'Biểu mẫu'), ('HUONG_DAN', 'Hướng dẫn'), ('VAN_BAN', 'Văn bản khác')]).get(van_ban.get('loai'), van_ban.get('loai') or '')
-
-    context = {'van_ban': van_ban}
-    return render(request, 'students/quy_che_detail.html', context)
-
-
 # ====== ADMIN: IMPORT SINH VIÊN VÀO LỚP ======
 @admin_required
 def import_class_students(request, pk):
@@ -2931,7 +2672,6 @@ def student_delete(request, student_id):
     return redirect('student_list')
 
 
-
 # ========== VIEW CHO ADMIN: CÁC CHỨC NĂNG BỔ SUNG ==========
 
 
@@ -3134,10 +2874,6 @@ from users.forms import (
     CustomPasswordChangeForm,
 )
 from users.models import UserActivity, UserProfile as _UserProfile
-
-
-
-
 
 
 def _client_ip(request):
