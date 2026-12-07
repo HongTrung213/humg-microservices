@@ -1,16 +1,22 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import KhoaViewSet, NganhDaoTaoViewSet, SinhVienViewSet
-from .views import import_students, bulk_cdr_status, ensure_students
+from .views import (import_students, bulk_cdr_status, ensure_students, student_cdr_status, cdr_thong_ke,
+                    cau_hinh_canh_bao, TieuChiCDRViewSet, GhiChuTuVanViewSet)
 
 router = DefaultRouter()
 router.register(r'khoa', KhoaViewSet)
 router.register(r'nganh', NganhDaoTaoViewSet)
 router.register(r'sinhvien', SinhVienViewSet)
+router.register(r'tieu-chi', TieuChiCDRViewSet)
+router.register(r'ghi-chu-tu-van', GhiChuTuVanViewSet, basename='ghi-chu-tu-van')
 
 urlpatterns = [
     # Route tĩnh PHẢI đặt TRƯỚC router
     path('sinhvien/bulk-cdr-status/', bulk_cdr_status, name='bulk_cdr_status'),
+    path('sinhvien/<int:student_id>/cdr-status/', student_cdr_status, name='student_cdr_status'),
+    path('cdr/thong-ke/', cdr_thong_ke, name='cdr_thong_ke'),
+    path('cdr/canh-bao/cau-hinh/', cau_hinh_canh_bao, name='cau_hinh_canh_bao'),
     path('import-students/', import_students, name='import_students'),
     path('ensure-students/', ensure_students, name='ensure_students'),
     path('', include(router.urls)),

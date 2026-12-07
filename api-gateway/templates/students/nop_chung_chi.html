@@ -1,70 +1,83 @@
 {% extends 'students/base.html' %}
-{% load static %}
-
-{% block title %}Nộp chứng chỉ - HUMG{% endblock %}
-
+{% block title %}Nộp chứng chỉ - Trung tâm Ngoại ngữ – Tin học HUMG{% endblock %}
 {% block content %}
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-xl-8 col-md-10">
-            <nav aria-label="Breadcrumb">
-                <ol class="breadcrumb bg-transparent p-0 m-0">
-                    <li class="breadcrumb-item"><a href="{% url 'students:home' %}" class="text-decoration-none">Trang chủ</a></li>
-                    <li class="breadcrumb-item active">Nộp chứng chỉ</li>
-                </ol>
-            </nav>
-
-            <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-                <div class="card-header bg-white pt-4 pb-3 border-bottom">
-                    <h5 class="fw-bold mb-0 text-red-primary"><i class="fa-solid fa-cloud-upload me-2"></i>Nộp Chứng chỉ Xét Chuẩn đầu ra</h5>
-                    <p class="small text-muted mb-0">Đăng ký quy đổi chứng chỉ quốc tế sang chuẩn đầu ra của trường.</p>
+<section class="student-page-hero">
+    <div class="container">
+        <nav aria-label="Breadcrumb"><ol class="breadcrumb bg-transparent p-0 mb-2">
+            <li class="breadcrumb-item"><a href="{% url 'students:dashboard' %}">Trang của tôi</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Nộp chứng chỉ</li></ol></nav>
+        <h1 class="h2 fw-bold mb-2">Nộp chứng chỉ xét chuẩn đầu ra</h1>
+        <p class="mb-0">Chứng chỉ được Trung tâm xác thực với tổ chức cấp trước khi công nhận (QĐ 1763/QĐ-MĐC).</p>
+    </div>
+</section>
+<div class="container py-4 py-lg-5">
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <form method="post" enctype="multipart/form-data" class="hu-panel">
+                {% csrf_token %}
+                <div class="hu-panel-head"><span class="hu-panel-icon"><i class="fa-solid fa-file-arrow-up"></i></span>
+                    <div><h2>Thông tin chứng chỉ</h2><p>{{ sinh_vien.ho_ten }} · {{ sinh_vien.ma_sv }} · {{ sinh_vien.khoa_hoc }}</p></div></div>
+                <div class="hu-panel-body row g-3">
+                    <div class="col-12">
+                        <label class="form-label fw-semibold" for="dm">Loại chứng chỉ, mức điểm *</label>
+                        <select id="dm" name="danh_muc_id" class="form-select" required>
+                            <option value="">— Chọn —</option>
+                            <optgroup label="Ngoại ngữ">
+                                {% for d in danh_muc_cc %}{% if d.loai == 'NGOAI_NGU' %}<option value="{{ d.id }}" data-nhom="{{ d.nhom }}">{{ d.ten_danh_muc }} – bậc {{ d.bac }}{% if d.ghi_chu_cong_nhan %} ({{ d.ghi_chu_cong_nhan }}){% endif %}</option>{% endif %}{% endfor %}
+                            </optgroup>
+                            <optgroup label="Công nghệ thông tin">
+                                {% for d in danh_muc_cc %}{% if d.loai == 'TIN_HOC' %}<option value="{{ d.id }}">{{ d.ten_danh_muc }}</option>{% endif %}{% endfor %}
+                            </optgroup>
+                        </select>
+                        <div class="form-text">Chỉ hiện các chứng chỉ được công nhận cho khóa của bạn.</div>
+                    </div>
+                    <div class="col-md-6"><label class="form-label fw-semibold" for="so">Số hiệu chứng chỉ *</label>
+                        <input id="so" name="so_chung_chi" class="form-control" maxlength="50" required placeholder="vd 24VN012345"></div>
+                    <div class="col-md-6"><label class="form-label fw-semibold" for="diem">Điểm / kết quả</label>
+                        <input id="diem" name="diem_so" class="form-control" inputmode="decimal" placeholder="vd 6.0 hoặc 680"></div>
+                    <div class="col-md-6"><label class="form-label fw-semibold" for="cap">Ngày cấp *</label>
+                        <input id="cap" type="date" name="ngay_cap" class="form-control" required></div>
+                    <div class="col-md-6"><label class="form-label fw-semibold" for="han">Ngày hết hạn (nếu có ghi)</label>
+                        <input id="han" type="date" name="ngay_het_han" class="form-control"></div>
+                    <div class="col-12"><label class="form-label fw-semibold" for="ht">Hình thức thi</label>
+                        <select id="ht" name="hinh_thuc_thi" class="form-select">
+                            <option value="Tại địa điểm thi">Tại địa điểm thi của tổ chức cấp</option>
+                            <option value="Home Edition">Thi trực tuyến tại nhà (Home Edition)</option>
+                            <option value="">Văn bằng / khác</option>
+                        </select>
+                        <div class="form-text text-danger d-none" id="homeWarn">Nhà trường không công nhận chứng chỉ thi tại nhà (QĐ 2323).</div></div>
+                    <div class="col-12"><label class="form-label fw-semibold" for="file">Ảnh / bản scan chứng chỉ *</label>
+                        <input id="file" type="file" name="file_minh_chung" class="form-control" accept="image/*,.pdf" required>
+                        <div class="form-text">Ảnh rõ nét cả mã xác thực / mã QR (nếu có) để Trung tâm tra cứu. Mang bản gốc khi được yêu cầu.</div></div>
+                    <div class="col-12 text-end"><button class="btn btn-primary px-4" type="submit"><i class="fa-regular fa-paper-plane me-1"></i> Gửi xét duyệt</button></div>
                 </div>
-                <div class="card-body p-4 bg-white">
-                    <form method="POST" action="{% url 'students:nop_chung_chi' %}" enctype="multipart/form-data" class="row g-3">
-                        {% csrf_token %}
-                        <div class="col-12">
-                            <label class="fw-bold small text-uppercase text-secondary">Loại chứng chỉ <span class="text-danger">*</span></label>
-                            <select name="danh_muc_id" class="form-select" required>
-                                <option value="">-- Chọn --</option>
-                                <optgroup label="Ngoại ngữ">
-                                    {% for dm in danh_muc_cc %}{% if dm.loai == 'NGOAI_NGU' %}<option value="{{ dm.id }}">{{ dm.ten_chung_chi }}</option>{% endif %}{% endfor %}
-                                </optgroup>
-                                <optgroup label="Tin học">
-                                    {% for dm in danh_muc_cc %}{% if dm.loai == 'TIN_HOC' %}<option value="{{ dm.id }}">{{ dm.ten_chung_chi }}</option>{% endif %}{% endfor %}
-                                </optgroup>
-                            </select>
-                        </div>
-                        <div class="col-12">
-                            <label class="fw-bold small text-uppercase text-secondary">Số hiệu / Mã vạch <span class="text-danger">*</span></label>
-                            <input type="text" name="so_hieu" class="form-control" placeholder="Ví dụ: B12345678" required>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="fw-bold small text-uppercase text-secondary">Ngày cấp <span class="text-danger">*</span></label>
-                            <input type="date" name="ngay_cap" class="form-control" required>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="fw-bold small text-uppercase text-secondary">File minh chứng <span class="text-danger">*</span></label>
-                            <input type="file" name="file_minh_chung" class="form-control" accept="image/*,.pdf" required>
-                        </div>
-                        <div class="col-12">
-                            <div class="alert alert-info small bg-light border border-info-subtle">
-                                <i class="fa-solid fa-circle-info me-2"></i> Tải lên bản scan rõ nét. Hệ thống sẽ xác minh trong 3-5 ngày làm việc.
-                            </div>
-                        </div>
-                        <div class="col-12 text-end">
-                            <a href="{% url 'students:home' %}" class="btn btn-light border">Quay lại</a>
-                            <button type="submit" class="btn btn-red-primary px-4"><i class="fa-regular fa-paper-plane me-2"></i>Gửi xét duyệt</button>
-                        </div>
-                    </form>
+            </form>
+        </div>
+        <div class="col-lg-5">
+            <div class="hu-panel">
+                <div class="hu-panel-head"><span class="hu-panel-icon"><i class="fa-solid fa-certificate"></i></span><div><h2>Chứng chỉ đã nộp</h2></div></div>
+                <div class="hu-panel-body">
+                    {% for c in da_nop %}
+                    <div class="border rounded-3 p-3 mb-2">
+                        <div class="d-flex justify-content-between gap-2"><strong>{{ c.danh_muc.ten_danh_muc }}</strong><span class="badge-status badge-{{ c.tone }}">{{ c.trang_thai_display }}</span></div>
+                        <div class="small text-muted">Số {{ c.so_chung_chi }} · cấp {{ c.ngay_cap|date:"d/m/Y" }}{% if c.diem_so %} · {{ c.diem_so|floatformat:"-1" }} điểm{% endif %}</div>
+                        {% if c.ghi_chu_xac_minh %}<div class="small mt-1"><i class="fa-regular fa-comment"></i> {{ c.ghi_chu_xac_minh }}</div>{% endif %}
+                        {% if c.file_minh_chung %}<a class="small" href="{% url 'students:cert_file_sv' c.id %}" target="_blank" rel="noopener">Xem ảnh đã nộp</a>{% endif %}
+                    </div>
+                    {% empty %}
+                    <div class="hu-empty"><i class="fa-regular fa-folder-open"></i><p>Bạn chưa nộp chứng chỉ nào.</p></div>
+                    {% endfor %}
+                    <p class="small text-muted mb-0 mt-2">Chứng chỉ không ghi thời hạn được công nhận 60 tháng kể từ ngày cấp. Có thắc mắc, gửi <a href="{% url 'students:yeu_cau_ho_tro' %}?loai=CHUNG_CHI">yêu cầu hỗ trợ</a>.</p>
                 </div>
             </div>
         </div>
     </div>
 </div>
-
-<style>
-    .btn-red-primary { background-color: var(--red-primary); color:#fff; }
-    .btn-red-primary:hover { background-color: var(--red-dark); color:#fff; }
-    .text-red-primary { color: var(--red-primary) !important; }
-</style>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.getElementById('ht').addEventListener('change', function () {
+    document.getElementById('homeWarn').classList.toggle('d-none', this.value !== 'Home Edition');
+});
+</script>
 {% endblock %}

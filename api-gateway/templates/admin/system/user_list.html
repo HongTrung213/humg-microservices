@@ -17,7 +17,20 @@
     <div class="col-md-12">
         <div class="card instructor-card">
             <div class="card-header">
-                <h4>Quản lý tài khoản cán bộ</h4>
+                <h4>Quản lý tài khoản</h4>
+                <form method="get" class="cdr-filter">
+                    <input type="search" name="q" value="{{ request.GET.q }}" class="form-control form-control-sm" placeholder="Tên đăng nhập, họ tên, email" aria-label="Tìm tài khoản">
+                    <select name="role" class="form-select form-select-sm" aria-label="Vai trò" onchange="this.form.submit()">
+                        <option value="">Cán bộ (mọi vai trò)</option>
+                        <option value="admin" {% if request.GET.role == 'admin' %}selected{% endif %}>Quản trị hệ thống</option>
+                        <option value="staff" {% if request.GET.role == 'staff' %}selected{% endif %}>Cán bộ Trung tâm</option>
+                        <option value="teacher" {% if request.GET.role == 'teacher' %}selected{% endif %}>Cố vấn học tập</option>
+                        <option value="khoa" {% if request.GET.role == 'khoa' %}selected{% endif %}>Cán bộ khoa</option>
+                        <option value="phong_dt" {% if request.GET.role == 'phong_dt' %}selected{% endif %}>Phòng Đào tạo</option>
+                        <option value="ctsv" {% if request.GET.role == 'ctsv' %}selected{% endif %}>Phòng CTCT-SV</option>
+                        <option value="student" {% if request.GET.role == 'student' %}selected{% endif %}>Sinh viên</option>
+                    </select>
+                </form>
                 <div>
                     <a href="{% url 'user_add' %}" class="btn btn-primary btn-sm">
                         <i class="feather-user-plus me-1"></i> Cấp tài khoản mới
@@ -32,7 +45,7 @@
                                 <th>Tên đăng nhập</th>
                                 <th>Họ tên</th>
                                 <th>Email</th>
-                                <th>Vai trò (Nhóm)</th>
+                                <th>Vai trò · phạm vi</th>
                                 <th class="text-center">Trạng thái</th>
                                 <th class="text-center">Hành động</th>
                             </tr>
@@ -44,10 +57,11 @@
                                 <td>{{ u.last_name }} {{ u.first_name }}</td>
                                 <td>{{ u.email }}</td>
                                 <td>
+                                    <span class="hu-pill {% if u.profile.role == 'admin' or u.is_superuser %}is-red{% elif u.profile.role == 'student' %}is-gray{% else %}is-blue{% endif %}">{% if u.is_superuser %}Quản trị hệ thống{% else %}{{ u.profile.get_role_display|default:"Sinh viên" }}{% endif %}</span>
+                                    {% if u.profile.role == 'khoa' and u.profile.ten_khoa %}<div class="small text-muted">{{ u.profile.ten_khoa }}</div>{% endif %}
+                                    {% if u.profile.role == 'teacher' and u.profile.lop_phu_trach %}<div class="small text-muted">{{ u.profile.lop_phu_trach }}</div>{% endif %}
                                     {% for group in u.groups.all %}
                                         <span class="badge bg-light text-dark border me-1">{{ group.name }}</span>
-                                    {% empty %}
-                                        <span class="text-muted small">Chưa phân quyền</span>
                                     {% endfor %}
                                 </td>
                                 <td class="text-center">

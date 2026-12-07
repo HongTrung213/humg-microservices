@@ -1,0 +1,40 @@
+{% extends 'students/base.html' %}
+{% block title %}Yêu cầu #{{ yc.id }} - CFI HUMG{% endblock %}
+{% block content %}
+<section class="student-page-hero">
+    <div class="container">
+        <nav aria-label="Breadcrumb"><ol class="breadcrumb bg-transparent p-0 mb-2">
+            <li class="breadcrumb-item"><a href="{% url 'students:dashboard' %}">Trang của tôi</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'students:yeu_cau_ho_tro' %}">Yêu cầu hỗ trợ</a></li>
+            <li class="breadcrumb-item active" aria-current="page">#{{ yc.id }}</li></ol></nav>
+        <h1 class="h3 fw-bold mb-2">#{{ yc.id }} · {{ yc.tieu_de }}</h1>
+        <p class="mb-0"><span class="badge-status badge-{{ yc.tone }}">{{ yc.trang_thai_display }}</span> · {{ yc.loai_display }} · gửi {{ yc.created_at|date:"d/m/Y H:i" }}</p>
+    </div>
+</section>
+<div class="container py-4 py-lg-5" style="max-width:900px">
+    <div class="yc-thread mb-4">
+        <div class="yc-msg is-me"><div class="meta">Bạn · {{ yc.created_at|date:"d/m/Y H:i" }}</div>{{ yc.noi_dung|linebreaksbr }}
+            {% if yc.ten_tep %}<div class="mt-2"><a href="{% url 'students:yeu_cau_tep' yc.id %}"><i class="fa-solid fa-paperclip"></i> {{ yc.ten_tep }}</a></div>{% endif %}</div>
+        {% for p in yc.phan_hoi %}
+        <div class="yc-msg {% if p.la_sinh_vien %}is-me{% endif %}"><div class="meta">{% if p.la_sinh_vien %}Bạn{% else %}{{ p.nguoi_gui|default:"Trung tâm" }} (Trung tâm){% endif %} · {{ p.created_at|date:"d/m/Y H:i" }}</div>{{ p.noi_dung|linebreaksbr }}
+            {% if p.ten_tep %}<div class="mt-2"><a href="{% url 'students:yeu_cau_tep_ph' yc.id p.id %}"><i class="fa-solid fa-paperclip"></i> {{ p.ten_tep }}</a></div>{% endif %}</div>
+        {% endfor %}
+    </div>
+    {% if yc.trang_thai != 'DONG' %}
+    <form method="post" enctype="multipart/form-data" class="hu-panel">
+        {% csrf_token %}
+        <div class="hu-panel-body">
+            <label class="form-label" for="ph">Bổ sung / trả lời</label>
+            <textarea id="ph" name="noi_dung" rows="3" class="form-control mb-2" required></textarea>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <input type="file" name="tep_dinh_kem" class="form-control" style="max-width:320px" aria-label="Tệp đính kèm" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.zip">
+                <button class="btn btn-primary" type="submit"><i class="fa-regular fa-paper-plane"></i> Gửi</button>
+            </div>
+        </div>
+    </form>
+    <form method="post" class="mt-2 text-end">{% csrf_token %}<input type="hidden" name="action" value="dong"><button class="btn btn-link text-muted btn-sm">Đã được giải quyết – đóng yêu cầu</button></form>
+    {% else %}
+    <p class="text-muted">Yêu cầu đã đóng. Bạn có thể <a href="{% url 'students:yeu_cau_ho_tro' %}">gửi yêu cầu mới</a>.</p>
+    {% endif %}
+</div>
+{% endblock %}

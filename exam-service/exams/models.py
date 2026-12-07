@@ -16,15 +16,18 @@ def _bo_dau(text):
     return ''.join(c for c in unicodedata.normalize('NFD', text) if unicodedata.category(c) != 'Mn')
 
 
-def tinh_ket_qua_dat(mon_thi, diem_tong, xep_loai='', ghi_chu=''):
-    """Đạt khi có điểm, không vắng thi / huỷ kết quả và điểm tổng >= điểm đạt của môn."""
+def tinh_ket_qua_dat(mon_thi, diem_tong, xep_loai='', ghi_chu='', diem_dat=None):
+    """Đạt khi có điểm, không vắng thi / huỷ kết quả và điểm tổng >= điểm đạt.
+    diem_dat: điểm đạt riêng của đợt (Hội đồng kiểm tra quyết định – QĐ 1164 Điều 6, sửa đổi QĐ 2323);
+    bỏ trống thì dùng mức mặc định của môn."""
     if diem_tong is None:
         return False
     xl = _bo_dau(xep_loai)
     gc = _bo_dau(ghi_chu)
     if 'vang thi' in xl or 'vang thi' in gc or 'huy' in xl or 'huy kq' in gc or 'vpqc' in gc:
         return False
-    return float(diem_tong) >= DIEM_DAT.get(mon_thi, 50.0)
+    nguong = float(diem_dat) if diem_dat is not None else DIEM_DAT.get(mon_thi, 50.0)
+    return float(diem_tong) >= nguong
 
 class DotThi(models.Model):
     """Mỗi đợt thi là MỘT môn: tạo đợt (đợt số, năm học, môn) rồi import lịch thi / điểm vào đợt."""
@@ -48,6 +51,11 @@ class DotThi(models.Model):
     so_dot = models.PositiveSmallIntegerField('Đợt số', null=True, blank=True)
     nam_hoc = models.CharField('Năm học', max_length=9, blank=True, default='')
     thi_thu = models.BooleanField('Thi thử', default=False)
+    diem_dat = models.FloatField('Điểm đạt của đợt (Hội đồng quyết định)', null=True, blank=True,
+                                 help_text='Bỏ trống: CĐR NN 90, CĐR CNTT 50, TĐNN 50')
+    so_qd_cong_nhan = models.CharField('Số QĐ công nhận kết quả', max_length=100, blank=True, default='')
+    ngay_qd_cong_nhan = models.DateField('Ngày QĐ công nhận kết quả', null=True, blank=True,
+                                         help_text='Kết quả có hiệu lực 60 tháng kể từ ngày này (QĐ 2323)')
 
     # Điểm chuẩn (giữ để tương thích; điểm đạt thực tế lấy theo DIEM_DAT)
     diem_chuan_ngoai_ngu = models.FloatField(default=90.0)
@@ -111,7 +119,9 @@ class LichSuThi(models.Model):
 
     def save(self, *args, **kwargs):
         # Kết quả luôn tính theo điểm đạt của môn -> import, sửa tay hay API đều nhất quán
-        self.ket_qua_dat = tinh_ket_qua_dat(self.mon_thi, self.diem_tong, self.xep_loai, self.ghi_chu)
+        dot = self.dot_thi if self.dot_thi_id else None
+        self.ket_qua_dat = tinh_ket_qua_dat(self.mon_thi, self.diem_tong, self.xep_loai, self.ghi_chu,
+                                            getattr(dot, 'diem_dat', None))
         update_fields = kwargs.get('update_fields')
         if update_fields is not None and 'ket_qua_dat' not in update_fields:
             kwargs['update_fields'] = list(update_fields) + ['ket_qua_dat']

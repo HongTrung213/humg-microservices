@@ -1,552 +1,366 @@
 # reports/views.py
-import io
-import requests
-import pandas as pd
+"""
+Báo cáo – thống kê chuẩn đầu ra.
+
+Mọi số liệu CĐR lấy từ bộ máy rà soát duy nhất ở Student Service (/api/sinhvien/bulk-cdr-status/,
+/api/cdr/thong-ke/) để màn hình, báo cáo, cảnh báo luôn khớp nhau (QĐ 2323: bậc theo đối tượng,
+hiệu lực 60 tháng, chứng chỉ, miễn…). Token của người gọi được chuyển tiếp nên phạm vi
+(cán bộ khoa, CVHT) được giữ nguyên.
+"""
 from datetime import datetime
+
+import pandas as pd
+import requests
+from django.conf import settings
 from django.http import HttpResponse
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework import status
 
-# ---------- HÀM GỌI API TỪ CÁC SERVICE ----------
-def get_students(token):
-    """Lấy danh sách sinh viên từ Student Service"""
+from .authentication import HumgAccessPolicy, service_headers
+
+STUDENT_API = getattr(settings, 'STUDENT_SERVICE_URL', 'http://127.0.0.1:8001/api/')
+EXAM_API = getattr(settings, 'EXAM_SERVICE_URL', 'http://127.0.0.1:8003/api/')
+
+LOC_SV = ('khoa_id', 'nganh_id', 'khoa_hoc', 'lop', 'chuong_trinh', 'search', 'ids',
+          'dat_chuan', 'nhom', 'nguy_co', 'muc_do', 'trang_thai_nn', 'trang_thai_th', 'nam_cuoi')
+
+
+def _headers(request):
+    """Chuyển tiếp token của người gọi (giữ vai trò + phạm vi); không có thì dùng token dịch vụ."""
+    auth = request.headers.get('Authorization', '')
+    return {'Authorization': auth} if auth.startswith('Bearer ') else service_headers()
+
+
+def _get(url, request, params=None, timeout=60):
     try:
-        headers = {'Authorization': f'Bearer {token}'}
-        resp = requests.get('http://127.0.0.1:8001/api/sinhvien/', headers=headers, timeout=5)
+        resp = requests.get(url, params=params, headers=_headers(request), timeout=timeout)
         if resp.status_code == 200:
             return resp.json()
-    except:
+    except requests.RequestException:
         pass
-    return []
+    return None
 
-def get_exam_records(token):
-    """Lấy lịch sử thi từ Exam Service"""
+
+def _list(data):
+    if isinstance(data, dict):
+        data = data.get('results', [])
+    return data if isinstance(data, list) else []
+
+
+def cdr_rows(request, **extra):
+    params = {k: request.GET.get(k) for k in LOC_SV if request.GET.get(k) not in (None, '')}
+    if request.GET.get('khoa') and 'khoa_id' not in params:
+        params['khoa_id'] = request.GET['khoa']
+    params.update({k: v for k, v in extra.items() if v not in (None, '')})
+    return _list(_get(STUDENT_API + 'sinhvien/bulk-cdr-status/', request, params))
+
+
+def cdr_thong_ke_api(request, nhom_theo='khoa', **extra):
+    params = {k: request.GET.get(k) for k in LOC_SV if request.GET.get(k) not in (None, '')}
+    params.update(extra)
+    params['nhom_theo'] = nhom_theo
+    return _get(STUDENT_API + 'cdr/thong-ke/', request, params) or {'tong': {}, 'nhom': []}
+
+
+def _vn_date(iso):
+    if not iso:
+        return ''
     try:
-        headers = {'Authorization': f'Bearer {token}'}
-        resp = requests.get('http://127.0.0.1:8003/api/lichsuthi/', headers=headers, timeout=5)
-        if resp.status_code == 200:
-            return resp.json()
-    except:
-        pass
-    return []
-
-def get_certificates(token):
-    """Lấy chứng chỉ từ Certificate Service"""
-    try:
-        headers = {'Authorization': f'Bearer {token}'}
-        resp = requests.get('http://127.0.0.1:8004/api/chungchi/', headers=headers, timeout=5)
-        if resp.status_code == 200:
-            return resp.json()
-    except:
-        pass
-    return []
-
-def get_dot_thi(token):
-    """Lấy danh sách đợt thi từ Exam Service"""
-    try:
-        headers = {'Authorization': f'Bearer {token}'}
-        resp = requests.get('http://127.0.0.1:8003/api/dotthi/', headers=headers, timeout=5)
-        if resp.status_code == 200:
-            return resp.json()
-    except:
-        pass
-    return []
+        return datetime.strptime(iso[:10], '%Y-%m-%d').strftime('%d/%m/%Y')
+    except ValueError:
+        return iso
 
 
-# ---------- API DASHBOARD THỐNG KÊ ----------
+def _excel_response(sheets, filename):
+    """sheets: list[(ten_sheet, DataFrame)]"""
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename="{filename}_{datetime.now():%Y%m%d_%H%M%S}.xlsx"'
+    with pd.ExcelWriter(response, engine='openpyxl') as writer:
+        for name, df in sheets:
+            df.to_excel(writer, index=False, sheet_name=name[:31])
+            ws = writer.sheets[name[:31]]
+            ws.freeze_panes = 'A2'
+            for col in ws.columns:
+                width = max(len(str(c.value or '')) for c in col)
+                ws.column_dimensions[col[0].column_letter].width = min(width + 2, 50)
+    return response
+
+
+def _row_excel(i, r):
+    return {
+        'STT': i,
+        'MSSV': r.get('ma_sv', ''),
+        'Họ và tên': r.get('ho_ten', ''),
+        'Lớp': r.get('lop') or '',
+        'Khóa': r.get('khoa_hoc', ''),
+        'Khoa': r.get('ten_khoa') or '',
+        'Ngành': r.get('ten_nganh') or '',
+        'Email trường': r.get('email_truong') or '',
+        'Điện thoại': r.get('so_dien_thoai') or '',
+        'Bậc NN yêu cầu': r.get('bac_yeu_cau_ngoai_ngu'),
+        'Mốc phải đạt': r.get('moc_cdr') or '',
+        'Ngoại ngữ': r.get('trang_thai_nn_label', ''),
+        'Nguồn NN': r.get('nguon_nn') or '',
+        'Hạn NN': _vn_date(r.get('han_nn')),
+        'CNTT': r.get('trang_thai_th_label', ''),
+        'Nguồn CNTT': r.get('nguon_th') or '',
+        'Hạn CNTT': _vn_date(r.get('han_th')),
+        'Đạt CĐR': 'Đạt' if r.get('dat_chuan_dau_ra') else 'Chưa đạt',
+        'Năm thứ': r.get('nam_thu'),
+        'Mức nguy cơ': {'HIGH': 'Cao', 'MEDIUM': 'Trung bình', 'LOW': 'Thấp'}.get(r.get('muc_do'), ''),
+        'Nội dung cần chăm sóc': '; '.join(r.get('ly_do_nguy_co') or []),
+    }
+
+
+# ---------- DASHBOARD ----------
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([HumgAccessPolicy])
 def dashboard_stats(request):
-    """
-    Dashboard tổng hợp:
-    - Tổng số sinh viên
-    - Phân loại theo khoa
-    - Phân loại theo khóa học
-    - Tỉ lệ đạt CĐR
-    - Danh sách cảnh báo (năm cuối chưa đạt)
-    """
-    token = request.headers.get('Authorization', '').replace('Bearer ', '').strip()
-    
-    students = get_students(token)
-    exams = get_exam_records(token)
-    
-    tong_sv = len(students)
-    
-    # Thống kê theo khoa
-    khoa_stats = {}
-    for sv in students:
-        khoa = sv.get('khoa_info', {})
-        khoa_name = khoa.get('ten_khoa', 'Không xác định') if isinstance(khoa, dict) else str(khoa)
-        khoa_stats[khoa_name] = khoa_stats.get(khoa_name, 0) + 1
-    
-    # Thống kê theo khóa học
-    khoa_hoc_stats = {}
-    for sv in students:
-        khoa_hoc = sv.get('khoa_hoc', 'Không xác định')
-        khoa_hoc_stats[khoa_hoc] = khoa_hoc_stats.get(khoa_hoc, 0) + 1
-    
-    # Tính CĐR (gọi từng sinh viên)
-    dat_nn = 0
-    dat_th = 0
-    dat_cdr = 0
-    canh_bao = []
-    
-    for sv in students:
-        sv_id = sv.get('id')
-        ma_sv = sv.get('ma_sv')
-        ho_ten = sv.get('ho_ten')
-        khoa_hoc = sv.get('khoa_hoc', '')
-        
-        # Kiểm tra CĐR từ lịch sử thi
-        sv_exams = [e for e in exams if e.get('sinh_vien_id') == sv_id]
-        
-        nn_pass = any(e.get('mon_thi') == 'CDR_NGOAI_NGU' and e.get('ket_qua_dat') for e in sv_exams)
-        th_pass = any(e.get('mon_thi') == 'CDR_TIN_HOC' and e.get('ket_qua_dat') for e in sv_exams)
-        
-        # Nếu có chứng chỉ (sẽ gọi certificate service sau, tạm bỏ qua)
-        
-        if nn_pass:
-            dat_nn += 1
-        if th_pass:
-            dat_th += 1
-        if nn_pass and th_pass:
-            dat_cdr += 1
-        
-        # Cảnh báo năm cuối (K63, K64)
-        if khoa_hoc in ['K63', 'K64', 'K65'] and not (nn_pass and th_pass):
-            canh_bao.append({
-                'id': sv_id,
-                'ma_sv': ma_sv,
-                'ho_ten': ho_ten,
-                'khoa_hoc': khoa_hoc,
-                'dat_nn': nn_pass,
-                'dat_th': th_pass,
-            })
-    
+    rows = cdr_rows(request)
+    tong = len(rows)
+    dat_nn = sum(r['dat_nn'] for r in rows)
+    dat_th = sum(r['dat_th'] for r in rows)
+    dat_cdr = sum(r['dat_chuan_dau_ra'] for r in rows)
+    theo_khoa, theo_khoa_hoc = {}, {}
+    for r in rows:
+        k = r.get('ten_khoa') or 'Không xác định'
+        theo_khoa[k] = theo_khoa.get(k, 0) + 1
+        kh = r.get('khoa_hoc') or 'Không xác định'
+        theo_khoa_hoc[kh] = theo_khoa_hoc.get(kh, 0) + 1
+    canh_bao = [r for r in rows if r['nguy_co']]
+    canh_bao.sort(key=lambda r: ({'HIGH': 0, 'MEDIUM': 1, 'LOW': 2}.get(r['muc_do'], 3), r.get('khoa_hoc') or ''))
     return Response({
-        'tong_sinh_vien': tong_sv,
+        'tong_sinh_vien': tong,
         'dat_ngoai_ngu': dat_nn,
         'dat_tin_hoc': dat_th,
         'dat_chuan_dau_ra': dat_cdr,
-        'ti_le_dat_cdr': round(dat_cdr / tong_sv * 100, 2) if tong_sv > 0 else 0,
-        'theo_khoa': [{'ten_khoa': k, 'so_luong': v} for k, v in khoa_stats.items()],
-        'theo_khoa_hoc': [{'khoa_hoc': k, 'so_luong': v} for k, v in khoa_hoc_stats.items()],
-        'canh_bao': canh_bao[:20],  # chỉ lấy 20 sinh viên đầu
+        'ti_le_dat_cdr': round(dat_cdr / tong * 100, 2) if tong else 0,
+        'nhom': {n: sum(r['nhom'] == n for r in rows) for n in ('DAT', 'CHUA_DAT', 'CHUA_THI')},
+        'muc_do': {m: sum(r['muc_do'] == m for r in rows) for m in ('HIGH', 'MEDIUM', 'LOW')},
+        'theo_khoa': [{'ten_khoa': k, 'so_luong': v} for k, v in sorted(theo_khoa.items())],
+        'theo_khoa_hoc': [{'khoa_hoc': k, 'so_luong': v} for k, v in sorted(theo_khoa_hoc.items())],
+        'canh_bao': [{
+            'id': r['id'], 'ma_sv': r['ma_sv'], 'ho_ten': r['ho_ten'], 'khoa_hoc': r.get('khoa_hoc'),
+            'lop': r.get('lop'), 'dat_nn': r['dat_nn'], 'dat_th': r['dat_th'], 'muc_do': r['muc_do'],
+            'ly_do': r['ly_do_nguy_co'],
+        } for r in canh_bao[:20]],
         'so_luong_canh_bao': len(canh_bao),
         'updated_at': datetime.now().isoformat(),
     })
 
 
-# ---------- API DANH SÁCH SINH VIÊN CHƯA ĐẠT CĐR ----------
+# ---------- DANH SÁCH CHƯA ĐẠT ----------
+def _chua_dat(request):
+    loai = request.GET.get('loai', 'all')       # all | nn | th
+    rows = cdr_rows(request)
+    if loai == 'nn':
+        rows = [r for r in rows if not r['dat_nn']]
+    elif loai == 'th':
+        rows = [r for r in rows if not r['dat_th']]
+    else:
+        rows = [r for r in rows if not r['dat_chuan_dau_ra']]
+    return rows
+
+
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([HumgAccessPolicy])
 def chua_dat_chuan(request):
-    """Danh sách sinh viên chưa đạt CĐR (có filter)"""
-    token = request.headers.get('Authorization', '').replace('Bearer ', '')
-    khoa_id = request.GET.get('khoa_id')
-    khoa_hoc = request.GET.get('khoa_hoc')
-    loai = request.GET.get('loai', 'all')  # all, nn, th
-    
-    students = get_students(token)
-    exams = get_exam_records(token)
-    
     result = []
-    for sv in students:
-        sv_id = sv.get('id')
-        sv_khoa_id = sv.get('khoa_id')
-        sv_khoa_hoc = sv.get('khoa_hoc', '')
-        
-        # Filter
-        if khoa_id and sv_khoa_id != int(khoa_id):
-            continue
-        if khoa_hoc and sv_khoa_hoc != khoa_hoc:
-            continue
-        
-        sv_exams = [e for e in exams if e.get('sinh_vien_id') == sv_id]
-        nn_pass = any(e.get('mon_thi') == 'CDR_NGOAI_NGU' and e.get('ket_qua_dat') for e in sv_exams)
-        th_pass = any(e.get('mon_thi') == 'CDR_TIN_HOC' and e.get('ket_qua_dat') for e in sv_exams)
-        
-        if loai == 'nn' and nn_pass:
-            continue
-        if loai == 'th' and th_pass:
-            continue
-        if loai == 'all' and (nn_pass and th_pass):
-            continue
-        
-        # Lấy khoa name
-        khoa = sv.get('khoa_info', {})
-        khoa_name = khoa.get('ten_khoa', '') if isinstance(khoa, dict) else ''
-        
+    for r in _chua_dat(request):
+        ly_do = []
+        if not r['dat_nn']:
+            ly_do.append(f"Ngoại ngữ: {r['trang_thai_nn_label']}")
+        if not r['dat_th']:
+            ly_do.append(f"CNTT: {r['trang_thai_th_label']}")
         result.append({
-            'id': sv_id,
-            'ma_sv': sv.get('ma_sv'),
-            'ho_ten': sv.get('ho_ten'),
-            'email': sv.get('email'),
-            'khoa': khoa_name,
-            'khoa_hoc': sv_khoa_hoc,
-            'dat_ngoai_ngu': nn_pass,
-            'dat_tin_hoc': th_pass,
-            'dat_chuan_dau_ra': nn_pass and th_pass,
-            'ly_do': 'Chưa đạt ngoại ngữ' if not nn_pass else 'Chưa đạt tin học' if not th_pass else 'Chưa đạt cả hai'
+            'id': r['id'], 'ma_sv': r['ma_sv'], 'ho_ten': r['ho_ten'],
+            'email': r.get('email_truong') or r.get('email_ca_nhan'),
+            'email_truong': r.get('email_truong'), 'so_dien_thoai': r.get('so_dien_thoai'),
+            'khoa': r.get('ten_khoa') or '', 'khoa_id': r.get('khoa_id'), 'lop': r.get('lop'),
+            'nganh': r.get('ten_nganh') or '', 'khoa_hoc': r.get('khoa_hoc'),
+            'dat_ngoai_ngu': r['dat_nn'], 'dat_tin_hoc': r['dat_th'], 'dat_chuan_dau_ra': r['dat_chuan_dau_ra'],
+            'trang_thai_nn': r['trang_thai_nn'], 'trang_thai_th': r['trang_thai_th'],
+            'nhom': r['nhom'], 'muc_do': r['muc_do'], 'nam_thu': r['nam_thu'],
+            'ly_do': '; '.join(ly_do), 'ly_do_nguy_co': r['ly_do_nguy_co'],
         })
-    
+    return Response({'count': len(result), 'results': result})
+
+
+@api_view(['GET'])
+@permission_classes([HumgAccessPolicy])
+def export_chua_dat_chuan(request):
+    rows = _chua_dat(request)
+    df = pd.DataFrame([_row_excel(i, r) for i, r in enumerate(rows, 1)])
+    if df.empty:
+        df = pd.DataFrame(columns=list(_row_excel(1, {}).keys()))
+    return _excel_response([('Chua dat CDR', df)], 'danh_sach_chua_dat_chuan')
+
+
+# ---------- THỐNG KÊ THEO KHOA / NGÀNH / LỚP / KHÓA ----------
+def _format_nhom(g, ten_key):
+    return {
+        ten_key: g['nhom'], 'tong_sv': g['tong'], 'dat_ngoai_ngu': g['dat_nn'], 'dat_tin_hoc': g['dat_th'],
+        'dat_chuan_dau_ra': g['dat_cdr'], 'chua_dat': g['chua_dat'], 'chua_thi': g['chua_thi'],
+        'nguy_co': g['nguy_co'], 'nam_cuoi_chua_dat': g['nam_cuoi_chua_dat'],
+        'ti_le_nn': g['ti_le_nn'], 'ti_le_th': g['ti_le_th'], 'ti_le_dat_cdr': g['ti_le_cdr'],
+    }
+
+
+@api_view(['GET'])
+@permission_classes([HumgAccessPolicy])
+def thong_ke_theo_khoa(request):
+    data = cdr_thong_ke_api(request, 'khoa')
+    return Response([_format_nhom(g, 'ten_khoa') for g in data.get('nhom', [])])
+
+
+@api_view(['GET'])
+@permission_classes([HumgAccessPolicy])
+def thong_ke_theo_nhom(request):
+    """?nhom_theo=khoa|nganh|lop|khoa_hoc|chuong_trinh (+ bộ lọc sinh viên)."""
+    nhom_theo = request.GET.get('nhom_theo', 'khoa')
+    data = cdr_thong_ke_api(request, nhom_theo)
     return Response({
-        'count': len(result),
-        'results': result
+        'nhom_theo': nhom_theo,
+        'tong': data.get('tong', {}),
+        'nhom': [_format_nhom(g, 'ten') for g in data.get('nhom', [])],
     })
 
 
-# ---------- API EXPORT EXCEL ----------
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
-def export_chua_dat_chuan(request):
+@permission_classes([HumgAccessPolicy])
+def export_thong_ke(request):
+    """Excel tổng hợp: Toàn trường + theo khoa + ngành + khóa + lớp."""
+    labels = {'khoa': 'Khoa', 'nganh': 'Ngành', 'khoa_hoc': 'Khóa', 'lop': 'Lớp', 'chuong_trinh': 'Chương trình'}
+    sheets = []
+    for key in ('khoa', 'nganh', 'khoa_hoc', 'lop'):
+        data = cdr_thong_ke_api(request, key)
+        rows = [{
+            labels[key]: g['nhom'], 'Tổng SV': g['tong'], 'Đạt NN': g['dat_nn'], 'Tỉ lệ NN (%)': g['ti_le_nn'],
+            'Đạt CNTT': g['dat_th'], 'Tỉ lệ CNTT (%)': g['ti_le_th'], 'Đạt CĐR': g['dat_cdr'],
+            'Tỉ lệ CĐR (%)': g['ti_le_cdr'], 'Chưa đạt': g['chua_dat'], 'Chưa thi': g['chua_thi'],
+            'Nguy cơ': g['nguy_co'], 'Năm cuối chưa đạt': g['nam_cuoi_chua_dat'],
+        } for g in data.get('nhom', [])]
+        sheets.append((f'Theo {labels[key].lower()}', pd.DataFrame(rows)))
+    return _excel_response(sheets, 'thong_ke_chuan_dau_ra')
+
+
+# ---------- XÉT ĐIỀU KIỆN TỐT NGHIỆP (CĐR) ----------
+@api_view(['GET'])
+@permission_classes([HumgAccessPolicy])
+def xet_tot_nghiep(request):
     """
-    Xuất Excel danh sách sinh viên chưa đạt CĐR
+    Danh sách rà soát điều kiện CĐR để giao đồ án / xét tốt nghiệp.
+    Lọc: khoa_hoc, lop, khoa_id, nganh_id; ?chi_nam_cuoi=1 (mặc định) chỉ lấy SV năm cuối trở lên.
+    ?export=1 trả Excel (2 sheet: đủ điều kiện / chưa đủ).
     """
-    token = request.headers.get('Authorization', '').replace('Bearer ', '')
-    
-    students = get_students(token)
-    exams = get_exam_records(token)
-    
-    rows = []
-    for sv in students:
-        sv_id = sv.get('id')
-        sv_exams = [e for e in exams if e.get('sinh_vien_id') == sv_id]
-        nn_pass = any(e.get('mon_thi') == 'CDR_NGOAI_NGU' and e.get('ket_qua_dat') for e in sv_exams)
-        th_pass = any(e.get('mon_thi') == 'CDR_TIN_HOC' and e.get('ket_qua_dat') for e in sv_exams)
-        
-        if nn_pass and th_pass:
-            continue
-        
-        khoa = sv.get('khoa_info', {})
-        khoa_name = khoa.get('ten_khoa', '') if isinstance(khoa, dict) else ''
-        
-        ly_do = []
-        if not nn_pass:
-            ly_do.append('Chưa đạt Ngoại ngữ')
-        if not th_pass:
-            ly_do.append('Chưa đạt Tin học')
-        
-        rows.append({
-            'STT': len(rows) + 1,
-            'MSSV': sv.get('ma_sv', ''),
-            'Họ và tên': sv.get('ho_ten', ''),
-            'Email': sv.get('email', ''),
-            'Số điện thoại': sv.get('so_dien_thoai', ''),
-            'Khoa': khoa_name,
-            'Khóa học': sv.get('khoa_hoc', ''),
-            'Ngoại ngữ': 'Đạt' if nn_pass else 'Chưa đạt',
-            'Tin học': 'Đạt' if th_pass else 'Chưa đạt',
-            'Nội dung cần chăm sóc': '; '.join(ly_do),
-        })
-    
-    # Tạo DataFrame
-    df = pd.DataFrame(rows)
-    if df.empty:
-        df = pd.DataFrame(columns=['STT', 'MSSV', 'Họ và tên', 'Email', 'Số điện thoại', 'Khoa', 'Khóa học', 'Ngoại ngữ', 'Tin học', 'Nội dung cần chăm sóc'])
-    
-    # Tạo response
-    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    filename = f"danh_sach_chua_dat_chuan_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
-    response['Content-Disposition'] = f'attachment; filename="{filename}"'
-    
-    with pd.ExcelWriter(response, engine='openpyxl') as writer:
-        df.to_excel(writer, index=False, sheet_name='Chua dat CDR')
-        ws = writer.sheets['Chua dat CDR']
-        # Tự động điều chỉnh độ rộng cột
-        for col in ws.columns:
-            max_len = max(len(str(cell.value or '')) for cell in col)
-            ws.column_dimensions[col[0].column_letter].width = min(max_len + 2, 40)
-    
-    return response
+    rows = cdr_rows(request)
+    if request.GET.get('chi_nam_cuoi', '1') in ('1', 'true') and not (request.GET.get('lop') or request.GET.get('khoa_hoc')):
+        rows = [r for r in rows if r['nam_cuoi']]
+    du = [r for r in rows if r['dat_chuan_dau_ra']]
+    chua = [r for r in rows if not r['dat_chuan_dau_ra']]
+    if request.GET.get('export'):
+        cols = ['STT', 'MSSV', 'Họ và tên', 'Lớp', 'Khóa', 'Khoa', 'Ngành', 'Bậc NN yêu cầu', 'Mốc phải đạt', 'Ngoại ngữ', 'Nguồn NN',
+                'Hạn NN', 'CNTT', 'Nguồn CNTT', 'Hạn CNTT', 'Đạt CĐR', 'Nội dung cần chăm sóc']
+        df_du = pd.DataFrame([{k: v for k, v in _row_excel(i, r).items() if k in cols} for i, r in enumerate(du, 1)], columns=cols)
+        df_chua = pd.DataFrame([{k: v for k, v in _row_excel(i, r).items() if k in cols} for i, r in enumerate(chua, 1)], columns=cols)
+        return _excel_response([('Du dieu kien CDR', df_du), ('Chua du dieu kien', df_chua)], 'xet_dieu_kien_cdr')
+    return Response({
+        'tong': len(rows), 'du_dieu_kien': len(du), 'chua_du_dieu_kien': len(chua),
+        'results': rows,
+    })
 
 
-# ---------- API THỐNG KÊ THEO KHOA ----------
+# ---------- LỊCH SỬ THI ----------
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
-def thong_ke_theo_khoa(request):
-    """Thống kê CĐR theo từng khoa"""
-    token = request.headers.get('Authorization', '').replace('Bearer ', '')
-    
-    students = get_students(token)
-    exams = get_exam_records(token)
-    
-    khoa_data = {}
-    for sv in students:
-        sv_id = sv.get('id')
-        khoa = sv.get('khoa_info', {})
-        khoa_name = khoa.get('ten_khoa', 'Không xác định') if isinstance(khoa, dict) else 'Không xác định'
-        
-        if khoa_name not in khoa_data:
-            khoa_data[khoa_name] = {'tong': 0, 'dat_nn': 0, 'dat_th': 0, 'dat_cdr': 0}
-        khoa_data[khoa_name]['tong'] += 1
-        
-        sv_exams = [e for e in exams if e.get('sinh_vien_id') == sv_id]
-        nn_pass = any(e.get('mon_thi') == 'CDR_NGOAI_NGU' and e.get('ket_qua_dat') for e in sv_exams)
-        th_pass = any(e.get('mon_thi') == 'CDR_TIN_HOC' and e.get('ket_qua_dat') for e in sv_exams)
-        
-        if nn_pass:
-            khoa_data[khoa_name]['dat_nn'] += 1
-        if th_pass:
-            khoa_data[khoa_name]['dat_th'] += 1
-        if nn_pass and th_pass:
-            khoa_data[khoa_name]['dat_cdr'] += 1
-    
-    result = []
-    for ten_khoa, data in khoa_data.items():
-        result.append({
-            'ten_khoa': ten_khoa,
-            'tong_sv': data['tong'],
-            'dat_ngoai_ngu': data['dat_nn'],
-            'dat_tin_hoc': data['dat_th'],
-            'dat_chuan_dau_ra': data['dat_cdr'],
-            'ti_le_dat_cdr': round(data['dat_cdr'] / data['tong'] * 100, 2) if data['tong'] > 0 else 0,
-        })
-    
-    return Response(result)
-
-
-# ---------- API LỊCH SỬ THI CỦA SINH VIÊN ----------
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([HumgAccessPolicy])
 def lich_su_thi_sinh_vien(request, sinh_vien_id):
-    """Lấy lịch sử thi của một sinh viên cụ thể"""
-    token = request.headers.get('Authorization', '').replace('Bearer ', '')
-    
-    exams = get_exam_records(token)
-    students = get_students(token)
-    
-    # Tìm sinh viên
-    sv = next((s for s in students if s.get('id') == sinh_vien_id), None)
+    sv = _get(f'{STUDENT_API}sinhvien/{sinh_vien_id}/', request)
     if not sv:
         return Response({'error': 'Không tìm thấy sinh viên'}, status=404)
-    
-    # Lọc lịch sử thi
-    sv_exams = [e for e in exams if e.get('sinh_vien_id') == sinh_vien_id]
-    
-    # Lấy thông tin đợt thi
-    dot_this = get_dot_thi(token)
-    dot_map = {d.get('id'): d for d in dot_this}
-    
+    exams = _list(_get(EXAM_API + 'lichsuthi/', request, {'sinh_vien_id': sinh_vien_id}))
+    dot_map = {d.get('id'): d for d in _list(_get(EXAM_API + 'dotthi/', request))}
     result = []
-    for exam in sv_exams:
-        dot_id = exam.get('dot_thi')
-        dot = dot_map.get(dot_id, {})
+    for e in exams:
+        dot = dot_map.get(e.get('dot_thi'), {})
         result.append({
-            'id': exam.get('id'),
-            'mon_thi': exam.get('mon_thi'),
-            'ten_dot_thi': dot.get('ten_dot', ''),
-            'ngay_thi': exam.get('ngay_thi'),
-            'ca_thi': exam.get('ca_thi'),
-            'phong_thi': exam.get('phong_thi'),
-            'diem_tong': exam.get('diem_tong'),
-            'xep_loai': exam.get('xep_loai'),
-            'ket_qua_dat': exam.get('ket_qua_dat'),
-            'ghi_chu': exam.get('ghi_chu'),
-            'co_bao_luu': exam.get('co_bao_luu', False),
+            'id': e.get('id'), 'mon_thi': e.get('mon_thi'), 'ten_dot_thi': dot.get('ten_dot', ''),
+            'thi_thu': dot.get('thi_thu', False), 'ngay_thi': e.get('ngay_thi'), 'ca_thi': e.get('ca_thi'),
+            'phong_thi': e.get('phong_thi'), 'diem_tong': e.get('diem_tong'), 'xep_loai': e.get('xep_loai'),
+            'ket_qua_dat': e.get('ket_qua_dat'), 'ghi_chu': e.get('ghi_chu'), 'co_bao_luu': e.get('co_bao_luu', False),
         })
-    
+    khoa = sv.get('khoa_info') or {}
     return Response({
-        'sinh_vien': {
-            'ma_sv': sv.get('ma_sv'),
-            'ho_ten': sv.get('ho_ten'),
-            'khoa': sv.get('khoa_info', {}).get('ten_khoa', ''),
-            'khoa_hoc': sv.get('khoa_hoc', ''),
-        },
-        'lich_su_thi': result
+        'sinh_vien': {'ma_sv': sv.get('ma_sv'), 'ho_ten': sv.get('ho_ten'),
+                      'khoa': khoa.get('ten_khoa', '') if isinstance(khoa, dict) else '',
+                      'khoa_hoc': sv.get('khoa_hoc', '')},
+        'lich_su_thi': result,
     })
 
+
+# ---------- TIẾN ĐỘ / NHÓM ----------
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([HumgAccessPolicy])
 def thong_ke_tien_do_cdr(request):
-    """
-    Thống kê tiến độ hoàn thành CĐR theo khoa, ngành, khóa
-    Query params: khoa_id, nganh_id, khoa_hoc, loai (ngoai_ngu / tin_hoc)
-    """
-    token = request.headers.get('Authorization', '').replace('Bearer ', '')
-    students = get_students(token)
-    exams = get_exam_records(token)
-    
-    khoa_id = request.GET.get('khoa_id')
-    nganh_id = request.GET.get('nganh_id')
-    khoa_hoc = request.GET.get('khoa_hoc')
-    loai = request.GET.get('loai', 'all')  # all, ngoai_ngu, tin_hoc
-    
-    result = []
-    for sv in students:
-        # Áp dụng filter
-        if khoa_id and sv.get('khoa_id') != int(khoa_id):
-            continue
-        if nganh_id and sv.get('nganh_id') != int(nganh_id):
-            continue
-        if khoa_hoc and sv.get('khoa_hoc') != khoa_hoc:
-            continue
-        
-        sv_exams = [e for e in exams if e.get('sinh_vien_id') == sv.get('id')]
-        nn_pass = any(e.get('mon_thi') == 'CDR_NGOAI_NGU' and e.get('ket_qua_dat') for e in sv_exams)
-        th_pass = any(e.get('mon_thi') == 'CDR_TIN_HOC' and e.get('ket_qua_dat') for e in sv_exams)
-        
-        # Lọc theo loại
-        if loai == 'ngoai_ngu' and nn_pass:
-            continue
-        if loai == 'tin_hoc' and th_pass:
-            continue
-        
-        result.append({
-            'ma_sv': sv.get('ma_sv'),
-            'ho_ten': sv.get('ho_ten'),
-            'khoa': sv.get('khoa_info', {}).get('ten_khoa') if isinstance(sv.get('khoa_info'), dict) else '',
-            'nganh': sv.get('nganh_info', {}).get('ten_nganh') if isinstance(sv.get('nganh_info'), dict) else '',
-            'khoa_hoc': sv.get('khoa_hoc'),
-            'dat_ngoai_ngu': nn_pass,
-            'dat_tin_hoc': th_pass,
-            'dat_chuan': nn_pass and th_pass
-        })
-    
-    # Tính % đạt
-    tong = len(result)
-    dat = sum(1 for r in result if r['dat_chuan'])
-    ti_le = round(dat / tong * 100, 2) if tong > 0 else 0
-    
-    return Response({
-        'tong': tong,
-        'da_dat': dat,
-        'ti_le': ti_le,
-        'chi_tiet': result
-    })
+    loai = request.GET.get('loai', 'all')
+    rows = cdr_rows(request)
+    if loai == 'ngoai_ngu':
+        rows = [r for r in rows if not r['dat_nn']]
+    elif loai == 'tin_hoc':
+        rows = [r for r in rows if not r['dat_th']]
+    chi_tiet = [{
+        'ma_sv': r['ma_sv'], 'ho_ten': r['ho_ten'], 'khoa': r.get('ten_khoa') or '', 'nganh': r.get('ten_nganh') or '',
+        'lop': r.get('lop'), 'khoa_hoc': r.get('khoa_hoc'), 'dat_ngoai_ngu': r['dat_nn'], 'dat_tin_hoc': r['dat_th'],
+        'dat_chuan': r['dat_chuan_dau_ra'],
+    } for r in rows]
+    dat = sum(r['dat_chuan'] for r in chi_tiet)
+    return Response({'tong': len(chi_tiet), 'da_dat': dat,
+                     'ti_le': round(dat / len(chi_tiet) * 100, 2) if chi_tiet else 0, 'chi_tiet': chi_tiet})
+
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([HumgAccessPolicy])
+def thong_ke_sv_theo_nhom(request):
+    data = cdr_thong_ke_api(request, 'khoa')
+    result = [{'ten_khoa': g['nhom'], 'tong': g['tong'], 'dat': g['dat_cdr'], 'chua_dat': g['tong'] - g['dat_cdr'],
+               'ti_le_dat': g['ti_le_cdr']} for g in data.get('nhom', [])]
+    return Response({'theo_khoa': sorted(result, key=lambda x: -x['ti_le_dat'])})
+
+
+@api_view(['GET'])
+@permission_classes([HumgAccessPolicy])
 def thong_ke_diem_theo_thoi_gian(request):
-    """
-    Thống kê điểm thi theo thời gian (kỳ, năm)
-    Query params: mon_thi (CDR_NGOAI_NGU / CDR_TIN_HOC), nam_hoc
-    """
-    token = request.headers.get('Authorization', '').replace('Bearer ', '')
-    exams = get_exam_records(token)
-    dot_this = get_dot_thi(token)
-    
+    """Phổ điểm / tỉ lệ đạt theo đợt thi (bỏ đợt thi thử). ?mon_thi=CDR_NGOAI_NGU|CDR_TIN_HOC&nam_hoc="""
     mon_thi = request.GET.get('mon_thi', 'CDR_NGOAI_NGU')
     nam_hoc = request.GET.get('nam_hoc')
-    
-    # Tạo map dot_thi
-    dot_map = {d.get('id'): d for d in dot_this}
-    
-    # Nhóm theo kỳ (dựa trên thời gian bắt đầu)
-    data_by_period = {}
-    for exam in exams:
-        if exam.get('mon_thi') != mon_thi:
+    exams = _list(_get(EXAM_API + 'lichsuthi/', request, {'mon_thi': mon_thi}))
+    dots = {d.get('id'): d for d in _list(_get(EXAM_API + 'dotthi/', request))}
+    data = {}
+    for e in exams:
+        dot = dots.get(e.get('dot_thi')) or {}
+        if dot.get('thi_thu') or e.get('diem_tong') is None:
             continue
-        dot_id = exam.get('dot_thi')
-        dot = dot_map.get(dot_id, {})
-        thoi_gian = dot.get('thoi_gian_bat_dau', '')
-        if not thoi_gian:
+        if nam_hoc and dot.get('nam_hoc') != nam_hoc:
             continue
-        # Lấy năm hoặc kỳ (VD: "Học kỳ 1 2025-2026")
-        period = dot.get('ten_dot', '').split()[0] if dot.get('ten_dot') else 'Khác'
-        if nam_hoc and nam_hoc not in dot.get('ten_dot', ''):
-            continue
-        
-        if period not in data_by_period:
-            data_by_period[period] = {'tong': 0, 'dat': 0, 'diem_list': []}
-        data_by_period[period]['tong'] += 1
-        data_by_period[period]['diem_list'].append(exam.get('diem_tong', 0))
-        if exam.get('ket_qua_dat'):
-            data_by_period[period]['dat'] += 1
-    
-    # Tính trung bình và tỉ lệ
-    result = []
-    for period, data in data_by_period.items():
-        diem_avg = round(sum(data['diem_list']) / len(data['diem_list']), 2) if data['diem_list'] else 0
-        result.append({
-            'period': period,
-            'tong_so_luot_thi': data['tong'],
-            'so_luot_dat': data['dat'],
-            'ti_le_dat': round(data['dat'] / data['tong'] * 100, 2) if data['tong'] > 0 else 0,
-            'diem_trung_binh': diem_avg
-        })
-    
-    return Response({
-        'mon_thi': mon_thi,
-        'data': sorted(result, key=lambda x: x['period'])
-    })
+        key = dot.get('id')
+        d = data.setdefault(key, {'period': dot.get('ten_dot', 'Khác'), 'ngay': dot.get('ngay_bat_dau') or '',
+                                  'tong': 0, 'dat': 0, 'diem': []})
+        d['tong'] += 1
+        d['dat'] += bool(e.get('ket_qua_dat'))
+        d['diem'].append(e['diem_tong'])
+    result = [{
+        'period': d['period'], 'ngay': d['ngay'], 'tong_so_luot_thi': d['tong'], 'so_luot_dat': d['dat'],
+        'ti_le_dat': round(d['dat'] / d['tong'] * 100, 2) if d['tong'] else 0,
+        'diem_trung_binh': round(sum(d['diem']) / len(d['diem']), 2) if d['diem'] else 0,
+    } for d in data.values()]
+    return Response({'mon_thi': mon_thi, 'data': sorted(result, key=lambda x: x['ngay'])})
+
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
-def thong_ke_sv_theo_nhom(request):
-    """
-    Thống kê số lượng sinh viên theo nhóm: đạt/chưa đạt, theo khoa, ngành, khóa
-    """
-    token = request.headers.get('Authorization', '').replace('Bearer ', '')
-    students = get_students(token)
-    exams = get_exam_records(token)
-    
-    # Nhóm theo khoa
-    khoa_stats = {}
-    for sv in students:
-        sv_exams = [e for e in exams if e.get('sinh_vien_id') == sv.get('id')]
-        nn_pass = any(e.get('mon_thi') == 'CDR_NGOAI_NGU' and e.get('ket_qua_dat') for e in sv_exams)
-        th_pass = any(e.get('mon_thi') == 'CDR_TIN_HOC' and e.get('ket_qua_dat') for e in sv_exams)
-        dat = nn_pass and th_pass
-        
-        khoa_name = sv.get('khoa_info', {}).get('ten_khoa') if isinstance(sv.get('khoa_info'), dict) else 'Chưa phân'
-        if khoa_name not in khoa_stats:
-            khoa_stats[khoa_name] = {'tong': 0, 'dat': 0, 'chua_dat': 0}
-        khoa_stats[khoa_name]['tong'] += 1
-        if dat:
-            khoa_stats[khoa_name]['dat'] += 1
-        else:
-            khoa_stats[khoa_name]['chua_dat'] += 1
-    
-    result = []
-    for ten_khoa, stats in khoa_stats.items():
-        result.append({
-            'ten_khoa': ten_khoa,
-            'tong': stats['tong'],
-            'dat': stats['dat'],
-            'chua_dat': stats['chua_dat'],
-            'ti_le_dat': round(stats['dat'] / stats['tong'] * 100, 2) if stats['tong'] > 0 else 0
-        })
-    
-    return Response({
-        'theo_khoa': sorted(result, key=lambda x: -x['ti_le_dat'])
-    })
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([HumgAccessPolicy])
 def thong_ke_bao_luu(request):
-    """
-    Thống kê tỉ lệ sinh viên có bảo lưu điểm
-    """
-    token = request.headers.get('Authorization', '').replace('Bearer ', '')
-    
-    # Lấy danh sách sinh viên
-    students = get_students(token)
-    
-    # Lấy danh sách bảo lưu từ Exam Service
-    try:
-        headers = {'Authorization': f'Bearer {token}'}
-        resp = requests.get('http://127.0.0.1:8003/api/baoluudiem/', headers=headers, timeout=5)
-        if resp.status_code == 200:
-            bao_luu_list = resp.json()
-        else:
-            bao_luu_list = []
-    except Exception as e:
-        bao_luu_list = []
-    
-    tong = len(students)
-    
-    # Đếm số sinh viên có ít nhất 1 bảo lưu
-    sv_with_bao_luu = set()
-    for bl in bao_luu_list:
-        sv_with_bao_luu.add(bl.get('sinh_vien_id'))
-    co_bao_luu = len(sv_with_bao_luu)
-    tong_bao_luu = len(bao_luu_list)
-    
-    return Response({
-        'tong_sinh_vien': tong,
-        'co_bao_luu': co_bao_luu,
-        'ti_le_bao_luu': round(co_bao_luu / tong * 100, 2) if tong > 0 else 0,
-        'tong_ban_ghi_bao_luu': tong_bao_luu
-    })
+    tong = (cdr_thong_ke_api(request, 'khoa').get('tong') or {}).get('tong', 0)
+    bao_luu = _list(_get(EXAM_API + 'baoluudiem/', request))
+    co_bao_luu = len({b.get('sinh_vien_id') for b in bao_luu})
+    return Response({'tong_sinh_vien': tong, 'co_bao_luu': co_bao_luu,
+                     'ti_le_bao_luu': round(co_bao_luu / tong * 100, 2) if tong else 0,
+                     'tong_ban_ghi_bao_luu': len(bao_luu)})

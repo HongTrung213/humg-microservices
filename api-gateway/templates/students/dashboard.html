@@ -186,22 +186,30 @@
                         <div><h2>Chuẩn đầu ra</h2><p>Theo QĐ 2323/QĐ-MĐC</p></div>
                     </div>
                     <div class="hu-panel-body">
-                        <div class="sd-cdr {% if check_dat_ngoai_ngu or da_mien_cdr %}is-ok{% endif %}">
+                        <div class="sd-cdr {% if check_dat_ngoai_ngu %}is-ok{% endif %}">
                             <span class="sd-cdr-ic"><i class="fa-solid fa-language"></i></span>
                             <div>
-                                <strong>Ngoại ngữ</strong>
-                                <small>Thi CĐR từ 90/100 điểm hoặc chứng chỉ Bậc {{ bac_yeu_cau_nn }}/6 tương đương</small>
+                                <strong>Ngoại ngữ – yêu cầu bậc {{ bac_yeu_cau_nn }}/6</strong>
+                                {% if cdr.nguon_nn %}<small>{{ cdr.nguon_nn }}{% if cdr.han_nn %} · hiệu lực đến {{ cdr.han_nn|date:"d/m/Y" }}{% endif %}</small>
+                                {% else %}<small>Thi CĐR từ 90/100 điểm hoặc chứng chỉ bậc {{ bac_yeu_cau_nn }}/6 tương đương{% if cdr.so_lan_thi_nn %} · đã thi {{ cdr.so_lan_thi_nn }} lần{% endif %}</small>{% endif %}
+                                {% if cdr.cc_nn_cho_duyet %}<small style="color:#9a5b00">Có chứng chỉ đang chờ Trung tâm duyệt</small>{% endif %}
                             </div>
-                            {% if check_dat_ngoai_ngu or da_mien_cdr %}<span class="hu-pill is-green">Đạt</span>{% else %}<span class="hu-pill is-orange">Chưa đạt</span>{% endif %}
+                            <span class="hu-pill {% if check_dat_ngoai_ngu %}is-green{% elif cdr.trang_thai_nn == 'HET_HAN' or cdr.trang_thai_nn == 'CHUA_DAT' %}is-red{% else %}is-orange{% endif %}">{{ cdr.trang_thai_nn_label|default:"Chưa đạt" }}</span>
                         </div>
-                        <div class="sd-cdr {% if check_dat_tin_hoc or da_mien_cdr %}is-ok{% endif %}">
+                        <div class="sd-cdr {% if check_dat_tin_hoc %}is-ok{% endif %}">
                             <span class="sd-cdr-ic"><i class="fa-solid fa-laptop-code"></i></span>
                             <div>
-                                <strong>Tin học</strong>
-                                <small>Thi CĐR từ 50/100 điểm hoặc chứng chỉ CNTT tương đương</small>
+                                <strong>Công nghệ thông tin</strong>
+                                {% if cdr.nguon_th %}<small>{{ cdr.nguon_th }}{% if cdr.han_th %} · hiệu lực đến {{ cdr.han_th|date:"d/m/Y" }}{% endif %}</small>
+                                {% else %}<small>Thi CĐR từ 50/100 điểm hoặc chứng chỉ ứng dụng CNTT cơ bản{% if cdr.so_lan_thi_th %} · đã thi {{ cdr.so_lan_thi_th }} lần{% endif %}</small>{% endif %}
+                                {% if cdr.cc_th_cho_duyet %}<small style="color:#9a5b00">Có chứng chỉ đang chờ Trung tâm duyệt</small>{% endif %}
                             </div>
-                            {% if check_dat_tin_hoc or da_mien_cdr %}<span class="hu-pill is-green">Đạt</span>{% else %}<span class="hu-pill is-orange">Chưa đạt</span>{% endif %}
+                            <span class="hu-pill {% if check_dat_tin_hoc %}is-green{% elif cdr.trang_thai_th == 'HET_HAN' or cdr.trang_thai_th == 'CHUA_DAT' %}is-red{% else %}is-orange{% endif %}">{{ cdr.trang_thai_th_label|default:"Chưa đạt" }}</span>
                         </div>
+                        {% if cdr.ly_do_nguy_co %}
+                        <div class="alert alert-warning py-2 small mb-2"><i class="fa-solid fa-triangle-exclamation"></i>
+                            {% for x in cdr.ly_do_nguy_co %}{{ x }}{% if not forloop.last %}; {% endif %}{% endfor %}</div>
+                        {% endif %}
                         <div class="sd-cdr-total {% if dat_chuan_dau_ra %}is-ok{% endif %}">
                             {% if dat_chuan_dau_ra %}
                             <i class="fa-solid fa-graduation-cap"></i><span>Bạn đã hoàn thành chuẩn đầu ra – đủ điều kiện xét nhận đồ án/khóa luận tốt nghiệp.</span>
@@ -210,6 +218,44 @@
                             {% endif %}
                         </div>
                         <a href="{% url 'students:quy_che_list' %}" class="hu-link d-inline-block mt-3">Xem quy định chuẩn đầu ra <i class="fa-solid fa-arrow-right"></i></a>
+                    </div>
+                </div>
+
+                {% if canh_bao_sv or tu_van_sv %}
+                <div class="hu-panel" id="nhac-viec">
+                    <div class="hu-panel-head">
+                        <span class="hu-panel-icon"><i class="fa-regular fa-bell"></i></span>
+                        <div><h2>Nhắc việc &amp; tư vấn</h2><p>Từ Trung tâm và cố vấn học tập</p></div>
+                    </div>
+                    <div class="hu-panel-body">
+                        {% for c in canh_bao_sv %}
+                        <details class="sd-note {% if c.muc_do == 'HIGH' %}is-high{% endif %}">
+                            <summary><strong>{{ c.tieu_de }}</strong><small>{{ c.created_at|date:"d/m/Y" }}</small></summary>
+                            <div class="small" style="white-space:pre-line">{{ c.noi_dung }}</div>
+                        </details>
+                        {% endfor %}
+                        {% for g in tu_van_sv %}
+                        <div class="tu-van-item"><div class="small text-muted">{{ g.nguoi_tao }} · {{ g.created_at|date:"d/m/Y" }}</div>{{ g.noi_dung|linebreaksbr }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="hu-panel">
+                    <div class="hu-panel-head">
+                        <span class="hu-panel-icon"><i class="fa-regular fa-life-ring"></i></span>
+                        <div><h2>Yêu cầu hỗ trợ</h2><p>Hỏi đáp chứng chỉ, điểm, lịch thi, miễn CĐR…</p></div>
+                    </div>
+                    <div class="hu-panel-body">
+                        {% for y in yeu_cau_dang_mo|slice:":3" %}
+                        <a class="d-flex justify-content-between align-items-center mb-2 text-decoration-none" href="{% url 'students:yeu_cau_chi_tiet' y.id %}">
+                            <span><strong>#{{ y.id }}</strong> {{ y.tieu_de|truncatechars:38 }}</span>
+                            <span class="hu-pill {% if y.trang_thai == 'DA_TRA_LOI' %}is-green{% elif y.trang_thai == 'MOI' %}is-orange{% else %}is-blue{% endif %}">{{ y.trang_thai_display }}</span>
+                        </a>
+                        {% empty %}
+                        <p class="small text-muted mb-2">Bạn chưa có yêu cầu nào đang mở.</p>
+                        {% endfor %}
+                        <a href="{% url 'students:yeu_cau_ho_tro' %}" class="btn btn-sm btn-primary"><i class="fa-regular fa-paper-plane"></i> Gửi / xem yêu cầu</a>
                     </div>
                 </div>
 

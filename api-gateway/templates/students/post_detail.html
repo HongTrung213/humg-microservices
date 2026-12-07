@@ -1,7 +1,16 @@
 {% extends 'students/base.html' %}
 {% load static %}
 
-{% block title %}{{ post.tieu_de }} - HUMG{% endblock %}
+{% block title %}{{ post.tieu_de }} - Trung tâm NN-TH HUMG{% endblock %}
+{% block extra_css %}
+<meta property="og:type" content="article">
+<meta property="og:title" content="{{ post.tieu_de }}">
+<meta property="og:description" content="{{ post.summary|default:post.noi_dung|striptags|truncatechars:200 }}">
+<meta property="og:url" content="{{ share_url }}">
+{% if og_image %}<meta property="og:image" content="{{ og_image }}">{% endif %}
+<meta name="twitter:card" content="summary_large_image">
+{% if xem_truoc %}<meta name="robots" content="noindex">{% endif %}
+{% endblock %}
 
 {% block content %}
 <div class="container py-4">
@@ -9,61 +18,125 @@
         <ol class="breadcrumb bg-transparent p-0 m-0">
             <li class="breadcrumb-item"><a href="{% url 'students:home' %}" class="text-decoration-none">Trang chủ</a></li>
             <li class="breadcrumb-item"><a href="{% url 'students:post_list' %}" class="text-decoration-none">Tin tức</a></li>
-            <li class="breadcrumb-item active">{{ post.tieu_de }}</li>
+            {% if post.category %}<li class="breadcrumb-item"><a href="{% url 'students:post_list_by_category' post.category.slug %}" class="text-decoration-none">{{ post.category.name }}</a></li>{% endif %}
+            <li class="breadcrumb-item active" aria-current="page">{{ post.tieu_de|truncatechars:60 }}</li>
         </ol>
     </nav>
 
-    <div class="row g-4">
-        <div class="col-lg-9">
-            <div class="card border-0 shadow-sm rounded-4">
-                <div class="card-body p-4 p-lg-5">
-                    <h3 class="fw-bold text-red-primary mb-3">{{ post.tieu_de }}</h3>
-                    <div class="text-muted small mb-4 d-flex gap-3">
-                        <span><i class="fa-regular fa-calendar me-1"></i>{{ post.created_at|date:"d/m/Y" }}</span>
-                        <span><i class="fa-regular fa-folder-open me-1"></i>Tin tức</span>
-                    </div>
-                    <div class="humg-rich-content">
-                        {{ post.noi_dung|safe }}
-                    </div>
-                    
+    {% if xem_truoc %}
+    <div class="alert alert-warning mt-3 mb-0"><i class="fa-solid fa-eye"></i> <b>Xem trước:</b> bài đang ở trạng thái “{{ post.trang_thai_label }}” – chỉ cán bộ nhìn thấy trang này.
+        {% if post.id %}<a href="{% url 'post_edit' post.id %}" class="alert-link ms-2">Sửa bài</a>{% endif %}</div>
+    {% endif %}
+
+    <div class="row g-4 mt-1">
+        <div class="col-lg-8">
+            <article class="post-article">
+                {% if post.category %}<a class="post-kicker" href="{% url 'students:post_list_by_category' post.category.slug %}">{{ post.category.name }}</a>{% endif %}
+                <h1 class="post-title">{{ post.tieu_de }}</h1>
+                <div class="post-meta">
+                    <span class="post-author">
+                        <span class="post-author-ava" aria-hidden="true">{{ post.ten_nguoi_dang|default:"T"|slice:":1"|upper }}</span>
+                        <span><b>{{ post.ten_nguoi_dang|default:"Trung tâm Ngoại ngữ – Tin học" }}</b>{% if post.don_vi_nguoi_dang %}<small>{{ post.don_vi_nguoi_dang }}</small>{% endif %}</span>
+                    </span>
+                    <span><i class="fa-regular fa-calendar" aria-hidden="true"></i> <time datetime="{{ post.ngay_dang }}">{{ post.ngay_dang|date:"d/m/Y H:i" }}</time></span>
+                    {% if post.updated_at|date:"YmdHi" > post.ngay_dang|date:"YmdHi" %}<span class="text-muted" title="Cập nhật lần cuối"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Cập nhật {{ post.updated_at|date:"d/m/Y" }}</span>{% endif %}
+                    <span title="Lượt xem"><i class="fa-regular fa-eye" aria-hidden="true"></i> {{ post.luot_xem|default:0 }} lượt xem</span>
+                    {% if post.luot_chia_se %}<span title="Lượt chia sẻ"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> <span data-dem-chia-se>{{ post.luot_chia_se }}</span> chia sẻ</span>{% endif %}
+                    {% if so_tep %}<a href="#tepTitle"><i class="fa-solid fa-paperclip" aria-hidden="true"></i> {{ so_tep }} tệp</a>{% endif %}
                 </div>
-            </div>
-        </div>
-        <div class="col-lg-3">
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-header bg-white border-0 pt-3"><h5 class="fw-bold text-red-primary">Tin liên quan</h5></div>
-                <div class="card-body">
-                    {% for r_post in related_posts %}
-                    <div class="mb-3 border-bottom pb-2">
-                        <h6 class="fw-bold"><a href="{% url 'students:post_detail' r_post.slug %}" class="text-dark text-decoration-none hover-red">{{ r_post.tieu_de }}</a></h6>
-                        <span class="text-muted small">{{ r_post.created_at|date:"d/m/Y" }}</span>
+                {% if post.summary %}<p class="post-lead">{{ post.summary }}</p>{% endif %}
+                {% if post.anh_bia_url %}<figure class="post-cover"><img src="{{ post.anh_bia_url }}" alt="{{ post.tieu_de }}"></figure>{% endif %}
+                <div class="humg-rich-content post-body">{{ post.noi_dung|safe }}</div>
+
+                {% include "students/_tep_dinh_kem.html" %}
+
+                <div class="post-share" data-url="{% url 'students:post_chia_se' post.slug %}">
+                    {% csrf_token %}
+                    <span class="post-share-label">Chia sẻ bài viết:</span>
+                    <a class="post-share-btn is-fb" href="https://www.facebook.com/sharer/sharer.php?u={{ share_url_q }}" target="_blank" rel="noopener" data-kenh="facebook" aria-label="Chia sẻ lên Facebook"><i class="fa-brands fa-facebook-f"></i> Facebook</a>
+                    <button type="button" class="post-share-btn is-native" data-kenh="he_thong" hidden aria-label="Chia sẻ qua ứng dụng (Zalo, Messenger…)"><i class="fa-solid fa-share-nodes"></i> Zalo, Messenger…</button>
+                    <a class="post-share-btn" href="mailto:?subject={{ post.tieu_de|urlencode }}&body={{ share_url_q }}" data-kenh="email" aria-label="Gửi qua email"><i class="fa-regular fa-envelope"></i> Email</a>
+                    <button type="button" class="post-share-btn" data-kenh="sao_chep" data-link="{{ share_url }}" aria-label="Sao chép liên kết"><i class="fa-regular fa-copy"></i> <span>Sao chép liên kết</span></button>
+                </div>
+            </article>
+
+            {% if related_posts %}
+            <section class="post-related" aria-labelledby="cungMuc">
+                <h2 class="post-related-title" id="cungMuc">Cùng chuyên mục {{ post.category.name }}</h2>
+                <div class="row g-3">
+                    {% for r in related_posts %}
+                    <div class="col-sm-6">
+                        <a class="post-card-mini" href="{% url 'students:post_detail' r.slug %}">
+                            {% if r.anh_hien_thi %}<img src="{{ r.anh_hien_thi }}" alt="" loading="lazy">{% else %}<span class="post-card-mini-ph"><i class="fa-regular fa-newspaper"></i></span>{% endif %}
+                            <span><b>{{ r.tieu_de|truncatechars:90 }}</b><small>{{ r.ngay_dang|date:"d/m/Y" }} · <i class="fa-regular fa-eye"></i> {{ r.luot_xem }}</small></span>
+                        </a>
                     </div>
                     {% endfor %}
                 </div>
+            </section>
+            {% endif %}
+        </div>
+
+        <aside class="col-lg-4">
+            <div class="student-side-card mb-4">
+                <h2 class="student-side-title">Tin mới</h2>
+                <ul class="post-side-list">
+                    {% for r in latest_posts %}
+                    <li><a href="{% url 'students:post_detail' r.slug %}">{{ r.tieu_de|truncatechars:90 }}</a><small>{{ r.ngay_dang|date:"d/m/Y" }}</small></li>
+                    {% empty %}<li class="text-muted small">Chưa có tin khác.</li>{% endfor %}
+                </ul>
+                <a href="{% url 'students:post_list' %}" class="small">Xem tất cả tin tức →</a>
             </div>
             {% if quick_links %}
-            <div class="card border-0 shadow-sm rounded-4">
-                <div class="card-header bg-white border-0 pt-3"><h5 class="fw-bold text-red-primary"><i class="fa-solid fa-link me-2"></i>Liên kết nhanh</h5></div>
-                <div class="card-body p-0">
-                    <div class="list-group list-group-flush">
-                        {% for link in quick_links %}
-                        <a href="{{ link.duong_dan }}" target="_blank" class="list-group-item list-group-item-action d-flex align-items-center p-3 border-bottom">
-                            
-                            <span class="fw-bold small">{{ link.ten }}</span>
-                        </a>
-                        {% endfor %}
-                    </div>
+            <div class="student-side-card">
+                <h2 class="student-side-title"><i class="fa-solid fa-link me-2"></i>Liên kết nhanh</h2>
+                <div class="list-group list-group-flush">
+                    {% for link in quick_links %}
+                    <a href="{{ link.duong_dan }}" {% if not link.duong_dan|slice:":1" == "/" %}target="_blank" rel="noopener"{% endif %} class="list-group-item list-group-item-action px-0 fw-semibold small">{{ link.ten }}</a>
+                    {% endfor %}
                 </div>
             </div>
             {% endif %}
-        </div>
+        </aside>
     </div>
 </div>
+{% endblock %}
 
-<style>
-    .hover-red:hover { color: var(--red-bright) !important; }
-    .btn-red-primary { background-color: var(--red-primary); color:#fff; }
-    .btn-red-primary:hover { background-color: var(--red-dark); color:#fff; }
-    .text-red-primary { color: var(--red-primary) !important; }
-</style>
+{% block extra_js %}
+<script src="{% static 'html/assets/js/pdf-viewer.js' %}" data-pdfjs="{% static 'vendor/pdfjs/' %}"></script>
+<script>
+(function () {
+    var box = document.querySelector('.post-share');
+    if (!box) return;
+    var csrf = box.querySelector('[name=csrfmiddlewaretoken]').value, url = box.getAttribute('data-url');
+    function ghi(kenh) {
+        var fd = new FormData(); fd.append('kenh', kenh);
+        fetch(url, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-CSRFToken': csrf }, keepalive: true })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { var el = document.querySelector('[data-dem-chia-se]'); if (el && d.luot_chia_se) el.textContent = d.luot_chia_se; })
+            .catch(function () {});
+    }
+    var native = box.querySelector('.is-native');
+    if (navigator.share) native.hidden = false;
+    box.querySelectorAll('[data-kenh]').forEach(function (b) {
+        b.addEventListener('click', function (e) {
+            var kenh = b.getAttribute('data-kenh');
+            if (kenh === 'facebook') {
+                e.preventDefault();
+                window.open(b.href, 'fbshare', 'width=640,height=520,noopener');
+                ghi(kenh);
+            } else if (kenh === 'he_thong') {
+                navigator.share({ title: document.title, url: location.href.split('#')[0] }).then(function () { ghi(kenh); }).catch(function () {});
+            } else if (kenh === 'sao_chep') {
+                var link = b.getAttribute('data-link'), span = b.querySelector('span');
+                (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () {
+                    span.textContent = 'Đã sao chép!'; setTimeout(function () { span.textContent = 'Sao chép liên kết'; }, 2000); ghi(kenh);
+                }).catch(function () { window.prompt('Sao chép liên kết:', link); ghi(kenh); });
+            } else {
+                ghi(kenh);
+            }
+        });
+    });
+})();
+</script>
 {% endblock %}

@@ -52,7 +52,7 @@
                         <p class="small text-muted mb-2"><i class="fa-regular fa-calendar me-1"></i>{{ dot.ngay_bat_dau|date:"d/m/Y" }} – {{ dot.ngay_ket_thuc|date:"d/m/Y" }}</p>
                         <p class="small text-muted mb-0"><i class="fa-solid fa-hashtag me-1"></i>Mã đợt: {{ dot.ma_dot }}</p>
                         {% if dot.file_thong_bao %}
-                        <a href="{{ dot.file_thong_bao }}" class="btn btn-sm btn-outline-primary mt-3" target="_blank" rel="noopener"><i class="fa-solid fa-file-arrow-down"></i> Thông báo</a>
+                        <a href="{{ dot.file_thong_bao|media_url }}" class="btn btn-sm btn-outline-primary mt-3" target="_blank" rel="noopener"><i class="fa-solid fa-file-arrow-down"></i> Thông báo</a>
                         {% endif %}
                     </div>
                 </div>

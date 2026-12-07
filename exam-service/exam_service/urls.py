@@ -24,7 +24,10 @@ from exams.views import (
     import_exam_scores,import_exam_schedule
 )
 
+from exams.tep_tham_chieu import tep_tham_chieu  # noqa: E402
+
 urlpatterns = [
+    path('api/he-thong/tep-tham-chieu/', tep_tham_chieu, name='tep_tham_chieu'),
     path('admin/', admin.site.urls),
     path('api/', include('exams.urls')),
     path('api/import-exam-scores/', import_exam_scores, name='import_exam_scores'),

@@ -1,0 +1,47 @@
+{% extends "admin/base.html" %}
+{% block title %}Báo cáo chuẩn đầu ra{% endblock %}
+{% block page_title %}<i class="fas fa-chart-column"></i>Báo cáo chuẩn đầu ra theo {{ nhom_theo_label|lower }}{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Báo cáo CĐR</li>{% endblock %}
+{% block page_actions %}
+<a href="{% url 'export_bao_cao' 'thong-ke' %}?{{ qs }}" class="btn btn-outline-primary"><i class="fa-solid fa-file-excel"></i> Xuất thống kê (khoa, ngành, khóa, lớp)</a>
+<a href="{% url 'export_bao_cao' 'chua-dat' %}?{{ qs }}" class="btn btn-outline-primary"><i class="fa-solid fa-file-excel"></i> DS chưa đạt</a>
+{% endblock %}
+{% block content %}
+<div class="hu-mini-stats">
+    <div><strong>{{ tong.tong|default:0 }}</strong><span>Sinh viên</span></div>
+    <div class="is-blue"><strong>{{ tong.ti_le_nn|default:0 }}%</strong><span>Đạt ngoại ngữ ({{ tong.dat_nn|default:0 }})</span></div>
+    <div class="is-blue"><strong>{{ tong.ti_le_th|default:0 }}%</strong><span>Đạt CNTT ({{ tong.dat_th|default:0 }})</span></div>
+    <div class="is-green"><strong>{{ tong.ti_le_cdr|default:0 }}%</strong><span>Đạt cả hai ({{ tong.dat_cdr|default:0 }})</span></div>
+    <div class="is-orange"><strong>{{ tong.chua_thi|default:0 }}</strong><span>Chưa thi</span></div>
+    <div class="is-red"><strong>{{ tong.nam_cuoi_chua_dat|default:0 }}</strong><span>Năm cuối chưa đạt</span></div>
+</div>
+<div class="card">
+    <div class="card-header d-block">
+        {% include "admin/reports/_bo_loc.html" with giu_lai=None %}
+        <div class="cdr-tabs mt-2" aria-label="Nhóm theo">
+            <span class="small text-muted me-1">Nhóm theo:</span>
+            {% for code, lbl in nhom_theo_choices %}<a href="?{{ qs }}&nhom_theo={{ code }}" class="hu-pill {% if nhom_theo == code %}is-active{% endif %}">{{ lbl }}</a>{% endfor %}
+        </div>
+    </div>
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr><th>{{ nhom_theo_label }}</th><th class="text-center">Tổng SV</th><th>Đạt ngoại ngữ</th><th>Đạt CNTT</th><th>Đạt CĐR</th>
+                <th class="text-center">Chưa đạt</th><th class="text-center">Chưa thi</th><th class="text-center">Nguy cơ</th><th class="text-center">Năm cuối chưa đạt</th></tr></thead>
+            <tbody>
+            {% for g in nhom %}
+            <tr>
+                <td class="fw-semibold">{{ g.nhom }}</td><td class="text-center">{{ g.tong }}</td>
+                <td><div class="cdr-bar"><span style="width:{{ g.ti_le_nn }}%"></span></div><small>{{ g.dat_nn }} · {{ g.ti_le_nn }}%</small></td>
+                <td><div class="cdr-bar"><span style="width:{{ g.ti_le_th }}%"></span></div><small>{{ g.dat_th }} · {{ g.ti_le_th }}%</small></td>
+                <td><div class="cdr-bar is-green"><span style="width:{{ g.ti_le_cdr }}%"></span></div><small><strong>{{ g.dat_cdr }}</strong> · {{ g.ti_le_cdr }}%</small></td>
+                <td class="text-center">{{ g.chua_dat }}</td><td class="text-center">{{ g.chua_thi }}</td><td class="text-center">{{ g.nguy_co }}</td>
+                <td class="text-center">{% if g.nam_cuoi_chua_dat %}<span class="badge-status badge-danger">{{ g.nam_cuoi_chua_dat }}</span>{% else %}0{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="9"><div class="empty-state"><i class="feather-bar-chart-2"></i><strong>Chưa có dữ liệu</strong></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div></div>
+</div>
+{% endblock %}
