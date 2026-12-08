@@ -149,6 +149,53 @@ class BaiVietMoRongTests(_MediaTam):
         self.assertEqual(d['top_trong_ky'][0]['xem'], 2)
         self.assertEqual(d['theo_kenh_chia_se'][0]['so'], 1)
 
+    def test_thong_ke_theo_ky_va_khoang_tuy_chon(self):
+        from datetime import date, timedelta
+        from unittest import mock
+        from .models import DanhMuc
+        from .views import _cong_thang, gop_chuoi, khoang_thong_ke
+        hom_nay = date(2026, 12, 8)
+        self.assertEqual(khoang_thong_ke({'ky': '7n'}, hom_nay)[:2], (date(2026, 12, 2), hom_nay))
+        self.assertEqual(khoang_thong_ke({'ky': '14n'}, hom_nay)[0], date(2026, 11, 25))
+        self.assertEqual(khoang_thong_ke({'ky': '1t'}, hom_nay)[0], date(2026, 11, 9))
+        self.assertEqual(khoang_thong_ke({'ky': '1q'}, hom_nay)[0], date(2026, 9, 9))
+        self.assertEqual(khoang_thong_ke({'ky': '6t'}, hom_nay)[0], date(2026, 6, 9))
+        self.assertEqual(khoang_thong_ke({'ky': '1nam'}, hom_nay)[:3], (date(2025, 12, 9), hom_nay, '1nam'))
+        self.assertEqual(khoang_thong_ke({}, hom_nay)[2], '1t')                       # mặc định 1 tháng
+        self.assertEqual(khoang_thong_ke({'ngay': '30'}, hom_nay)[0], date(2026, 11, 9))  # tương thích cũ
+        self.assertEqual(_cong_thang(date(2026, 3, 31), -1), date(2026, 2, 28))
+        tu, den, ma, ten = khoang_thong_ke({'tu_ngay': '2026-10-01', 'den_ngay': '2027-01-01'}, hom_nay)
+        self.assertEqual((tu, den, ma), (date(2026, 10, 1), hom_nay, 'tuy_chon'))   # không vượt hôm nay
+        chuoi = gop_chuoi({date(2026, 12, 7): {'xem': 2}, date(2026, 12, 8): {'xem': 3}},
+                          date(2026, 11, 30), hom_nay, 'tuan')
+        self.assertEqual([(c['nhan'], c['xem']) for c in chuoi], [('30/11–06/12', 0), ('07/12–08/12', 5)])
+
+        b = BaiViet.objects.create(tieu_de='A', noi_dung='a', category=DanhMuc.objects.create(name='Thông báo', slug='tb'))
+        today = timezone.localdate()
+        for lui, xem in ((0, 3), (10, 5), (40, 7), (200, 11)):
+            ThongKeNgay.objects.create(bai_viet=b, ngay=today - timedelta(days=lui), luot_xem=xem)
+        api = self.as_('staff')
+        d = api.get('/api/thong-ke/?ky=7n').json()
+        self.assertEqual((d['ky_ma'], d['nhom'], len(d['chuoi']), d['ky']['xem']), ('7n', 'ngay', 7, 3))
+        d = api.get('/api/thong-ke/?ky=14n').json()
+        self.assertEqual((len(d['chuoi']), d['ky']['xem'], d['ky_truoc']['xem']), (14, 8, 0))
+        d = api.get('/api/thong-ke/?ky=6t').json()
+        self.assertEqual((d['nhom'], d['ky']['xem']), ('tuan', 15))                   # 200 ngày trước nằm ngoài 6 tháng
+        self.assertEqual(sum(c['xem'] for c in d['chuoi']), 15)
+        d = api.get('/api/thong-ke/?ky=1nam').json()
+        self.assertEqual((d['nhom'], d['ky']['xem'], d['ten_ky']), ('thang', 26, '1 năm'))
+        self.assertIn(len(d['chuoi']), (12, 13))
+        d = api.get('/api/thong-ke/?ky=1nam&nhom=ngay').json()
+        self.assertEqual(d['nhom'], 'ngay')
+        tu = (today - timedelta(days=45)).isoformat()
+        d = api.get(f'/api/thong-ke/?tu_ngay={tu}&den_ngay={(today - timedelta(days=5)).isoformat()}').json()
+        self.assertEqual((d['ky_ma'], d['so_ngay'], d['ky']['xem']), ('tuy_chon', 41, 12))
+        dm = d['theo_danh_muc'][0]
+        self.assertEqual((dm['ten'], dm['xem_ky'], dm['xem']), ('Thông báo', 12, 0))   # tổng luot_xem của bài = 0
+        self.assertEqual(api.get('/api/thong-ke/?tu_ngay=2026-12-31&den_ngay=2026-01-01').status_code, 400)
+        self.assertEqual(api.get('/api/thong-ke/?tu_ngay=2020-01-01&den_ngay=2026-01-01').status_code, 400)
+        self.assertEqual(api.get('/api/thong-ke/?tu_ngay=abc').status_code, 400)
+
     def test_thong_ke_khong_cong_khai(self):
         self.c.credentials()
         self.assertIn(self.c.get('/api/thong-ke/').status_code, (401, 403))

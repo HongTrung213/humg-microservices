@@ -9,19 +9,30 @@
 {% block content %}
 <div class="cms-dash">
     <div class="cms-toolbar">
-        <div class="btn-group btn-group-sm" role="group" aria-label="Khoảng thời gian">
-            {% for n, nhan in lua_chon_ngay %}
-            <a href="?ngay={{ n }}" class="btn {% if so_ngay == n %}btn-primary{% else %}btn-outline-primary{% endif %}" {% if so_ngay == n %}aria-current="true"{% endif %}>{{ nhan }}</a>
+        <div class="btn-group btn-group-sm cms-ky" role="group" aria-label="Khoảng thời gian">
+            {% for ma, nhan in ky_thong_ke %}
+            <a href="?ky={{ ma }}{% if nhom_chon %}&amp;nhom={{ nhom_chon }}{% endif %}" class="btn {% if ky_ma == ma %}btn-primary{% else %}btn-outline-primary{% endif %}" {% if ky_ma == ma %}aria-current="true"{% endif %}>{{ nhan }}</a>
             {% endfor %}
         </div>
-        {% if tk.tu_ngay %}<span class="small text-muted">Từ {{ tk.tu_ngay|date:"d/m/Y" }} đến {{ tk.den_ngay|date:"d/m/Y" }} · số liệu kỳ trước dùng để so sánh</span>{% endif %}
+        <form method="get" class="cms-ky-form" aria-label="Chọn khoảng thời gian thống kê">
+            <label for="tkTu">Từ</label>
+            <input type="date" id="tkTu" name="tu_ngay" value="{{ tk.tu_ngay }}" max="{{ hom_nay }}" class="form-control form-control-sm" required>
+            <label for="tkDen">đến</label>
+            <input type="date" id="tkDen" name="den_ngay" value="{{ tk.den_ngay }}" max="{{ hom_nay }}" class="form-control form-control-sm" required>
+            <button class="btn btn-sm {% if ky_ma == 'tuy_chon' %}btn-primary{% else %}btn-outline-primary{% endif %}" type="submit"><i class="fa-solid fa-filter"></i> Lọc</button>
+            <label for="tkNhom" class="ms-lg-2">Nhóm</label>
+            <select id="tkNhom" name="nhom" class="form-select form-select-sm" aria-label="Nhóm số liệu theo">
+                {% for v, l in nhom_thong_ke %}<option value="{{ v }}" {% if nhom_chon == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+            </select>
+        </form>
     </div>
+    {% if tk.tu_ngay %}<p class="cms-ky-note"><i class="fa-regular fa-calendar"></i> <b>{% if ky_ma == 'tuy_chon' %}Tùy chọn{% else %}{{ tk.ten_ky }}{% endif %}:</b> {{ tk.tu_ngay|date:"d/m/Y" }} – {{ tk.den_ngay|date:"d/m/Y" }} ({{ tk.so_ngay }} ngày) · số liệu theo {{ ten_nhom }}{% if tk.ky_truoc_tu %} · so với kỳ trước {{ tk.ky_truoc_tu|date:"d/m/Y" }} – {{ tk.ky_truoc_den|date:"d/m/Y" }}{% endif %}</p>{% endif %}
 
     <div class="cms-kpis">
         <div class="cms-kpi">
             <span class="cms-kpi-ic"><i class="fa-regular fa-newspaper"></i></span>
             <div><strong>{{ tong.so_bai|default:0 }}</strong><span>Bài viết</span>
-                <small>{{ tong.da_dang|default:0 }} đã đăng · {{ tong.nhap|default:0 }} nháp{% if tong.hen_gio %} · {{ tong.hen_gio }} hẹn giờ{% endif %}</small></div>
+                <small>{{ tong.da_dang|default:0 }} đã đăng · {{ tong.nhap|default:0 }} nháp{% if tong.hen_gio %} · {{ tong.hen_gio }} hẹn giờ{% endif %}{% if tong.bai_moi_trong_ky %} · {{ tong.bai_moi_trong_ky }} bài mới trong kỳ{% endif %}</small></div>
         </div>
         <div class="cms-kpi">
             <span class="cms-kpi-ic"><i class="fa-regular fa-eye"></i></span>
@@ -47,7 +58,7 @@
 
     <div class="card">
         <div class="card-header cms-chart-head">
-            <h2 class="card-title mb-0" id="chartTitle">Lượt xem theo ngày</h2>
+            <h2 class="card-title mb-0" id="chartTitle">Lượt xem theo {{ ten_nhom }}</h2>
             <div class="btn-group btn-group-sm" role="group" aria-label="Chỉ số">
                 <button type="button" class="btn btn-outline-primary active" data-metric="xem" aria-pressed="true">Lượt xem</button>
                 <button type="button" class="btn btn-outline-primary" data-metric="chia_se" aria-pressed="false">Chia sẻ</button>
@@ -55,12 +66,13 @@
             </div>
         </div>
         <div class="card-body">
-            <div class="cms-chart-wrap viz-root"><canvas id="chartTheoNgay" role="img" aria-label="Biểu đồ đường số lượt theo ngày"></canvas></div>
+            <div class="cms-chart-wrap viz-root"><canvas id="chartTheoNgay" role="img" aria-label="Biểu đồ số lượt theo {{ ten_nhom }}"></canvas></div>
+            <p class="cms-chart-note" id="ghiChuThieu" hidden><span class="cms-net-dut" aria-hidden="true"></span> Nét đứt, chấm rỗng: {{ ten_nhom }} ở đầu/cuối khoảng lọc chưa đủ ngày nên số liệu thấp hơn bình thường.</p>
             <details class="mt-2 small">
                 <summary>Xem dạng bảng</summary>
                 <div class="table-responsive mt-2" style="max-height:260px">
-                    <table class="table table-sm mb-0"><thead><tr><th>Ngày</th><th class="text-end">Lượt xem</th><th class="text-end">Chia sẻ</th><th class="text-end">Lượt tải</th></tr></thead>
-                        <tbody>{% for d in theo_ngay reversed %}<tr><td>{{ d.ngay|date:"d/m/Y" }}</td><td class="text-end">{{ d.xem }}</td><td class="text-end">{{ d.chia_se }}</td><td class="text-end">{{ d.tai }}</td></tr>{% endfor %}</tbody>
+                    <table class="table table-sm mb-0"><thead><tr><th>{{ ten_nhom|capfirst }}</th><th class="text-end">Lượt xem</th><th class="text-end">Chia sẻ</th><th class="text-end">Lượt tải</th></tr></thead>
+                        <tbody>{% for d in chuoi reversed %}<tr><td>{% if d.tu == d.den %}{{ d.tu|date:"d/m/Y" }}{% else %}{{ d.tu|date:"d/m/Y" }} – {{ d.den|date:"d/m/Y" }}{% endif %}</td><td class="text-end">{{ d.xem }}</td><td class="text-end">{{ d.chia_se }}</td><td class="text-end">{{ d.tai }}</td></tr>{% endfor %}</tbody>
                     </table>
                 </div>
             </details>
@@ -116,11 +128,11 @@
                 <div class="card-header"><h2 class="card-title mb-0">Theo danh mục</h2></div>
                 <div class="card-body p-0"><div class="table-responsive">
                     <table class="table align-middle mb-0">
-                        <thead><tr><th>Danh mục</th><th class="text-end">Số bài</th><th style="width:38%">Lượt xem (tổng)</th><th class="text-end">Chia sẻ</th></tr></thead>
+                        <thead><tr><th>Danh mục</th><th class="text-end">Số bài</th><th style="width:38%">Lượt xem trong kỳ</th><th class="text-end">Chia sẻ trong kỳ</th></tr></thead>
                         <tbody>{% for r in tk.theo_danh_muc %}
-                        <tr><td>{{ r.ten }}</td><td class="text-end tabular">{{ r.so_bai }}</td>
-                            <td><div class="cms-inline-bar"><i style="width:{{ r.ti_le }}%"></i><b class="tabular">{{ r.xem }}</b></div></td>
-                            <td class="text-end tabular">{{ r.chia_se }}</td></tr>
+                        <tr><td>{{ r.ten }}</td><td class="text-end tabular">{{ r.so_bai }}{% if r.bai_moi_ky %}<div class="small text-success">+{{ r.bai_moi_ky }} mới</div>{% endif %}</td>
+                            <td><div class="cms-inline-bar"><i style="width:{{ r.ti_le }}%"></i><b class="tabular">{{ r.xem_ky }}</b></div><div class="small text-muted">tổng {{ r.xem }}</div></td>
+                            <td class="text-end tabular">{{ r.chia_se_ky|default:0 }}<div class="small text-muted">tổng {{ r.chia_se }}</div></td></tr>
                         {% empty %}<tr><td colspan="4" class="text-muted small p-3">Chưa có dữ liệu.</td></tr>{% endfor %}</tbody>
                     </table>
                 </div></div>
@@ -131,12 +143,12 @@
                 <div class="card-header"><h2 class="card-title mb-0">Theo người đăng</h2></div>
                 <div class="card-body p-0"><div class="table-responsive">
                     <table class="table align-middle mb-0">
-                        <thead><tr><th>Người đăng</th><th class="text-end">Số bài</th><th style="width:38%">Lượt xem (tổng)</th><th class="text-end">Chia sẻ</th></tr></thead>
+                        <thead><tr><th>Người đăng</th><th class="text-end">Số bài</th><th style="width:38%">Lượt xem trong kỳ</th><th class="text-end">Chia sẻ trong kỳ</th></tr></thead>
                         <tbody>{% for r in tk.theo_nguoi_dang %}
                         <tr><td><a href="{% url 'post_list' %}?nguoi_dang={{ r.tai_khoan|urlencode }}">{{ r.ten }}</a>{% if r.tai_khoan and r.tai_khoan != r.ten %}<div class="small text-muted">{{ r.tai_khoan }}</div>{% endif %}</td>
-                            <td class="text-end tabular">{{ r.so_bai }}</td>
-                            <td><div class="cms-inline-bar"><i style="width:{{ r.ti_le }}%"></i><b class="tabular">{{ r.xem }}</b></div></td>
-                            <td class="text-end tabular">{{ r.chia_se }}</td></tr>
+                            <td class="text-end tabular">{{ r.so_bai }}{% if r.bai_moi_ky %}<div class="small text-success">+{{ r.bai_moi_ky }} mới</div>{% endif %}</td>
+                            <td><div class="cms-inline-bar"><i style="width:{{ r.ti_le }}%"></i><b class="tabular">{{ r.xem_ky }}</b></div><div class="small text-muted">tổng {{ r.xem }}</div></td>
+                            <td class="text-end tabular">{{ r.chia_se_ky|default:0 }}<div class="small text-muted">tổng {{ r.chia_se }}</div></td></tr>
                         {% empty %}<tr><td colspan="4" class="text-muted small p-3">Chưa có dữ liệu.</td></tr>{% endfor %}</tbody>
                     </table>
                 </div></div>
@@ -176,7 +188,8 @@
     </div>
     <p class="small text-muted mt-3 mb-0"><i class="fa-solid fa-circle-info"></i> Lượt xem được tính một lần cho mỗi phiên trình duyệt trên mỗi bài (bỏ qua máy tìm kiếm / bot); lượt chia sẻ được ghi khi người xem bấm nút chia sẻ trên bài; lượt tải tính khi bấm tải tệp đính kèm.</p>
 </div>
-{{ theo_ngay|json_script:"duLieuTheoNgay" }}
+{{ chuoi|json_script:"duLieuTheoNgay" }}
+{{ ten_nhom|json_script:"tenNhomThongKe" }}
 {% endblock %}
 
 {% block extra_js %}
@@ -187,25 +200,42 @@
     var data = JSON.parse(document.getElementById('duLieuTheoNgay').textContent || '[]');
     if (!el || !window.Chart) return;
     var TEN = { xem: 'Lượt xem', chia_se: 'Lượt chia sẻ', tai: 'Lượt tải tệp' };
+    var NHOM = JSON.parse(document.getElementById('tenNhomThongKe').textContent || '"ngày"');
+    function vn(iso) { return iso.split('-').reverse().join('/'); }
     function mau() {
         var dark = document.documentElement.getAttribute('data-theme') === 'dark';
         return dark ? { line: '#338ced', fill: 'rgba(51,140,237,.14)', grid: '#303030', axis: '#9c9c9c', surface: '#191919' }
                     : { line: '#257de0', fill: 'rgba(37,125,224,.10)', grid: '#e7e7e7', axis: '#666666', surface: '#ffffff' };
     }
-    var labels = data.map(function (d) { var p = d.ngay.split('-'); return p[2] + '/' + p[1]; });
+    var labels = data.map(function (d) { return d.nhan; });
+    var it = data.length <= 31;                                  /* ít điểm thì hiện chấm */
+    function soNgay(d) { return Math.round((Date.parse(d.den) - Date.parse(d.tu)) / 864e5) + 1; }
+    function duKy(d) {                                           /* số ngày của một tuần / tháng đầy đủ */
+        if (NHOM === 'tuần') return 7;
+        if (NHOM === 'tháng') { var p = d.tu.split('-'); return new Date(+p[0], +p[1], 0).getDate(); }
+        return 1;
+    }
+    var thieu = data.map(function (d) { return soNgay(d) < duKy(d); });
+    if (thieu.some(Boolean)) document.getElementById('ghiChuThieu').hidden = false;
     var metric = 'xem', c = mau();
     var chart = new Chart(el, {
         type: 'line',
         data: { labels: labels, datasets: [{ label: TEN[metric], data: data.map(function (d) { return d[metric]; }),
             borderColor: c.line, backgroundColor: c.fill, fill: true, borderWidth: 2, tension: 0.25,
-            pointRadius: 0, pointHoverRadius: 5, pointHoverBorderWidth: 2, pointHoverBorderColor: c.surface,
+            segment: { borderDash: function (x) { return thieu[x.p0DataIndex] || thieu[x.p1DataIndex] ? [5, 4] : undefined; } },
+            pointRadius: function (x) { return thieu[x.dataIndex] ? 4 : (it ? 3 : 0); },
+            pointBorderWidth: function (x) { return thieu[x.dataIndex] ? 2 : 1; },
+            pointBorderColor: function () { return mau().line; },
+            pointBackgroundColor: function (x) { return thieu[x.dataIndex] ? mau().surface : mau().line; },
+            pointHoverRadius: 5, pointHoverBorderWidth: 2, pointHoverBorderColor: c.surface,
             pointHoverBackgroundColor: c.line }] },
         options: {
             responsive: true, maintainAspectRatio: false, animation: false,
             interaction: { mode: 'index', intersect: false },
             plugins: { legend: { display: false },
                 tooltip: { displayColors: false, callbacks: {
-                    title: function (it) { return data[it[0].dataIndex].ngay.split('-').reverse().join('/'); },
+                    title: function (t) { var d = data[t[0].dataIndex]; return d.tu === d.den ? vn(d.tu) : vn(d.tu) + ' – ' + vn(d.den); },
+                    afterTitle: function (t) { var i = t[0].dataIndex; return thieu[i] ? 'Chưa đủ ' + NHOM + ' (' + soNgay(data[i]) + '/' + duKy(data[i]) + ' ngày)' : ''; },
                     label: function (it) { return TEN[metric] + ': ' + it.parsed.y.toLocaleString('vi-VN'); } } } },
             scales: {
                 x: { grid: { display: false }, border: { color: c.grid }, ticks: { color: c.axis, maxTicksLimit: 10, autoSkip: true } },
@@ -222,9 +252,15 @@
             });
             chart.data.datasets[0].data = data.map(function (d) { return d[metric]; });
             chart.data.datasets[0].label = TEN[metric];
-            document.getElementById('chartTitle').textContent = TEN[metric] + ' theo ngày';
+            document.getElementById('chartTitle').textContent = TEN[metric] + ' theo ' + NHOM;
             chart.update();
         });
+    });
+    var nhomSel = document.getElementById('tkNhom');
+    if (nhomSel) nhomSel.addEventListener('change', function () {   /* đổi cách nhóm, giữ nguyên khoảng thời gian đang xem */
+        var u = new URL(window.location.href);
+        if (nhomSel.value) { u.searchParams.set('nhom', nhomSel.value); } else { u.searchParams.delete('nhom'); }
+        window.location.href = u.toString();
     });
     new MutationObserver(function () {
         var m = mau(), ds = chart.data.datasets[0];

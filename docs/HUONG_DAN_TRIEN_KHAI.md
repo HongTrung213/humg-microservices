@@ -90,7 +90,7 @@ Phạm vi khoa/lớp nằm trong JWT; Student Service và Report Service tự l�
 
 | Chức năng | Ở đâu | Ai dùng |
 |---|---|---|
-| Thống kê nội dung: số bài (đã đăng / nháp / hẹn giờ), lượt xem, lượt chia sẻ, lượt tải tệp theo ngày (7 / 30 / 90 ngày / 12 tháng, so với kỳ trước), bài xem nhiều, theo danh mục, theo người đăng, kênh chia sẻ, tệp tải nhiều | CMS → Thống kê nội dung (`/admin/cms/`) | Quản trị, cán bộ Trung tâm |
+| Thống kê nội dung: số bài (đã đăng / nháp / hẹn giờ / bài mới trong kỳ), lượt xem, lượt chia sẻ, lượt tải tệp. Chọn nhanh **7 ngày, 14 ngày, 1 tháng, 1 quý, 6 tháng, 1 năm** hoặc **tự chọn Từ ngày – Đến ngày** (tối đa ~3 năm, không quá hôm nay); biểu đồ tự nhóm theo ngày (≤ 3 tháng) / tuần (≤ 6 tháng) / tháng, có thể đổi ở ô *Nhóm*; tuần/tháng chưa đủ ngày ở hai đầu vẽ nét đứt. So sánh với kỳ trước cùng độ dài; bài xem nhiều trong kỳ, theo danh mục và theo người đăng (số trong kỳ + tổng), kênh chia sẻ, tệp tải nhiều | CMS → Thống kê nội dung (`/admin/cms/`) | Quản trị, cán bộ Trung tâm |
 | Bài viết: người đăng (tài khoản ghi tự động + tên hiển thị, đơn vị), người sửa cuối, ảnh bìa tải lên hoặc chọn thư viện, ghim, hẹn giờ đăng, nhân bản, đăng / gỡ nhanh, lọc theo danh mục / trạng thái / người đăng, tìm không dấu | CMS → Bài viết | Quản trị, cán bộ Trung tâm |
 | Nhiều tệp đính kèm (kéo-thả, ≤ 20 tệp/lần, mỗi tệp ≤ 20 MB): PDF, Word, Excel, PowerPoint, ảnh, ZIP/RAR, TXT/CSV, MP3/MP4. Đổi tên hiển thị, bật / tắt "hiện nội dung PDF", xoá | Form soạn bài / văn bản | Quản trị, cán bộ Trung tâm |
 | Ảnh trong nội dung: nút Ảnh → thẻ *Tải lên*, hoặc kéo-thả / dán ảnh vào trình soạn thảo | Form soạn bài / văn bản | Quản trị, cán bộ Trung tâm |
@@ -168,7 +168,7 @@ tình trạng chuẩn đầu ra theo đề nghị. Quy tắc xét: `docs/QUY_TAC
 ## 6. Kiểm thử
 
 ```bash
-./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 199 kiểm thử, SQLite trong bộ nhớ
+./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 202 kiểm thử, SQLite trong bộ nhớ
 python tests/integration_test.py --admin admin:MATKHAU --sv MSSV:MATKHAU     # tích hợp trên hệ thống đang chạy
 python tests/perf_test.py --admin admin:MATKHAU --users 20 --rounds 3         # hiệu năng (p50/p95)
 ```

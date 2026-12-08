@@ -17,6 +17,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.http import FileResponse, Http404, JsonResponse, StreamingHttpResponse
 from django.middleware.csrf import get_token
+from django.utils import timezone
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import content_disposition_header
@@ -170,14 +171,22 @@ def _danh_muc(request=None, headers=None):
 # ----------------------------------------------------------------------------------------------------------
 # QUẢN TRỊ: dashboard
 # ----------------------------------------------------------------------------------------------------------
+KY_THONG_KE = [('7n', '7 ngày'), ('14n', '14 ngày'), ('1t', '1 tháng'), ('1q', '1 quý'), ('6t', '6 tháng'), ('1nam', '1 năm')]
+NHOM_THONG_KE = [('', 'Tự động'), ('ngay', 'Theo ngày'), ('tuan', 'Theo tuần'), ('thang', 'Theo tháng')]
+TEN_NHOM = {'ngay': 'ngày', 'tuan': 'tuần', 'thang': 'tháng'}
+
+
 @admin_required
 def cms_dashboard(request):
-    try:
-        so_ngay = int(request.GET.get('ngay') or 30)
-    except ValueError:
-        so_ngay = 30
-    so_ngay = so_ngay if so_ngay in (7, 30, 90, 365) else 30
-    resp = call_api(request, 'GET', CMS_SERVICE + 'thong-ke/', params={'ngay': so_ngay})
+    """?ky=7n|14n|1t|1q|6t|1nam hoặc ?tu_ngay=&den_ngay= (tùy chọn); ?nhom=ngay|tuan|thang."""
+    params = {k: request.GET.get(k) for k in ('ky', 'tu_ngay', 'den_ngay', 'nhom', 'ngay') if request.GET.get(k)}
+    resp = call_api(request, 'GET', CMS_SERVICE + 'thong-ke/', params=params)
+    if resp is not None and resp.status_code == 400:
+        loi = _json(resp, {})
+        messages.error(request, ' '.join(v if isinstance(v, str) else ' '.join(v) for v in loi.values())
+                       if isinstance(loi, dict) and loi else 'Khoảng thời gian không hợp lệ.')
+        params = {k: v for k, v in params.items() if k == 'nhom'}
+        resp = call_api(request, 'GET', CMS_SERVICE + 'thong-ke/', params=params)
     tk = _json(resp, {}) if resp is not None and resp.status_code == 200 else {}
     if not tk:
         messages.error(request, 'Không lấy được số liệu từ dịch vụ CMS.')
@@ -191,19 +200,27 @@ def cms_dashboard(request):
     bien_dong = {k: _pct(ky.get(k, 0), ky_truoc.get(k, 0)) for k in ('xem', 'chia_se', 'tai')}
     for nhom in ('theo_danh_muc', 'theo_nguoi_dang'):
         rows = tk.get(nhom) or []
-        lon_nhat = max([r.get('xem') or 0 for r in rows] + [1])
+        lon_nhat = max([r.get('xem_ky', r.get('xem')) or 0 for r in rows] + [1])
         for r in rows:
-            r['ti_le'] = round((r.get('xem') or 0) * 100 / lon_nhat)
+            r.setdefault('xem_ky', r.get('xem') or 0)
+            r['ti_le'] = round((r.get('xem_ky') or 0) * 100 / lon_nhat)
     kenh = tk.get('theo_kenh_chia_se') or []
     tong_kenh = sum(r['so'] for r in kenh) or 1
     for r in kenh:
         r['ti_le'] = round(r['so'] * 100 / tong_kenh)
     for k in ('top_xem', 'top_chia_se', 'bai_moi'):
         _gan_trang_thai(tk.get(k) or [])
+    chuoi = tk.get('chuoi') or [{'nhan': d['ngay'][8:10] + '/' + d['ngay'][5:7], 'tu': d['ngay'], 'den': d['ngay'],
+                                 'xem': d.get('xem', 0), 'chia_se': d.get('chia_se', 0), 'tai': d.get('tai', 0)}
+                                for d in tk.get('theo_ngay') or []]
+    nhom = tk.get('nhom') or 'ngay'
     return render(request, 'admin/cms/dashboard.html', {
-        'tk': tk, 'tong': tk.get('tong') or {}, 'ky': ky, 'bien_dong': bien_dong, 'so_ngay': so_ngay,
-        'lua_chon_ngay': [(7, '7 ngày'), (30, '30 ngày'), (90, '90 ngày'), (365, '12 tháng')],
-        'theo_ngay': tk.get('theo_ngay') or [],
+        'tk': tk, 'tong': tk.get('tong') or {}, 'ky': ky, 'bien_dong': bien_dong,
+        'ky_thong_ke': KY_THONG_KE, 'nhom_thong_ke': NHOM_THONG_KE,
+        'ky_ma': tk.get('ky_ma') or ('tuy_chon' if request.GET.get('tu_ngay') else request.GET.get('ky') or '1t'),
+        'nhom_chon': request.GET.get('nhom', ''), 'nhom': nhom, 'ten_nhom': TEN_NHOM.get(nhom, 'ngày'),
+        'chuoi': chuoi, 'theo_ngay': tk.get('theo_ngay') or [],
+        'hom_nay': timezone.localdate().isoformat(),
     })
 
 

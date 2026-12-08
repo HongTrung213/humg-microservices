@@ -95,6 +95,53 @@ class PhanQuyenCmsTests(TestCase):
                 self.assertEqual(self.client.get(url).status_code, 403, f'{role} {url}')
             self.client.logout()
 
+    def test_dashboard_chon_ky_va_khoang_tuy_chon(self):
+        tao('nv3', 'staff')
+        self.client.login(username='nv3', password=PW)
+        tk = {'so_ngay': 183, 'tu_ngay': '2026-06-09', 'den_ngay': '2026-12-08', 'ky_ma': '6t', 'ten_ky': '6 tháng',
+              'nhom': 'tuan', 'ky_truoc_tu': '2025-12-08', 'ky_truoc_den': '2026-06-08',
+              'tong': {'so_bai': 3, 'bai_moi_trong_ky': 2}, 'ky': {'xem': 12, 'chia_se': 0, 'tai': 0},
+              'ky_truoc': {'xem': 6, 'chia_se': 0, 'tai': 0}, 'theo_ngay': [],
+              'chuoi': [{'nhan': '30/11–06/12', 'tu': '2026-11-30', 'den': '2026-12-06', 'xem': 7, 'chia_se': 0, 'tai': 0},
+                        {'nhan': '07/12–08/12', 'tu': '2026-12-07', 'den': '2026-12-08', 'xem': 5, 'chia_se': 0, 'tai': 0}],
+              'top_trong_ky': [], 'top_xem': [], 'top_chia_se': [], 'bai_moi': [], 'theo_kenh_chia_se': [], 'top_tep': [],
+              'theo_danh_muc': [{'ten': 'Thông báo', 'so_bai': 3, 'bai_moi_ky': 2, 'xem': 40, 'chia_se': 1, 'xem_ky': 12, 'chia_se_ky': 0}],
+              'theo_nguoi_dang': []}
+        goi = []
+
+        def fake(request, method, url, params=None, **kw):
+            goi.append(dict(params or {}))
+            return resp(200, tk)
+        with mock.patch('gateway.cms_views.call_api', side_effect=fake):
+            r = self.client.get('/admin/cms/?ky=6t&nhom=tuan')
+        self.assertEqual(goi[-1], {'ky': '6t', 'nhom': 'tuan'})
+        for nhan in ('7 ngày', '14 ngày', '1 tháng', '1 quý', '6 tháng', '1 năm'):
+            self.assertContains(r, f'>{nhan}</a>')
+        self.assertContains(r, 'href="?ky=6t&amp;nhom=tuan" class="btn btn-primary"')
+        self.assertContains(r, 'Lượt xem theo tuần')
+        self.assertContains(r, '09/06/2026 – 08/12/2026 (183 ngày)')
+        self.assertContains(r, '100%')                                        # 12 so với 6 kỳ trước
+        self.assertContains(r, '30/11/2026 – 06/12/2026')                     # bảng theo tuần
+        self.assertContains(r, 'tổng 40')
+        with mock.patch('gateway.cms_views.call_api', side_effect=fake):
+            self.client.get('/admin/cms/?tu_ngay=2026-10-01&den_ngay=2026-11-30&nhom=thang')
+        self.assertEqual(goi[-1], {'tu_ngay': '2026-10-01', 'den_ngay': '2026-11-30', 'nhom': 'thang'})
+
+    def test_dashboard_khoang_sai_bao_loi_va_ve_mac_dinh(self):
+        tao('nv4', 'staff')
+        self.client.login(username='nv4', password=PW)
+        lan = []
+
+        def fake(request, method, url, params=None, **kw):
+            lan.append(dict(params or {}))
+            if 'tu_ngay' in (params or {}):
+                return resp(400, {'tu_ngay': 'Ngày bắt đầu phải trước ngày kết thúc (và không sau hôm nay).'})
+            return resp(200, {'so_ngay': 30, 'ky': {}, 'ky_truoc': {}, 'tong': {}})
+        with mock.patch('gateway.cms_views.call_api', side_effect=fake):
+            r = self.client.get('/admin/cms/?tu_ngay=2026-12-31&den_ngay=2026-01-01', follow=True)
+        self.assertEqual(lan[-1], {})
+        self.assertContains(r, 'Ngày bắt đầu phải trước ngày kết thúc')
+
     def test_quan_tri_tep_chi_admin(self):
         tao('nv', 'staff')
         self.client.login(username='nv', password=PW)

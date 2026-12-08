@@ -3558,3 +3558,11 @@ html[data-theme="dark"] .dk-group-code strong { color: #e6efff; }
 [data-theme="dark"] .dx-info-grid strong { color: #e6edf7; }
 .dx-info-grid strong .badge-status { display: inline-flex; width: auto; }
 .dx-sv { min-width: 210px; }
+.cms-ky-form { align-items: center; display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.cms-ky-form label { color: var(--humg-muted); font-size: 13px; font-weight: 600; margin: 0; }
+.cms-ky-form .form-control, .cms-ky-form .form-select { width: auto; }
+.cms-ky-note { color: var(--humg-muted); font-size: 13px; margin: -4px 0 14px; }
+.cms-ky-note b { color: var(--humg-ink); }
+.cms-chart-note { align-items: center; color: var(--humg-muted); display: flex; font-size: 12.5px; gap: 8px; margin: 6px 0 0; }
+.cms-chart-note[hidden] { display: none; }
+.cms-net-dut { border-top: 2px dashed var(--humg-blue); display: inline-block; flex: 0 0 22px; width: 22px; }
