@@ -1,4 +1,5 @@
-"""Kiểm thử giao diện Đợt xét CĐR + xét theo mốc trên Gateway (Student / Report Service được giả lập).
+"""Kiểm thử giao diện Danh sách CĐR gửi Phòng ĐT + xét theo mốc trên Gateway (Student / Report Service được giả lập).
+Trung tâm lập + chốt; Phòng ĐT chỉ xem danh sách đã gửi; mở khóa chỉ Quản trị.
 Chạy:  DJANGO_TEST_SQLITE=1 python manage.py test users"""
 from unittest import mock
 
@@ -52,6 +53,8 @@ ROWS = [
 class _Base(TestCase):
     dot = DOT_MO
     nguon = 'truc_tiep'
+    an_ban_nhap = False         # giả lập Student Service ẩn danh sách đang lập với người ngoài Trung tâm
+    nguon_loi = []              # giả lập Exam / Certificate Service không phản hồi
 
     def setUp(self):
         self.calls = []
@@ -64,8 +67,11 @@ class _Base(TestCase):
     def fake_api(self, request, method, url, data=None, files=None, params=None):
         self.calls.append((method, url, data, params))
         if url.endswith('/ket-qua/'):
-            return resp(200, {'dot': self.dot, 'nguon': self.nguon, 'tong': 2, 'du': 1, 'chua': 1, 'count': 2, 'results': ROWS})
+            return resp(200, {'dot': self.dot, 'nguon': self.nguon, 'tong': 2, 'du': 1, 'chua': 1, 'count': 2, 'results': ROWS,
+                              'canh_bao_nguon': self.nguon_loi})
         if url.endswith('cdr/dot-xet/7/') and method == 'GET':
+            if self.an_ban_nhap:
+                return resp(404, {'error': 'Danh sách này Trung tâm chưa chốt gửi.'})
             return resp(200, self.dot)
         if url.endswith('cdr/dot-xet/') and method == 'GET':
             return resp(200, {'count': 1, 'results': [self.dot]})
@@ -78,7 +84,9 @@ class _Base(TestCase):
         if 'xet-cdr/dot/' in url:
             return resp(200, content=b'PK-xlsx')
         if 'bulk-cdr-status' in url:
-            return resp(200, {'count': 2, 'results': ROWS})
+            return resp(200, {'count': 2, 'results': ROWS, 'canh_bao_nguon': self.nguon_loi})
+        if 'canhbao/gui-hang-loat' in url:
+            return resp(201, {'created': 2, 'skipped': 0, 'dot_gui': 'x'})
         if 'tieu-chi' in url:
             return resp(201 if method == 'POST' else 200, [] if method == 'GET' else {'id': 1})
         return resp(200, {})
@@ -101,8 +109,14 @@ class DanhSachTests(_Base):
         self.assertEqual(r.status_code, 302)
         self.assertFalse(any(u.endswith('cdr/dot-xet/') for u in self.urls('POST')))
 
-    def test_phong_dt_tao_dot_chuyen_sang_chi_tiet(self):
+    def test_phong_dt_khong_lap_danh_sach(self):
         self.login('phong_dt')
+        self.assertNotContains(self.client.get('/admin/dot-xet-cdr/'), 'data-bs-target="#dotModal"')
+        self.client.post('/admin/dot-xet-cdr/', {'ten': 'X', 'loai_moc': 'DA_KL', 'ngay_xet': '2026-12-15'})
+        self.assertFalse(any(u.endswith('cdr/dot-xet/') for u in self.urls('POST')))
+
+    def test_trung_tam_lap_danh_sach_chuyen_sang_chi_tiet(self):
+        self.login('staff')
         self.assertContains(self.client.get('/admin/dot-xet-cdr/'), 'data-bs-target="#dotModal"')
         r = self.client.post('/admin/dot-xet-cdr/', {'ten': 'Giao ĐA/KL', 'loai_moc': 'DA_KL', 'ngay_xet': '2026-12-15',
                                                      'khoa_hoc': 'K69', 'can_cu': 'TB 123'})
@@ -117,15 +131,15 @@ class DanhSachTests(_Base):
 
 class ChiTietDangMoTests(_Base):
     def test_hien_danh_sach_cot_moi_va_nut_chot(self):
-        self.login('phong_dt')
+        self.login('staff')
         r = self.client.get('/admin/dot-xet-cdr/7/')
-        self.assertContains(r, 'Đang tính trực tiếp')
-        self.assertContains(r, 'Chốt danh sách')
+        self.assertContains(r, 'Đang lập – chỉ Trung tâm thấy')
+        self.assertContains(r, 'Chốt &amp; gửi Phòng ĐT')
         self.assertContains(r, 'QĐ 1234/QĐ-MĐC, 01/11/2025')
         self.assertContains(r, 'Bảo lưu: Nghe, Đọc (đến 01/06/2027)')
         self.assertContains(r, 'Chứng chỉ NN chờ xác thực')
         self.assertContains(r, 'Hạn 01/11/2030')
-        self.assertContains(r, 'Xoá đợt xét')
+        self.assertContains(r, 'Xoá danh sách')
         self.assertNotContains(r, 'id="moKhoaModal"')
 
     def test_chot_chi_xet_cdr_roles(self):
@@ -134,6 +148,10 @@ class ChiTietDangMoTests(_Base):
         self.assertFalse(any(u.endswith('/chot/') for u in self.urls()))
         self.client.logout()
         self.login('phong_dt')
+        self.client.post('/admin/dot-xet-cdr/7/chot/')
+        self.assertFalse(any(u.endswith('/chot/') for u in self.urls()))
+        self.client.logout()
+        self.login('staff')
         r = self.client.post('/admin/dot-xet-cdr/7/chot/')
         self.assertEqual(r['Location'], '/admin/dot-xet-cdr/7/')
         self.assertTrue(any(u.endswith('cdr/dot-xet/7/chot/') for u in self.urls('POST')))
@@ -153,22 +171,27 @@ class ChiTietDaChotTests(_Base):
     dot = DOT_CHOT
     nguon = 'chot'
 
-    def test_da_chot_chi_xem_mo_khoa_cho_phong_dt(self):
+    def test_phong_dt_xem_ban_da_gui_khong_sua(self):
         self.login('phong_dt')
         r = self.client.get('/admin/dot-xet-cdr/7/')
-        self.assertContains(r, 'Bản chụp lúc chốt')
-        self.assertContains(r, 'id="moKhoaModal"')
+        self.assertContains(r, 'Bản đã gửi Phòng Đào tạo')
+        self.assertContains(r, 'Xuất Excel')
+        self.assertNotContains(r, 'id="moKhoaModal"')
         self.assertNotContains(r, 'action="/admin/dot-xet-cdr/7/chot/"')
-        self.assertNotContains(r, 'Xoá đợt xét')
+        self.assertNotContains(r, 'Xoá danh sách')
 
-    def test_staff_khong_mo_khoa(self):
-        self.login('staff')
-        self.assertNotContains(self.client.get('/admin/dot-xet-cdr/7/'), 'id="moKhoaModal"')
-        self.client.post('/admin/dot-xet-cdr/7/mo-khoa/', {'ly_do': 'a', 'nguoi_duyet': 'b'})
+    def test_chi_quan_tri_mo_khoa(self):
+        for role in ('staff', 'phong_dt'):
+            self.login(role)
+            self.assertNotContains(self.client.get('/admin/dot-xet-cdr/7/'), 'id="moKhoaModal"')
+            self.client.post('/admin/dot-xet-cdr/7/mo-khoa/', {'ly_do': 'a', 'nguoi_duyet': 'b'})
+            self.client.logout()
         self.assertFalse(any(u.endswith('/mo-khoa/') for u in self.urls()))
+        self.login('admin')
+        self.assertContains(self.client.get('/admin/dot-xet-cdr/7/'), 'id="moKhoaModal"')
 
     def test_mo_khoa_gui_ly_do_nguoi_duyet(self):
-        self.login('phong_dt')
+        self.login('admin')
         self.client.post('/admin/dot-xet-cdr/7/mo-khoa/', {'ly_do': 'Bổ sung chứng chỉ', 'nguoi_duyet': 'TP Đào tạo'})
         c = next(c for c in self.calls if c[1].endswith('/mo-khoa/'))
         self.assertEqual(c[2], {'ly_do': 'Bổ sung chứng chỉ', 'nguoi_duyet': 'TP Đào tạo'})
@@ -190,3 +213,41 @@ class XetNhanhVaTieuChiTests(_Base):
         post = next(c for c in self.calls if c[0] == 'POST' and 'tieu-chi' in c[1])
         self.assertEqual((post[2]['bac_ngoai_ngu_moc_dakl'], post[2]['tinh_ky_thi_trung_tam'], post[2]['chi_chung_chi_tien_tien']),
                          ('3', True, False))
+
+
+class BanNhapAnVoiPhongDtTests(_Base):
+    an_ban_nhap = True
+
+    def test_phong_dt_mo_ban_nhap_bi_chuyen_ve_danh_sach(self):
+        self.login('phong_dt')
+        r = self.client.get('/admin/dot-xet-cdr/7/', follow=True)
+        self.assertEqual(r.redirect_chain[-1][0], '/admin/dot-xet-cdr/')
+        self.assertContains(r, 'Danh sách này Trung tâm chưa chốt gửi.')
+
+
+class ThieuNguonDuLieuTests(_Base):
+    nguon_loi = ['Exam Service (kết quả thi, bảo lưu)']
+
+    def test_danh_sach_dang_lap_bao_thieu_va_khoa_nut_chot(self):
+        self.login('staff')
+        r = self.client.get('/admin/dot-xet-cdr/7/')
+        self.assertContains(r, 'Thiếu dữ liệu:')
+        self.assertContains(r, 'title="Thiếu dữ liệu – chưa chốt được"')
+
+    def test_ra_soat_nhanh_bao_thieu(self):
+        self.login('staff')
+        self.assertContains(self.client.get('/admin/xet-tot-nghiep/?khoa_hoc=K69'), 'Exam Service (kết quả thi, bảo lưu)')
+
+    def test_khong_gui_canh_bao_khi_thieu_du_lieu(self):
+        self.login('staff')
+        self.client.post('/admin/gui-canh-bao/', {'doi_tuong': 'nguy_co', 'noi_dung': 'Chào {ho_ten}', 'tieu_de': 'CĐR'})
+        self.assertFalse(any('gui-hang-loat' in u for u in self.urls()))
+        self.client.post('/admin/gui-canh-bao/', {'ids': ['1'], 'noi_dung': 'Chào {ho_ten}', 'tieu_de': 'CĐR'})
+        self.assertFalse(any('gui-hang-loat' in u for u in self.urls()))
+
+
+class DuNguonGuiCanhBaoTests(_Base):
+    def test_gui_binh_thuong(self):
+        self.login('staff')
+        self.client.post('/admin/gui-canh-bao/', {'doi_tuong': 'nguy_co', 'noi_dung': 'Chào {ho_ten}', 'tieu_de': 'CĐR'})
+        self.assertTrue(any('gui-hang-loat' in u for u in self.urls()))

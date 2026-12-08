@@ -20,13 +20,18 @@ Ngành thông thường: chứng chỉ tiếng Nhật, Hàn, Trung… đạt b�
 ## Xét theo mốc (khảo sát A1, E1, E2 – đã hỏi ý kiến chuyên môn)
 - **Mốc**: K69 trở đi có 2 mốc – *nhận ĐA/KL* và *công nhận tốt nghiệp*; K68 trở về trước chỉ có mốc *công nhận tốt nghiệp*
   (QĐ 2323 Điều 2; QĐ 1164 Đ2.2). Rà soát thường ngày dùng **mốc kế tiếp** của từng SV: K69 chưa được công nhận đạt
-  tại mốc ĐA/KL → mốc ĐA/KL; đã công nhận → mốc tốt nghiệp. Màn *Rà soát nhanh* và *Đợt xét* chọn được mốc + ngày xét.
+  tại mốc ĐA/KL → mốc ĐA/KL; đã công nhận → mốc tốt nghiệp. Màn *Rà soát nhanh* và *Danh sách gửi Phòng ĐT* chọn được mốc + ngày xét.
 - **Hiệu lực xét tại ngày xét** của mốc (không phải hôm nay) – kết quả, chứng chỉ phải còn hạn tại ngày đó.
-- **Giữ kết quả tại mốc**: SV đủ điều kiện trong một *đợt xét nhận ĐA/KL* **đã chốt** được giữ kết quả đến khi công nhận
+- **Giữ kết quả tại mốc**: SV đủ điều kiện trong một *danh sách mốc nhận ĐA/KL* **đã chốt gửi** Phòng ĐT được giữ kết quả đến khi công nhận
   tốt nghiệp, kể cả khi đã quá 60 tháng (hình thức đạt ghi "Giữ kết quả tại mốc ĐA/KL"). Ngoại ngữ chỉ giữ khi mốc tốt
-  nghiệp không đòi bậc cao hơn – CLC phải có bậc 4 còn hiệu lực khi xét tốt nghiệp. Mở khóa đợt thì tạm thôi giữ.
-- **Đợt xét** (Phòng Đào tạo / cán bộ Trung tâm tạo theo thông báo): rà soát trực tiếp → **chốt** = lưu bản chụp từng SV,
-  sau đó chỉ xem; mở khóa chỉ Phòng Đào tạo / Quản trị, bắt buộc lý do + người duyệt; lịch sử lưu người, thời điểm, số đạt.
+  nghiệp không đòi bậc cao hơn – CLC phải có bậc 4 còn hiệu lực khi xét tốt nghiệp. Mở khóa danh sách thì tạm thôi giữ.
+- **Danh sách gửi Phòng ĐT** (Phòng ĐT quyết định giao ĐA/KL, tốt nghiệp; Trung tâm cung cấp danh sách): cán bộ Trung tâm lập
+  theo đề nghị, rà soát trực tiếp → **chốt & gửi** = lưu bản chụp từng SV, sau đó chỉ xem; Phòng ĐT chỉ thấy bản đã gửi;
+  mở khóa chỉ Quản trị, bắt buộc lý do + người duyệt; lịch sử lưu người, thời điểm, số đạt. File theo mẫu phần mềm
+  của Phòng ĐT: làm khi có mẫu.
+- **Thiếu nguồn dữ liệu**: chốt danh sách tải dữ liệu ở chế độ nghiêm ngặt – Exam / Certificate Service không phản hồi thì
+  không chốt (không lưu danh sách thiếu). Kết quả rà soát (`bulk-cdr-status`, danh sách đang lập) kèm `canh_bao_nguon`;
+  Gateway và lệnh gửi cảnh báo tự động không gửi khi có cảnh báo này.
 - **File xuất** (khảo sát E3): chương trình, tiêu chí, quy định áp dụng, mốc, ngày xét, bậc yêu cầu, hình thức đạt,
   nguồn, số / ngày QĐ công nhận, hạn, phần bảo lưu còn hạn, trạng thái hồ sơ (chứng chỉ chờ xác thực).
   Chưa có cột *khóa gốc* (khảo sát A5 – làm ở đợt sau).

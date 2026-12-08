@@ -1,4 +1,5 @@
 {# Bộ lọc sinh viên dùng chung. Biến: khoas, khoa_hocs, loc, an (danh sách trường ẩn), them (block thêm) #}
+{% if canh_bao_nguon %}<div class="alert alert-danger d-flex gap-2 align-items-start" role="alert"><i class="fas fa-triangle-exclamation mt-1"></i><div><strong>Thiếu dữ liệu:</strong> không lấy được dữ liệu từ {{ canh_bao_nguon|join:", " }}. Số liệu dưới đây chưa đầy đủ (SV đã đạt có thể hiện "Chưa thi") – không dùng để chốt danh sách hay gửi cảnh báo.</div></div>{% endif %}
 <form method="get" class="cdr-filter" role="search" aria-label="Lọc sinh viên">
     {% for k, v in giu_lai.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
     <input type="search" name="search" value="{{ loc.search }}" class="form-control form-control-sm" placeholder="MSSV, họ tên, lớp…" aria-label="Tìm sinh viên">

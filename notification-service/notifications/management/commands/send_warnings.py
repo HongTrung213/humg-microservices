@@ -50,9 +50,14 @@ class Command(BaseCommand):
         try:
             resp = requests.get(STUDENT_API + 'sinhvien/bulk-cdr-status/', params=params,
                                 headers=service_headers(), timeout=120)
-            rows = resp.json().get('results', []) if resp.status_code == 200 else []
+            data = resp.json() if resp.status_code == 200 else {}
+            rows = data.get('results', [])
         except (requests.RequestException, ValueError) as exc:
             self.stderr.write(f'Lỗi gọi Student Service: {exc}')
+            return
+        if data.get('canh_bao_nguon'):
+            # Thiếu kết quả thi / chứng chỉ thì SV đã đạt cũng bị coi là "chưa thi" -> không gửi cảnh báo sai
+            self.stderr.write('Dừng gửi cảnh báo: không lấy được dữ liệu từ ' + ', '.join(data['canh_bao_nguon']))
             return
         self.stdout.write(f'Sinh viên có nguy cơ: {len(rows)}')
         if o['dry_run']:

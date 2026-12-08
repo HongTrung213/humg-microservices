@@ -42,6 +42,7 @@ def _rows(request, **extra):
     params = {k: request.GET.get(k) for k in LOC_SV if request.GET.get(k)}
     params.update({k: v for k, v in extra.items() if v not in (None, '')})
     data = _json(request, STUDENT_SERVICE + 'sinhvien/bulk-cdr-status/', params, {}) or {}
+    request._canh_bao_nguon = data.get('canh_bao_nguon') if isinstance(data, dict) else None
     return _trang_tri(data.get('results', []) if isinstance(data, dict) else [])
 
 
@@ -66,6 +67,7 @@ def _bo_loc(request):
         'khoa_hocs': sorted(khoa_hocs, reverse=True),
         'loc': {k: request.GET.get(k, '') for k in LOC_SV},
         'chuong_trinh_choices': CHUONG_TRINH,
+        'canh_bao_nguon': getattr(request, '_canh_bao_nguon', None),
     }
 
 
@@ -182,6 +184,7 @@ def _doi_tuong_rows(request, key, extra):
     params.update({k: v for k, v in extra.items() if v})
     data = _json(request, STUDENT_SERVICE + 'sinhvien/bulk-cdr-status/', params, {}) or {}
     rows = data.get('results', []) if isinstance(data, dict) else []
+    request._canh_bao_nguon = data.get('canh_bao_nguon') if isinstance(data, dict) else None
     if spec.get('_nn'):
         rows = [r for r in rows if not r['dat_nn']]
     if spec.get('_th'):
@@ -199,8 +202,13 @@ def gui_canh_bao(request):
         if ids:
             data = _json(request, STUDENT_SERVICE + 'sinhvien/bulk-cdr-status/', {'ids': ','.join(ids)}, {}) or {}
             rows = data.get('results', [])
+            request._canh_bao_nguon = data.get('canh_bao_nguon')
         else:
             rows = _doi_tuong_rows(request, key, pham_vi)
+        if getattr(request, '_canh_bao_nguon', None):
+            messages.error(request, 'Chưa gửi cảnh báo: không lấy được dữ liệu từ ' + ', '.join(request._canh_bao_nguon)
+                           + '. Thiếu dữ liệu thì SV đã đạt cũng bị coi là chưa thi – thử lại khi service hoạt động.')
+            return redirect(request.get_full_path())
         noi_dung = request.POST.get('noi_dung', '').strip()
         if not rows or not noi_dung:
             messages.error(request, 'Không có sinh viên phù hợp hoặc chưa nhập nội dung.')
@@ -312,7 +320,8 @@ def xet_tot_nghiep(request):
     return render(request, 'admin/reports/xet_tot_nghiep.html', ctx)
 
 
-# ====================================================================== ĐỢT XÉT CĐR (khảo sát E1, E2, E3, G1, G4)
+# ====================================================================== DANH SÁCH CĐR GỬI PHÒNG ĐÀO TẠO
+# Phòng ĐT quyết định giao ĐA/KL, công nhận tốt nghiệp; Trung tâm lập + chốt danh sách tình trạng CĐR để cung cấp.
 def _loi(resp, mac_dinh):
     try:
         data = resp.json()
@@ -351,13 +360,13 @@ def _dot_ctx(request):
 def dot_xet_list(request):
     if request.method == 'POST':
         if vai_tro(request.user) not in XET_CDR:
-            messages.error(request, 'Chỉ Phòng Đào tạo hoặc cán bộ Trung tâm được tạo đợt xét.')
+            messages.error(request, 'Chỉ cán bộ Trung tâm được lập danh sách.')
             return redirect('dot_xet_list')
         resp = call_api(request, 'POST', STUDENT_SERVICE + 'cdr/dot-xet/', data=_dot_form(request))
         if resp is not None and resp.status_code == 201:
-            messages.success(request, 'Đã tạo đợt xét. Kiểm tra danh sách rồi bấm "Chốt danh sách" khi Phòng Đào tạo thống nhất.')
+            messages.success(request, 'Đã lập danh sách. Kiểm tra rồi bấm "Chốt & gửi Phòng ĐT" – Phòng Đào tạo chỉ thấy danh sách sau khi chốt.')
             return redirect('dot_xet_detail', resp.json()['id'])
-        messages.error(request, _loi(resp, 'Không tạo được đợt xét.'))
+        messages.error(request, _loi(resp, 'Không lập được danh sách.'))
         return redirect('dot_xet_list')
     data = _json(request, STUDENT_SERVICE + 'cdr/dot-xet/', {k: request.GET.get(k) for k in ('loai_moc', 'trang_thai') if request.GET.get(k)}, {}) or {}
     ctx = _dot_ctx(request)
@@ -370,15 +379,16 @@ def dot_xet_list(request):
 def dot_xet_detail(request, pk):
     if request.method == 'POST':
         if vai_tro(request.user) not in XET_CDR:
-            messages.error(request, 'Chỉ Phòng Đào tạo hoặc cán bộ Trung tâm được sửa đợt xét.')
+            messages.error(request, 'Chỉ cán bộ Trung tâm được sửa danh sách.')
             return redirect('dot_xet_detail', pk)
         resp = call_api(request, 'PATCH', STUDENT_SERVICE + f'cdr/dot-xet/{pk}/', data=_dot_form(request))
         ok = resp is not None and resp.status_code == 200
-        (messages.success if ok else messages.error)(request, 'Đã lưu thông tin đợt xét.' if ok else _loi(resp, 'Không lưu được.'))
+        (messages.success if ok else messages.error)(request, 'Đã lưu thông tin danh sách.' if ok else _loi(resp, 'Không lưu được.'))
         return redirect('dot_xet_detail', pk)
-    dot = _json(request, STUDENT_SERVICE + f'cdr/dot-xet/{pk}/')
+    resp = call_api(request, 'GET', STUDENT_SERVICE + f'cdr/dot-xet/{pk}/')
+    dot = resp.json() if resp is not None and resp.status_code == 200 else None
     if not isinstance(dot, dict) or 'id' not in dot:
-        messages.error(request, 'Không tìm thấy đợt xét.')
+        messages.error(request, _loi(resp, 'Không tìm thấy danh sách.'))
         return redirect('dot_xet_list')
     trang_thai = request.GET.get('trang_thai', '')
     params = {k: request.GET.get(k) for k in ('trang_thai', 'search') if request.GET.get(k)}
@@ -392,6 +402,7 @@ def dot_xet_detail(request, pk):
     ctx.update({
         'dot': dot, 'lich_su': dot.get('lich_su', []), 'page': page, 'qs': qs, 'qs_loc': q.urlencode(),
         'nguon': kq.get('nguon'), 'tong': kq.get('tong', 0), 'du': kq.get('du', 0), 'chua': kq.get('chua', 0),
+        'canh_bao_nguon': kq.get('canh_bao_nguon') or [],
         'trang_thai': trang_thai, 'search': request.GET.get('search', ''),
         'da_chot': dot.get('trang_thai') == 'DA_CHOT',
         'da_tung_chot': any(x.get('hanh_dong') == 'CHOT' for x in dot.get('lich_su', [])),
@@ -403,13 +414,13 @@ def dot_xet_detail(request, pk):
 @require_POST
 def dot_xet_chot(request, pk):
     if vai_tro(request.user) not in XET_CDR:
-        messages.error(request, 'Chỉ Phòng Đào tạo hoặc cán bộ Trung tâm được chốt danh sách.')
+        messages.error(request, 'Chỉ cán bộ Trung tâm được chốt danh sách.')
         return redirect('dot_xet_detail', pk)
     resp = call_api(request, 'POST', STUDENT_SERVICE + f'cdr/dot-xet/{pk}/chot/')
     if resp is not None and resp.status_code == 200:
         d = resp.json()
-        messages.success(request, f"Đã chốt danh sách: {d.get('so_dat', 0)}/{d.get('so_sv', 0)} sinh viên đủ điều kiện CĐR. "
-                                  'Từ nay đợt chỉ xem; kết quả đạt tại mốc ĐA/KL được giữ đến khi tốt nghiệp.')
+        messages.success(request, f"Đã chốt danh sách gửi Phòng Đào tạo: {d.get('so_dat', 0)}/{d.get('so_sv', 0)} sinh viên đủ điều kiện CĐR. "
+                                  'Phòng ĐT xem được trên hệ thống; danh sách chỉ xem, không tính lại.')
     else:
         messages.error(request, _loi(resp, 'Không chốt được danh sách.'))
     return redirect('dot_xet_detail', pk)
@@ -419,13 +430,13 @@ def dot_xet_chot(request, pk):
 @require_POST
 def dot_xet_mo_khoa(request, pk):
     if vai_tro(request.user) not in MO_KHOA_XET:
-        messages.error(request, 'Chỉ Quản trị hệ thống hoặc Phòng Đào tạo được mở khóa.')
+        messages.error(request, 'Chỉ Quản trị hệ thống được mở khóa danh sách đã gửi.')
         return redirect('dot_xet_detail', pk)
     data = {'ly_do': (request.POST.get('ly_do') or '').strip(), 'nguoi_duyet': (request.POST.get('nguoi_duyet') or '').strip()}
     resp = call_api(request, 'POST', STUDENT_SERVICE + f'cdr/dot-xet/{pk}/mo-khoa/', data=data)
     ok = resp is not None and resp.status_code == 200
     (messages.success if ok else messages.error)(
-        request, 'Đã mở khóa đợt xét (đã ghi lý do, người duyệt). Danh sách tính lại cho tới khi chốt lần nữa.' if ok
+        request, 'Đã mở khóa (đã ghi lý do, người duyệt). Phòng ĐT tạm không thấy danh sách này cho tới khi chốt lại.' if ok
         else _loi(resp, 'Không mở khóa được.'))
     return redirect('dot_xet_detail', pk)
 
@@ -434,13 +445,13 @@ def dot_xet_mo_khoa(request, pk):
 @require_POST
 def dot_xet_xoa(request, pk):
     if vai_tro(request.user) not in XET_CDR:
-        messages.error(request, 'Không có quyền xoá đợt xét.')
+        messages.error(request, 'Không có quyền xoá danh sách.')
         return redirect('dot_xet_detail', pk)
     resp = call_api(request, 'DELETE', STUDENT_SERVICE + f'cdr/dot-xet/{pk}/')
     if resp is not None and resp.status_code == 204:
-        messages.success(request, 'Đã xoá đợt xét.')
+        messages.success(request, 'Đã xoá danh sách.')
         return redirect('dot_xet_list')
-    messages.error(request, _loi(resp, 'Không xoá được đợt xét.'))
+    messages.error(request, _loi(resp, 'Không xoá được danh sách.'))
     return redirect('dot_xet_detail', pk)
 
 

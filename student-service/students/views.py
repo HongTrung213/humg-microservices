@@ -279,7 +279,8 @@ def bulk_cdr_status(request):
         r['check_dat_ngoai_ngu'] = r['dat_nn']
         r['check_dat_tin_hoc'] = r['dat_th']
     rows = _loc_ket_qua(rows, request.GET)
-    return Response({'count': len(rows), 'results': rows})
+    # canh_bao_nguon: nguồn không phản hồi -> số liệu thiếu, nơi gọi không được gửi cảnh báo dựa trên kết quả này
+    return Response({'count': len(rows), 'results': rows, 'canh_bao_nguon': cdr_engine.kiem_tra_nguon()})
 
 
 def _tong_hop(rows, key_fn):

@@ -1,10 +1,12 @@
 """
-Đợt xét chuẩn đầu ra (giao ĐA/KL, công nhận tốt nghiệp) – theo trả lời khảo sát nghiệp vụ E1, E2, E3, G1, G4.
+Danh sách CĐR Trung tâm cung cấp cho Phòng Đào tạo (khảo sát E1, E2, E3; trao đổi 08/12/2026).
 
-- Phòng Đào tạo (và cán bộ Trung tâm) tạo đợt theo thông báo, rà soát theo mốc + ngày xét.
-- CHỐT: lưu bản chụp kết quả từng SV (KetQuaXetCDR) – sau chốt chỉ xem, không tính lại.
-  Kết quả ĐẠT tại mốc ĐA/KL đã chốt được bộ xét CĐR giữ đến khi tốt nghiệp.
-- MỞ KHÓA: chỉ admin / Phòng Đào tạo, bắt buộc lý do + người duyệt; mọi thao tác ghi lịch sử.
+Phòng Đào tạo QUYẾT ĐỊNH giao ĐA/KL và công nhận tốt nghiệp trên hệ thống của họ; Trung tâm chỉ cung cấp
+danh sách tình trạng CĐR theo đề nghị (mốc + ngày xét + khóa / khoa / ngành).
+- Cán bộ Trung tâm lập danh sách, rà soát trực tiếp, CHỐT = lưu đúng bản đã gửi (KetQuaXetCDR) – sau chốt chỉ xem.
+  Kết quả ĐẠT trong danh sách mốc ĐA/KL đã chốt được bộ xét CĐR giữ đến khi tốt nghiệp.
+- Phòng Đào tạo, khoa, CVHT, CTCT-SV: chỉ xem / tải các danh sách ĐÃ CHỐT (không thấy bản đang lập).
+- MỞ KHÓA: chỉ Quản trị hệ thống, bắt buộc lý do + người duyệt; mọi thao tác ghi lịch sử.
 """
 import re
 
@@ -15,11 +17,12 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from . import cdr_engine
-from .authentication import HumgAccessPolicy, allow_write, pham_vi
+from .authentication import HumgAccessPolicy, pham_vi
 from .models import DotXetCDR, KetQuaXetCDR, LichSuDotXet, SinhVien
 
-GHI_DOT = allow_write('phong_dt')          # admin, staff, service + Phòng Đào tạo
-MO_KHOA_ROLES = ('admin', 'phong_dt', 'service')
+GHI_DOT = HumgAccessPolicy                  # ghi: admin, staff (cán bộ Trung tâm), service; các vai trò khác chỉ đọc
+TRUNG_TAM = ('admin', 'staff', 'service')   # thấy cả danh sách đang lập
+MO_KHOA_ROLES = ('admin', 'service')
 
 # Các trường lưu trong bản chụp (đủ hiển thị + xuất Excel + giữ kết quả tại mốc)
 TRUONG_CHUP = (
@@ -36,6 +39,13 @@ TRUONG_CHUP = (
 def _nguoi(request):
     u = getattr(request, 'user', None)
     return getattr(u, 'username', '') or '', getattr(u, 'role', '') or ''
+
+
+def _la_trung_tam(request):
+    return _nguoi(request)[1] in TRUNG_TAM
+
+
+CHUA_GUI = 'Danh sách này Trung tâm chưa chốt gửi.'
 
 
 def _chuan_hoa_khoa(text):
@@ -102,7 +112,7 @@ def ra_soat(dot, user=None, moi=False):
     """Tính trực tiếp (đợt chưa chốt): mốc + ngày xét của đợt. moi=True: tải lại dữ liệu thi, chứng chỉ (lúc chốt)."""
     if moi:
         cdr_engine.clear_cache()
-    return cdr_engine.evaluate_queryset(_sinh_vien_cua_dot(dot, user), today=dot.ngay_xet, moc=dot.loai_moc)
+    return cdr_engine.evaluate_queryset(_sinh_vien_cua_dot(dot, user), today=dot.ngay_xet, moc=dot.loai_moc, strict=moi)
 
 
 def _rows_chot(dot, user=None):
@@ -130,6 +140,8 @@ def dot_xet_list(request):
             qs = qs.filter(loai_moc=request.GET['loai_moc'])
         if request.GET.get('trang_thai'):
             qs = qs.filter(trang_thai=request.GET['trang_thai'])
+        if not _la_trung_tam(request):
+            qs = qs.filter(trang_thai=DotXetCDR.DA_CHOT)       # ngoài Trung tâm chỉ thấy danh sách đã gửi
         return Response({'count': qs.count(), 'results': DotXetSerializer(qs, many=True).data})
     ser = DotXetSerializer(data=request.data)
     ser.is_valid(raise_exception=True)
@@ -143,16 +155,16 @@ def dot_xet_list(request):
 @permission_classes([GHI_DOT])
 def dot_xet_detail(request, pk):
     dot = DotXetCDR.objects.select_related('khoa', 'nganh').filter(pk=pk).first()
-    if not dot:
-        return Response({'error': 'Không tìm thấy đợt xét.'}, status=404)
+    if not dot or (dot.trang_thai != DotXetCDR.DA_CHOT and not _la_trung_tam(request)):
+        return Response({'error': CHUA_GUI if dot else 'Không tìm thấy danh sách.'}, status=404)
     if request.method == 'GET':
         return Response(_chi_tiet(dot))
     if dot.trang_thai == DotXetCDR.DA_CHOT:
-        return Response({'error': 'Đợt đã chốt – chỉ xem. Mở khóa (có lý do, người duyệt) trước khi sửa.'}, status=400)
+        return Response({'error': 'Danh sách đã chốt gửi – chỉ xem. Mở khóa (có lý do, người duyệt) trước khi sửa.'}, status=400)
     nguoi, vai_tro = _nguoi(request)
     if request.method == 'DELETE':
         if dot.ket_qua.exists() or dot.lich_su.filter(hanh_dong='CHOT').exists():
-            return Response({'error': 'Đợt đã từng chốt nên không xoá được (giữ lịch sử).'}, status=400)
+            return Response({'error': 'Danh sách đã từng chốt gửi nên không xoá được (giữ lịch sử).'}, status=400)
         dot.delete()
         return Response(status=204)
     ser = DotXetSerializer(dot, data=request.data, partial=True)
@@ -167,12 +179,14 @@ def dot_xet_detail(request, pk):
 def dot_xet_ket_qua(request, pk):
     """Danh sách rà soát của đợt: đã chốt -> bản chụp; chưa chốt -> tính trực tiếp. ?trang_thai=du|chua, ?search="""
     dot = DotXetCDR.objects.select_related('khoa', 'nganh').filter(pk=pk).first()
-    if not dot:
-        return Response({'error': 'Không tìm thấy đợt xét.'}, status=404)
+    if not dot or (dot.trang_thai != DotXetCDR.DA_CHOT and not _la_trung_tam(request)):
+        return Response({'error': CHUA_GUI if dot else 'Không tìm thấy danh sách.'}, status=404)
+    canh_bao_nguon = []
     if dot.trang_thai == DotXetCDR.DA_CHOT:
         rows, nguon = _rows_chot(dot, request.user), 'chot'
     else:
         rows, nguon = ra_soat(dot, request.user), 'truc_tiep'
+        canh_bao_nguon = cdr_engine.kiem_tra_nguon()
     du = sum(1 for r in rows if r.get('dat_chuan_dau_ra'))
     tong = len(rows)
     q = (request.GET.get('search') or '').strip().lower()
@@ -185,7 +199,7 @@ def dot_xet_ket_qua(request, pk):
     elif tt == 'chua':
         rows = [r for r in rows if not r.get('dat_chuan_dau_ra')]
     return Response({'dot': DotXetSerializer(dot).data, 'nguon': nguon, 'tong': tong, 'du': du, 'chua': tong - du,
-                     'count': len(rows), 'results': rows})
+                     'count': len(rows), 'results': rows, 'canh_bao_nguon': canh_bao_nguon})
 
 
 @api_view(['POST'])
@@ -194,12 +208,16 @@ def dot_xet_chot(request, pk):
     with transaction.atomic():
         dot = DotXetCDR.objects.select_for_update().filter(pk=pk).first()
         if not dot:
-            return Response({'error': 'Không tìm thấy đợt xét.'}, status=404)
+            return Response({'error': 'Không tìm thấy danh sách.'}, status=404)
         if dot.trang_thai == DotXetCDR.DA_CHOT:
-            return Response({'error': 'Đợt đã chốt.'}, status=400)
-        rows = ra_soat(dot, moi=True)
+            return Response({'error': 'Danh sách đã chốt.'}, status=400)
+        try:
+            rows = ra_soat(dot, moi=True)
+        except cdr_engine.NguonDuLieuLoi as exc:
+            return Response({'error': f'Chưa chốt được: {exc} không phản hồi nên danh sách sẽ thiếu kết quả. '
+                                      'Kiểm tra service rồi bấm chốt lại.'}, status=503)
         if not rows:
-            return Response({'error': 'Đợt không có sinh viên nào – kiểm tra khóa / khoa / ngành / lớp.'}, status=400)
+            return Response({'error': 'Danh sách không có sinh viên nào – kiểm tra khóa / khoa / ngành / lớp.'}, status=400)
         dot.ket_qua.all().delete()
         KetQuaXetCDR.objects.bulk_create([KetQuaXetCDR(
             dot=dot, sinh_vien_id=r['id'], ma_sv=r['ma_sv'], ho_ten=r.get('ho_ten') or '', lop=r.get('lop') or '',
@@ -222,7 +240,7 @@ def dot_xet_chot(request, pk):
 def dot_xet_mo_khoa(request, pk):
     nguoi, vai_tro = _nguoi(request)
     if vai_tro not in MO_KHOA_ROLES:
-        return Response({'error': 'Chỉ Quản trị hệ thống hoặc Phòng Đào tạo được mở khóa đợt đã chốt.'}, status=403)
+        return Response({'error': 'Chỉ Quản trị hệ thống được mở khóa danh sách đã gửi.'}, status=403)
     ly_do = (request.data.get('ly_do') or '').strip()
     nguoi_duyet = (request.data.get('nguoi_duyet') or '').strip()
     if not ly_do or not nguoi_duyet:
@@ -230,9 +248,9 @@ def dot_xet_mo_khoa(request, pk):
     with transaction.atomic():
         dot = DotXetCDR.objects.select_for_update().filter(pk=pk).first()
         if not dot:
-            return Response({'error': 'Không tìm thấy đợt xét.'}, status=404)
+            return Response({'error': 'Không tìm thấy danh sách.'}, status=404)
         if dot.trang_thai != DotXetCDR.DA_CHOT:
-            return Response({'error': 'Đợt chưa chốt.'}, status=400)
+            return Response({'error': 'Danh sách chưa chốt.'}, status=400)
         dot.trang_thai = DotXetCDR.DANG_MO
         dot.save(update_fields=['trang_thai'])
         LichSuDotXet.objects.create(dot=dot, hanh_dong='MO_KHOA', nguoi=nguoi, vai_tro=vai_tro, ly_do=ly_do,

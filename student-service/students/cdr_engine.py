@@ -58,19 +58,45 @@ def _list(data):
     return data if isinstance(data, list) else []
 
 
-def _get_json(url, params=None, timeout=30):
+class NguonDuLieuLoi(Exception):
+    """Exam / Certificate Service không phản hồi – kết quả xét sẽ thiếu dữ liệu."""
+
+
+def _ten_nguon(url):
+    if url.startswith(EXAM_API):
+        return 'Exam Service (kết quả thi, bảo lưu)'
+    if url.startswith(CERT_API):
+        return 'Certificate Service (chứng chỉ)'
+    return url
+
+
+def _get_json(url, params=None, timeout=30, strict=False):
+    """strict=True: báo lỗi thay vì trả danh sách rỗng (dùng khi chốt danh sách – không được thiếu dữ liệu)."""
     try:
         resp = requests.get(url, params=params, headers=service_headers(), timeout=timeout)
         if resp.status_code == 200:
             return _list(resp.json())
-    except requests.RequestException:
+    except (requests.RequestException, ValueError):
         pass
+    if strict:
+        raise NguonDuLieuLoi(_ten_nguon(url))
     return []
 
 
-def _cached(key, loader, ttl):
+def kiem_tra_nguon():
+    """Danh sách nguồn dữ liệu không phản hồi (rỗng = đủ dữ liệu). Gắn vào kết quả để không gửi cảnh báo / chốt sai."""
+    loi = []
+    for url in (EXAM_API + 'dotthi/', CERT_API + 'danhmuc/'):
+        try:
+            _get_json(url, timeout=10, strict=True)
+        except NguonDuLieuLoi as exc:
+            loi.append(str(exc))
+    return loi
+
+
+def _cached(key, loader, ttl, strict=False):
     item = _CACHE.get(key)
-    if item and item[0] > time.time():
+    if item and item[0] > time.time() and not strict:
         return item[1]
     value = loader()
     _CACHE[key] = (time.time() + ttl, value)
@@ -127,12 +153,13 @@ def nam_hoc_bat_dau(today):
 
 
 # ------------------------------------------------------------------ dữ liệu dùng chung
-def load_shared(ttl=60):
+def load_shared(ttl=60, strict=False):
     """Đợt thi, danh mục chứng chỉ, tiêu chí, cấu hình cảnh báo (ít thay đổi)."""
     from .models import TieuChiCDR, CauHinhCanhBao
 
-    dots = _cached('dots', lambda: {d.get('id'): d for d in _get_json(EXAM_API + 'dotthi/')}, ttl)
-    danh_muc = _cached('danhmuc', lambda: {d.get('id'): d for d in _get_json(CERT_API + 'danhmuc/')}, ttl)
+    dots = _cached('dots', lambda: {d.get('id'): d for d in _get_json(EXAM_API + 'dotthi/', strict=strict)}, ttl, strict)
+    danh_muc = _cached('danhmuc', lambda: {d.get('id'): d for d in _get_json(CERT_API + 'danhmuc/', strict=strict)},
+                       ttl, strict)
     tieu_chi = list(TieuChiCDR.objects.filter(is_active=True).values(
         'id', 'ten', 'chuong_trinh', 'loai_nganh', 'nganh_id', 'khoa_tu', 'khoa_den',
         'bac_ngoai_ngu', 'bac_ngoai_ngu_moc_dakl', 'tinh_ky_thi_trung_tam', 'chi_chung_chi_tien_tien',
@@ -141,21 +168,21 @@ def load_shared(ttl=60):
     return {'dots': dots, 'danh_muc': danh_muc, 'tieu_chi': tieu_chi, 'cfg': cfg}
 
 
-def load_records(sinh_vien_id=None, ttl=30):
+def load_records(sinh_vien_id=None, ttl=30, strict=False):
     """Lịch sử thi + chứng chỉ + bảo lưu điểm, nhóm theo sinh_vien_id."""
     params = {'sinh_vien_id': sinh_vien_id} if sinh_vien_id else None
     key = f'records:{sinh_vien_id or "all"}'
 
     def _load():
         exams, certs, bao_luu = {}, {}, {}
-        for e in _get_json(EXAM_API + 'lichsuthi/', params, timeout=60):
+        for e in _get_json(EXAM_API + 'lichsuthi/', params, timeout=60, strict=strict):
             exams.setdefault(e.get('sinh_vien_id'), []).append(e)
-        for c in _get_json(CERT_API + 'chungchi/', params, timeout=60):
+        for c in _get_json(CERT_API + 'chungchi/', params, timeout=60, strict=strict):
             certs.setdefault(c.get('sinh_vien_id'), []).append(c)
-        for b in _get_json(EXAM_API + 'baoluudiem/', params, timeout=60):
+        for b in _get_json(EXAM_API + 'baoluudiem/', params, timeout=60, strict=strict):
             bao_luu.setdefault(b.get('sinh_vien_id'), []).append(b)
         return exams, certs, bao_luu
-    return _cached(key, _load, ttl)
+    return _cached(key, _load, ttl, strict)
 
 
 def ket_qua_moc_map(sinh_vien_ids=None):
@@ -496,10 +523,11 @@ SV_FIELDS = ('id', 'ma_sv', 'ho_ten', 'email_truong', 'email_ca_nhan', 'so_dien_
              'mien_tin_hoc', 'ly_do_mien', 'so_qd_mien')
 
 
-def evaluate_queryset(qs, today=None, moc=None):
-    """Đánh giá nhiều sinh viên: tải dữ liệu thi + chứng chỉ + bảo lưu một lần."""
-    shared = load_shared()
-    exams, certs, bao_luu = load_records()
+def evaluate_queryset(qs, today=None, moc=None, strict=False):
+    """Đánh giá nhiều sinh viên: tải dữ liệu thi + chứng chỉ + bảo lưu một lần.
+    strict=True: Exam / Certificate Service không phản hồi thì báo NguonDuLieuLoi (không trả kết quả thiếu)."""
+    shared = load_shared(strict=strict)
+    exams, certs, bao_luu = load_records(strict=strict)
     values = list(qs.values(*SV_FIELDS))
     giu = ket_qua_moc_map([v['id'] for v in values]) if values else {}
     rows = []

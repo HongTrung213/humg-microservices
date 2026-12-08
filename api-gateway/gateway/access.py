@@ -21,8 +21,8 @@ from django.urls import reverse
 QUAN_TRI = ('admin', 'staff')                                   # vận hành, ghi dữ liệu
 CAN_BO = ('admin', 'staff', 'teacher', 'khoa', 'phong_dt', 'ctsv')  # vào được trang quản trị
 TU_VAN = ('admin', 'staff', 'teacher', 'khoa', 'phong_dt', 'ctsv')  # ghi ý kiến tư vấn
-XET_CDR = ('admin', 'staff', 'phong_dt')                         # tạo đợt xét CĐR, chốt danh sách (G1, G4)
-MO_KHOA_XET = ('admin', 'phong_dt')                              # mở khóa đợt đã chốt (bắt buộc lý do + người duyệt)
+XET_CDR = ('admin', 'staff')        # Trung tâm lập + chốt danh sách CĐR gửi Phòng ĐT (Phòng ĐT quyết định giao ĐA/KL, tốt nghiệp)
+MO_KHOA_XET = ('admin',)            # mở khóa danh sách đã gửi (bắt buộc lý do + người duyệt)
 TEN_VAI_TRO = {
     'admin': 'Quản trị hệ thống', 'staff': 'Cán bộ Trung tâm', 'teacher': 'Cố vấn học tập',
     'khoa': 'Cán bộ khoa', 'phong_dt': 'Phòng Đào tạo', 'ctsv': 'Phòng CTCT-SV', 'student': 'Sinh viên',

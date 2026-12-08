@@ -83,3 +83,33 @@ class YeuCauTests(TestCase):
 
     def test_khach_khong_doc_duoc(self):
         self.assertEqual(APIClient().get('/api/yeucau/').status_code, 401)
+
+
+@override_settings(WARNING_EMAIL_SYNC=True, EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class SendWarningsCommandTests(TestCase):
+    """Lệnh gửi cảnh báo định kỳ không được gửi khi Student Service báo thiếu nguồn dữ liệu (Exam / Certificate)."""
+
+    def _chay(self, bulk):
+        import io
+        from unittest import mock
+        from django.core.management import call_command
+
+        def fake_get(url, params=None, headers=None, timeout=None):
+            r = mock.Mock(status_code=200)
+            r.json.return_value = ({'tu_dong_gui': True, 'tieu_de_email': 'CĐR', 'noi_dung_email': 'Chào {ho_ten}',
+                                    'chu_ky_ngay': 7} if 'cau-hinh' in url else bulk)
+            return r
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch('notifications.management.commands.send_warnings.requests.get', side_effect=fake_get):
+            call_command('send_warnings', '--skip-email', stdout=out, stderr=err)
+        return out.getvalue(), err.getvalue()
+
+    def test_dung_khi_thieu_nguon_du_lieu(self):
+        _, err = self._chay({'count': 1, 'results': [SV], 'canh_bao_nguon': ['Exam Service (kết quả thi, bảo lưu)']})
+        self.assertIn('Dừng gửi cảnh báo', err)
+        self.assertEqual(CanhBao.objects.count(), 0)
+
+    def test_gui_binh_thuong_khi_du_nguon(self):
+        out, _ = self._chay({'count': 1, 'results': [SV], 'canh_bao_nguon': []})
+        self.assertIn('Đã tạo 1 cảnh báo', out)
+        self.assertEqual(CanhBao.objects.count(), 1)

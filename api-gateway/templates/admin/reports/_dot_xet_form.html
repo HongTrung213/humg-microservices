@@ -1,11 +1,11 @@
-{# Form tạo / sửa đợt xét. Biến: dot (None = tạo mới), modal_id, form_action, moc_choices, khoas, nganhs, chuong_trinh_choices #}
+{# Form lập / sửa danh sách CĐR gửi Phòng ĐT. Biến: dot (None = tạo mới), modal_id, form_action, moc_choices, khoas, nganhs, chuong_trinh_choices #}
 <div class="modal fade" id="{{ modal_id }}" tabindex="-1" aria-labelledby="{{ modal_id }}Title" aria-hidden="true">
     <div class="modal-dialog modal-lg"><form method="post" {% if form_action %}action="{{ form_action }}"{% endif %} class="modal-content">{% csrf_token %}
-        <div class="modal-header"><h5 class="modal-title" id="{{ modal_id }}Title">{% if dot %}Sửa đợt xét{% else %}Tạo đợt xét chuẩn đầu ra{% endif %}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-header"><h5 class="modal-title" id="{{ modal_id }}Title">{% if dot %}Sửa thông tin danh sách{% else %}Lập danh sách CĐR gửi Phòng Đào tạo{% endif %}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
         <div class="modal-body row g-3">
-            <div class="col-12"><label class="form-label" for="{{ modal_id }}Ten">Tên đợt *</label>
-                <input id="{{ modal_id }}Ten" name="ten" class="form-control" required maxlength="200" value="{{ dot.ten|default:'' }}" placeholder="vd: Giao ĐA/KL học kỳ 2 năm học 2026–2027 – K69"></div>
-            <div class="col-md-6"><label class="form-label" for="{{ modal_id }}Moc">Mốc xét *</label>
+            <div class="col-12"><label class="form-label" for="{{ modal_id }}Ten">Tên danh sách *</label>
+                <input id="{{ modal_id }}Ten" name="ten" class="form-control" required maxlength="200" value="{{ dot.ten|default:'' }}" placeholder="vd: Danh sách CĐR K69 – giao ĐA/KL học kỳ 2 năm học 2026–2027"></div>
+            <div class="col-md-6"><label class="form-label" for="{{ modal_id }}Moc">Mốc xét (theo đề nghị của Phòng ĐT) *</label>
                 <select id="{{ modal_id }}Moc" name="loai_moc" class="form-select" required>
                     {% for c, l in moc_choices %}<option value="{{ c }}" {% if dot.loai_moc == c %}selected{% endif %}>{{ l }}</option>{% endfor %}
                 </select>
@@ -27,12 +27,12 @@
                     {% for c, l in chuong_trinh_choices %}<option value="{{ c }}" {% if dot.chuong_trinh == c %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
             <div class="col-md-4"><label class="form-label" for="{{ modal_id }}Lop">Lớp</label>
                 <input id="{{ modal_id }}Lop" name="lop" class="form-control" value="{{ dot.lop|default:'' }}" placeholder="để trống = mọi lớp"></div>
-            <div class="col-md-4"><label class="form-label" for="{{ modal_id }}Cc">Căn cứ</label>
-                <input id="{{ modal_id }}Cc" name="can_cu" class="form-control" maxlength="255" value="{{ dot.can_cu|default:'' }}" placeholder="Thông báo số … của Phòng ĐT"></div>
+            <div class="col-md-4"><label class="form-label" for="{{ modal_id }}Cc">Căn cứ (đề nghị của Phòng ĐT)</label>
+                <input id="{{ modal_id }}Cc" name="can_cu" class="form-control" maxlength="255" value="{{ dot.can_cu|default:'' }}" placeholder="Công văn / email đề nghị của Phòng ĐT"></div>
             <div class="col-12"><label class="form-label" for="{{ modal_id }}Gc">Ghi chú</label>
                 <textarea id="{{ modal_id }}Gc" name="ghi_chu" rows="2" class="form-control">{{ dot.ghi_chu|default:'' }}</textarea></div>
         </div>
         <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
-            <button class="btn btn-primary" type="submit"><i class="feather-save"></i> {% if dot %}Lưu{% else %}Tạo đợt{% endif %}</button></div>
+            <button class="btn btn-primary" type="submit"><i class="feather-save"></i> {% if dot %}Lưu{% else %}Lập danh sách{% endif %}</button></div>
     </form></div>
 </div>

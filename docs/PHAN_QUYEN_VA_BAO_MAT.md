@@ -79,14 +79,15 @@ Tài liệu mô tả mô hình phân quyền đang cài đặt và kết quả r
 - File import chỉ nhận `.xls` / `.xlsx` ≤ 10 MB. Mỗi lần sinh viên đổi nhóm ghi *Nhật ký hệ thống* và lưu nguồn
   thay đổi (SV / cán bộ / import) cùng tài khoản thực hiện.
 
-### Đợt xét chuẩn đầu ra (12/2026 – khảo sát G1, G4)
+### Danh sách CĐR gửi Phòng Đào tạo (12/2026)
 
-- Tạo, sửa, **chốt** đợt xét: `admin`, `staff`, `phong_dt` (Phòng Đào tạo chủ trì; lãnh đạo Trường dùng vai trò
-  xem toàn trường như Phòng ĐT). Không ai sửa được dữ liệu CĐR qua đợt xét – chỉ rà soát và chốt.
-- **Mở khóa** đợt đã chốt: chỉ `admin`, `phong_dt`; API bắt buộc `ly_do` + `nguoi_duyet`, ghi `LichSuDotXet`
-  (người, vai trò, thời điểm, số đạt / tổng). Gateway cũng ghi *Nhật ký hệ thống* cho mọi POST trang quản trị.
-- Sau chốt: bản chụp (`KetQuaXetCDR`) không tính lại; đợt đã từng chốt không xoá được.
-- Cán bộ khoa / CVHT xem đợt nhưng chỉ thấy SV trong phạm vi (lọc ở Student Service theo token).
+- Phòng Đào tạo quyết định giao ĐA/KL, công nhận tốt nghiệp; Trung tâm chỉ cung cấp danh sách.
+- Lập, sửa, **chốt & gửi**: `admin`, `staff` (cán bộ Trung tâm). Không ai sửa được dữ liệu CĐR qua danh sách – chỉ rà soát và chốt.
+- `phong_dt`, `khoa`, `teacher`, `ctsv`: chỉ xem / tải danh sách **đã chốt gửi**; bản đang lập trả 404 ở Student Service
+  (khoa / CVHT chỉ thấy SV trong phạm vi).
+- **Mở khóa** danh sách đã gửi: chỉ `admin`; API bắt buộc `ly_do` + `nguoi_duyet`, ghi `LichSuDotXet` (người, vai trò, thời
+  điểm, số đạt / tổng). Gateway ghi thêm *Nhật ký hệ thống* cho mọi POST trang quản trị.
+- Sau chốt: bản chụp (`KetQuaXetCDR`) không tính lại; danh sách đã từng chốt không xoá được.
 
 ## 5. Việc cần làm khi triển khai
 

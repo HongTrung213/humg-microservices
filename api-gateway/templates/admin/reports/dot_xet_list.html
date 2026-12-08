@@ -1,28 +1,30 @@
 {% extends "admin/base.html" %}
-{% block title %}Đợt xét chuẩn đầu ra{% endblock %}
-{% block page_title %}<i class="fas fa-clipboard-check"></i>Đợt xét chuẩn đầu ra (giao ĐA/KL, công nhận tốt nghiệp){% endblock %}
-{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Đợt xét CĐR</li>{% endblock %}
+{% block title %}Danh sách CĐR gửi Phòng Đào tạo{% endblock %}
+{% block page_title %}<i class="fas fa-clipboard-check"></i>Danh sách CĐR cung cấp cho Phòng Đào tạo{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Danh sách CĐR gửi Phòng ĐT</li>{% endblock %}
 {% block page_actions %}
 <a href="{% url 'xet_tot_nghiep' %}" class="btn btn-outline-primary"><i class="feather-search"></i> Rà soát nhanh</a>
-{% if co_quyen_xet_cdr %}<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#dotModal"><i class="feather-plus"></i> Tạo đợt xét</button>{% endif %}
+{% if co_quyen_xet_cdr %}<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#dotModal"><i class="feather-plus"></i> Lập danh sách</button>{% endif %}
 {% endblock %}
 {% block content %}
 <div class="cdr-rule d-block">
-    <strong>Quy trình:</strong> Phòng Đào tạo thông báo đợt → tạo đợt (mốc xét, ngày xét, khóa / khoa / ngành) → kiểm tra danh sách (tính trực tiếp) →
-    <b>Chốt danh sách</b>: hệ thống lưu bản chụp, sau đó <b>chỉ xem</b>. SV đã được công nhận <b>đạt tại mốc nhận ĐA/KL</b> được giữ kết quả đến khi tốt nghiệp,
-    kể cả khi đã quá 60 tháng (riêng CLC xét thêm bậc 4 ở mốc tốt nghiệp). Mở khóa đợt đã chốt chỉ dành cho Phòng Đào tạo / Quản trị, bắt buộc ghi lý do và người duyệt.
+    <strong>Phòng Đào tạo quyết định</strong> giao ĐA/KL và công nhận tốt nghiệp; <strong>Trung tâm cung cấp danh sách</strong> tình trạng chuẩn đầu ra.
+    Quy trình: Phòng ĐT đề nghị → Trung tâm lập danh sách (mốc, ngày xét, khóa / khoa / ngành) → kiểm tra (tính trực tiếp, chỉ Trung tâm thấy) →
+    <b>Chốt &amp; gửi Phòng ĐT</b>: lưu đúng bản đã gửi, sau đó <b>chỉ xem</b>; Phòng ĐT xem, tải trên hệ thống.
+    SV đủ điều kiện trong danh sách mốc nhận ĐA/KL đã gửi được giữ kết quả đến khi tốt nghiệp (CLC xét thêm bậc 4 ở mốc tốt nghiệp).
+    Mở khóa danh sách đã gửi: chỉ Quản trị hệ thống, bắt buộc lý do và người duyệt. <i>File theo mẫu phần mềm của Phòng ĐT: bổ sung khi có mẫu.</i>
 </div>
 <div class="card">
     <div class="card-header d-block">
-        <form method="get" class="cdr-filter" role="search" aria-label="Lọc đợt xét">
+        <form method="get" class="cdr-filter" role="search" aria-label="Lọc danh sách">
             <select name="loai_moc" class="form-select form-select-sm" aria-label="Mốc xét">
                 <option value="">Mọi mốc xét</option>
                 {% for c, l in moc_choices %}<option value="{{ c }}" {% if loc_moc == c %}selected{% endif %}>{{ l }}</option>{% endfor %}
             </select>
             <select name="trang_thai" class="form-select form-select-sm" aria-label="Trạng thái">
                 <option value="">Mọi trạng thái</option>
-                <option value="DANG_MO" {% if loc_trang_thai == 'DANG_MO' %}selected{% endif %}>Đang rà soát</option>
-                <option value="DA_CHOT" {% if loc_trang_thai == 'DA_CHOT' %}selected{% endif %}>Đã chốt</option>
+                {% if co_quyen_xet_cdr %}<option value="DANG_MO" {% if loc_trang_thai == 'DANG_MO' %}selected{% endif %}>Đang lập</option>{% endif %}
+                <option value="DA_CHOT" {% if loc_trang_thai == 'DA_CHOT' %}selected{% endif %}>Đã gửi Phòng ĐT</option>
             </select>
             <button class="btn btn-primary btn-sm" type="submit"><i class="feather-filter"></i> Lọc</button>
             <a href="{{ request.path }}" class="btn btn-outline-secondary btn-sm">Bỏ lọc</a>
@@ -30,7 +32,7 @@
     </div>
     <div class="card-body p-0"><div class="table-responsive">
         <table class="table table-hover mb-0 align-middle">
-            <thead><tr><th>Đợt xét</th><th>Mốc / ngày xét</th><th>Đối tượng</th><th>Trạng thái</th><th class="text-center">Đủ / tổng</th><th></th></tr></thead>
+            <thead><tr><th>Danh sách</th><th>Mốc / ngày xét</th><th>Đối tượng</th><th>Trạng thái</th><th class="text-center">Đủ / tổng</th><th></th></tr></thead>
             <tbody>
             {% for d in dots %}
             <tr>
@@ -45,14 +47,14 @@
                     {% if d.chuong_trinh %}<span class="hu-pill is-orange">{% for c, l in chuong_trinh_choices %}{% if c == d.chuong_trinh %}{{ l }}{% endif %}{% endfor %}</span>{% endif %}
                     {% if d.lop %}<span class="hu-pill is-gray">Lớp {{ d.lop }}</span>{% endif %}
                 </td>
-                <td>{% if d.trang_thai == 'DA_CHOT' %}<span class="badge-status badge-success"><i class="fas fa-lock"></i> Đã chốt</span>
+                <td>{% if d.trang_thai == 'DA_CHOT' %}<span class="badge-status badge-success"><i class="fas fa-lock"></i> Đã gửi Phòng ĐT</span>
                     <div class="small text-muted">{{ d.nguoi_chot }} · {{ d.chot_luc|date:"d/m/Y H:i" }}</div>
-                    {% else %}<span class="badge-status badge-warning">Đang rà soát</span>{% endif %}</td>
+                    {% else %}<span class="badge-status badge-warning">Đang lập</span>{% endif %}</td>
                 <td class="text-center">{% if d.trang_thai == 'DA_CHOT' %}<strong>{{ d.so_dat }}</strong> / {{ d.so_sv }}{% else %}—{% endif %}</td>
                 <td class="text-end"><a href="{% url 'dot_xet_detail' d.id %}" class="btn btn-info btn-sm" aria-label="Xem {{ d.ten }}"><i class="feather-eye"></i></a></td>
             </tr>
             {% empty %}
-            <tr><td colspan="6"><div class="empty-state"><i class="feather-clipboard"></i><strong>Chưa có đợt xét</strong>{% if co_quyen_xet_cdr %}Bấm "Tạo đợt xét" theo thông báo của Phòng Đào tạo.{% else %}Phòng Đào tạo chưa tạo đợt xét nào.{% endif %}</div></td></tr>
+            <tr><td colspan="6"><div class="empty-state"><i class="feather-clipboard"></i><strong>Chưa có danh sách</strong>{% if co_quyen_xet_cdr %}Bấm "Lập danh sách" khi Phòng Đào tạo đề nghị.{% else %}Trung tâm chưa chốt gửi danh sách nào.{% endif %}</div></td></tr>
             {% endfor %}
             </tbody>
         </table>

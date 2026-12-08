@@ -135,24 +135,29 @@ giao diện ở Gateway. Phần *Lớp bồi dưỡng* cũ vẫn giữ nguyên, 
 đợt có **MSSV = tên đăng nhập** trong danh sách đã đóng tiền; xem nhóm được xếp, so sánh lịch các nhóm, lịch tuần của mình,
 đổi nhóm khi đợt đang mở.
 
-## 4d. Đợt xét chuẩn đầu ra (giao ĐA/KL, công nhận tốt nghiệp)
+## 4d. Danh sách CĐR cung cấp cho Phòng Đào tạo (mốc ĐA/KL, tốt nghiệp)
 
-Theo trả lời khảo sát nghiệp vụ lần 1 (đã hỏi ý kiến chuyên môn), mục A1, A2, E1, E2, E3, G1, G4. Quy tắc chi tiết:
-`docs/QUY_TAC_CHUAN_DAU_RA.md` mục *Xét theo mốc*.
+**Phòng Đào tạo quyết định** giao ĐA/KL và công nhận tốt nghiệp trên hệ thống của họ; **Trung tâm chỉ cung cấp danh sách**
+tình trạng chuẩn đầu ra theo đề nghị. Quy tắc xét: `docs/QUY_TAC_CHUAN_DAU_RA.md` mục *Xét theo mốc* (khảo sát A1, A2, E1, E3).
 
-1. **Chuẩn đầu ra → Đợt xét CĐR (ĐA/KL, tốt nghiệp)** → *Tạo đợt xét*: tên, **mốc xét** (nhận ĐA/KL / công nhận tốt nghiệp),
-   **ngày xét**, khóa (vd `K69` hoặc `K69, K70`), khoa / ngành / chương trình / lớp nếu cần, căn cứ (thông báo của Phòng ĐT).
-2. Trang đợt hiện danh sách **tính trực tiếp** (nền vàng): bậc yêu cầu theo mốc (CLC: bậc 3 khi nhận ĐA/KL, bậc 4 khi tốt
-   nghiệp), hình thức đạt, số / ngày QĐ, hạn, phần bảo lưu, chứng chỉ chờ xác thực. Lọc *Đủ / Chưa đủ*, tìm SV, *Xuất Excel*.
-3. **Chốt danh sách**: lưu bản chụp (nền xanh), sau đó chỉ xem, không tính lại. SV đủ điều kiện ở đợt *nhận ĐA/KL* được
-   giữ kết quả đến khi tốt nghiệp (kể cả quá 60 tháng).
-4. **Mở khóa** (chỉ Phòng Đào tạo, Quản trị): bắt buộc lý do + người duyệt; ghi vào *Lịch sử đợt xét*.
+1. **Chuẩn đầu ra → Danh sách CĐR gửi Phòng Đào tạo** → *Lập danh sách*: tên, **mốc xét** (nhận ĐA/KL / công nhận tốt nghiệp)
+   theo đề nghị của Phòng ĐT, **ngày xét**, khóa (vd `K69` hoặc `K69, K70`), khoa / ngành / chương trình / lớp nếu cần, căn cứ.
+2. Trang danh sách **đang lập** (nền vàng, chỉ Trung tâm thấy): tính trực tiếp – bậc yêu cầu theo mốc (CLC: bậc 3 khi nhận
+   ĐA/KL, bậc 4 khi tốt nghiệp), hình thức đạt, số / ngày QĐ, hạn, phần bảo lưu, chứng chỉ chờ xác thực. Lọc *Đủ / Chưa đủ*,
+   tìm SV, *Xuất Excel* (đủ cột, dùng nội bộ).
+3. **Chốt & gửi Phòng ĐT**: lưu đúng bản đã gửi (nền xanh), sau đó chỉ xem, không tính lại. Phòng ĐT (và khoa, CVHT trong phạm
+   vi) xem, tải trên hệ thống. SV đủ điều kiện trong danh sách mốc nhận ĐA/KL đã gửi được giữ kết quả đến khi tốt nghiệp.
+4. **Mở khóa** (chỉ Quản trị hệ thống): bắt buộc lý do + người duyệt; Phòng ĐT tạm không thấy cho tới khi chốt gửi lại.
+- **Chống thiếu dữ liệu**: nếu Exam Service hoặc Certificate Service không phản hồi, trang hiện cảnh báo đỏ *Thiếu dữ liệu*,
+  nút chốt bị khóa và máy chủ từ chối chốt; *Gửi cảnh báo* (thủ công) và lệnh `send_warnings` (tự động) cũng dừng, tránh
+  gửi nhầm cho SV đã đạt nhưng bị coi là "chưa thi".
+- **File theo mẫu phần mềm của Phòng ĐT**: chưa có – bổ sung nút *Xuất theo mẫu Phòng ĐT* khi nhận được file mẫu đã nhập
+  thành công (tên cột, thứ tự, loại file, cách ghi kết quả).
 - *Rà soát nhanh điều kiện CĐR* (không lưu) có thêm ô **mốc xét** và **ngày xét**.
 - *Tiêu chí CĐR*: thêm *Bậc tại mốc nhận ĐA/KL*, *Tính kỳ kiểm tra CĐR ngoại ngữ của Trung tâm*, *Chỉ nhận chứng chỉ NN
   đánh dấu "Dùng cho CT tiên tiến"*. *Danh mục chứng chỉ*: thêm ô *Dùng cho CT tiên tiến* (đã đánh dấu sẵn 12 loại).
-- Quyền: tạo, sửa, chốt = Quản trị, Cán bộ Trung tâm, Phòng Đào tạo; mở khóa = Quản trị, Phòng Đào tạo; cán bộ khoa,
-  CVHT, CTCT-SV chỉ xem (khoa / CVHT chỉ thấy SV trong phạm vi). Cập nhật: `migrate` ở **student-service** (0010, 0011)
-  và **certificate-service** (0008, 0009).
+- Quyền: lập, sửa, chốt = Quản trị, Cán bộ Trung tâm; mở khóa = Quản trị; Phòng ĐT, khoa, CVHT, CTCT-SV chỉ xem danh sách
+  đã gửi. Cập nhật: `migrate` ở **student-service** (0010, 0011) và **certificate-service** (0008, 0009).
 
 ## 5. Sao lưu – khôi phục
 
@@ -163,7 +168,7 @@ Theo trả lời khảo sát nghiệp vụ lần 1 (đã hỏi ý kiến chuyên
 ## 6. Kiểm thử
 
 ```bash
-./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 186 kiểm thử, SQLite trong bộ nhớ
+./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 199 kiểm thử, SQLite trong bộ nhớ
 python tests/integration_test.py --admin admin:MATKHAU --sv MSSV:MATKHAU     # tích hợp trên hệ thống đang chạy
 python tests/perf_test.py --admin admin:MATKHAU --users 20 --rounds 3         # hiệu năng (p50/p95)
 ```
