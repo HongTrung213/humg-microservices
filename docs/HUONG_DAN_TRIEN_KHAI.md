@@ -95,6 +95,7 @@ Phạm vi khoa/lớp nằm trong JWT; Student Service và Report Service tự l�
 | Nhiều tệp đính kèm (kéo-thả, ≤ 20 tệp/lần, mỗi tệp ≤ 20 MB): PDF, Word, Excel, PowerPoint, ảnh, ZIP/RAR, TXT/CSV, MP3/MP4. Đổi tên hiển thị, bật / tắt "hiện nội dung PDF", xoá | Form soạn bài / văn bản | Quản trị, cán bộ Trung tâm |
 | Ảnh trong nội dung: nút Ảnh → thẻ *Tải lên*, hoặc kéo-thả / dán ảnh vào trình soạn thảo | Form soạn bài / văn bản | Quản trị, cán bộ Trung tâm |
 | Văn bản – Quy chế – Biểu mẫu: số hiệu, ngày ban hành, nhiều tệp, ẩn / hiện | CMS → Văn bản – Quy chế | Quản trị, cán bộ Trung tâm |
+| Slider đầu trang chủ sinh viên (kiểu humg.edu.vn): ảnh tràn ngang tỉ lệ 4:1 (nên 1920×480), tải ảnh lên hoặc dán URL; chữ trên ảnh gồm dòng nhỏ, tiêu đề lớn, dòng nổi bật, mô tả, nhãn, 2 nút bấm; tắt *Hiện chữ trên ảnh* khi ảnh đã có sẵn chữ (bấm cả ảnh để mở đường dẫn). Ảnh tự chuyển sau 6 giây, mờ dần, có chấm chọn ảnh | CMS → Slider | Quản trị, cán bộ Trung tâm |
 | Dữ liệu tệp trên máy chủ: dung lượng theo nguồn / loại, ổ đĩa còn trống, tệp mồ côi, bản ghi mất tệp, thùng rác (khôi phục được) | Hệ thống → Dữ liệu tệp trên máy chủ | Chỉ quản trị hệ thống |
 
 Trên cổng thông tin: bài viết hiện người đăng, ngày đăng / cập nhật, lượt xem, tệp đính kèm, **nội dung PDF xem ngay
@@ -172,7 +173,8 @@ tình trạng chuẩn đầu ra theo đề nghị. Quy tắc xét: `docs/QUY_TAC
 - **Nội dung chuẩn đầu ra** trên trang chủ và trang Tổng quan lấy theo *Quản trị > Tiêu chí CĐR* (bậc ngoại ngữ, bậc tại
   mốc ĐA/KL, có yêu cầu CNTT không, thời hạn hiệu lực) và điểm đạt (riêng từng đợt nếu Hội đồng quy định). Không còn số gõ cứng.
 - **Liên hệ** (địa chỉ, văn phòng, điện thoại, email) đặt trong `.env`: `TT_DIA_CHI`, `TT_VAN_PHONG`, `TT_DIEN_THOAI`, `TT_EMAIL`.
-- Cập nhật: không có migrate; thêm các biến `KQT_*` vào `.env` (xem `.env.example`) rồi khởi động lại api-gateway.
+- Cập nhật: thêm các biến `KQT_*` vào `.env` (xem `.env.example`); chạy `migrate` ở **cms-service** (0005: chữ trên slider)
+  rồi khởi động lại cms-service và api-gateway. Chưa có slider nào có ảnh thì trang chủ giữ khối giới thiệu nền xanh như cũ.
 
 ## 5. Sao lưu – khôi phục
 
@@ -183,7 +185,7 @@ tình trạng chuẩn đầu ra theo đề nghị. Quy tắc xét: `docs/QUY_TAC
 ## 6. Kiểm thử
 
 ```bash
-./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 216 kiểm thử, SQLite trong bộ nhớ
+./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 220 kiểm thử, SQLite trong bộ nhớ
 python tests/integration_test.py --admin admin:MATKHAU --sv MSSV:MATKHAU     # tích hợp trên hệ thống đang chạy
 python tests/perf_test.py --admin admin:MATKHAU --users 20 --rounds 3         # hiệu năng (p50/p95)
 ```

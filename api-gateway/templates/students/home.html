@@ -4,6 +4,102 @@
 {% block body_class %}student-home-page{% endblock %}
 
 {% block content %}
+{% if slider_images %}
+<!-- ====== BANNER ẢNH (kiểu humg.edu.vn): ảnh tràn ngang 4:1, chuyển mờ dần, chữ bên trái ====== -->
+<h1 class="visually-hidden">{{ ten_trung_tam }} – Cổng thông tin sinh viên</h1>
+<section class="home-banner" aria-label="Ảnh nổi bật">
+    <div id="homeBanner" class="carousel slide carousel-fade" data-bs-ride="carousel" data-bs-interval="6000" data-bs-pause="hover">
+        <div class="carousel-inner">
+            {% for s in slider_images %}
+            <div class="carousel-item{% if forloop.first %} active{% endif %}">
+                <img src="{{ s.hinh_anh }}" alt="{{ s.tieu_de }}" class="home-banner-img"{% if not forloop.first %} loading="lazy"{% endif %}>
+                {% if s.hien_chu %}
+                <span class="home-banner-fade" aria-hidden="true"></span>
+                <div class="container home-banner-inner">
+                    <div class="home-banner-content">
+                        {% if s.dong_tren %}<p class="home-banner-kicker">{{ s.dong_tren }}</p>{% endif %}
+                        <h2 class="home-banner-title">{{ s.tieu_de }}</h2>
+                        {% if s.dong_duoi %}<p class="home-banner-sub">{{ s.dong_duoi }}</p>{% endif %}
+                        {% if s.mo_ta %}<p class="home-banner-desc">{{ s.mo_ta }}</p>{% endif %}
+                        {% if s.ds_nhan %}<div class="home-banner-tags">{% for t in s.ds_nhan %}<span>{{ t }}</span>{% endfor %}</div>{% endif %}
+                        {% if s.nut_chinh and s.duong_dan or s.nut_phu and s.duong_dan_phu %}
+                        <div class="home-banner-cta">
+                            {% if s.nut_chinh and s.duong_dan %}<a href="{{ s.duong_dan }}" class="home-banner-btn">{{ s.nut_chinh }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>{% endif %}
+                            {% if s.nut_phu and s.duong_dan_phu %}<a href="{{ s.duong_dan_phu }}" class="home-banner-btn is-orange">{{ s.nut_phu }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>{% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% elif s.duong_dan %}
+                <a href="{{ s.duong_dan }}" class="stretched-link" aria-label="{{ s.tieu_de }}"></a>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% if slider_images|length > 1 %}
+        <div class="container home-banner-dots-wrap">
+            <div class="carousel-indicators home-banner-dots">
+                {% for s in slider_images %}<button type="button" data-bs-target="#homeBanner" data-bs-slide-to="{{ forloop.counter0 }}"{% if forloop.first %} class="active" aria-current="true"{% endif %} aria-label="Chuyển tới ảnh {{ forloop.counter }}"></button>{% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- ====== CHÀO SINH VIÊN + ĐỢT THI SẮP TỚI ====== -->
+<section class="home-welcome">
+    <div class="container">
+        <div class="home-welcome-card">
+            <div class="home-welcome-main">
+                {% if sv_home %}
+                <p class="home-section-kicker">Cổng thông tin sinh viên</p>
+                <h2>Chào {{ sv_home.ten_goi }}!</h2>
+                {% with c=sv_home.cdr %}
+                <div class="sd-cdr-chips">
+                    {% if c.da_mien_cdr %}
+                    <span class="sd-chip is-ok"><i class="fa-solid fa-circle-check"></i>Đã được miễn chuẩn đầu ra</span>
+                    {% else %}
+                    <span class="sd-chip {% if c.check_dat_ngoai_ngu %}is-ok{% endif %}"><i class="fa-solid {% if c.check_dat_ngoai_ngu %}fa-circle-check{% else %}fa-hourglass-half{% endif %}"></i>Ngoại ngữ: {{ c.trang_thai_nn_label|default:"Chưa có dữ liệu" }}</span>
+                    <span class="sd-chip {% if c.check_dat_tin_hoc %}is-ok{% endif %}"><i class="fa-solid {% if c.check_dat_tin_hoc %}fa-circle-check{% else %}fa-hourglass-half{% endif %}"></i>CNTT: {{ c.trang_thai_th_label|default:"Chưa có dữ liệu" }}</span>
+                    {% endif %}
+                </div>
+                {% endwith %}
+                {% else %}
+                <p class="home-section-kicker">Cổng thông tin sinh viên</p>
+                <h2>{{ ten_trung_tam }}</h2>
+                <p class="home-welcome-lead">Đăng ký lớp bồi dưỡng, xem lịch thi, tra cứu kết quả và nộp chứng chỉ để hoàn thành chuẩn đầu ra Ngoại ngữ – Tin học.</p>
+                {% endif %}
+                <div class="home-welcome-cta">
+                    {% if request.user.is_authenticated %}
+                    <a href="{% url 'students:dashboard' %}" class="btn btn-primary"><i class="fa-solid fa-gauge-high"></i> Trang của tôi</a>
+                    {% else %}
+                    <a href="{% url 'students:dang_nhap' %}" class="btn btn-primary"><i class="fa-regular fa-user"></i> Đăng nhập</a>
+                    {% endif %}
+                    <a href="{% url 'students:lich_thi' %}" class="btn btn-outline-primary"><i class="fa-regular fa-calendar-check"></i> Xem lịch thi</a>
+                </div>
+            </div>
+            <div class="home-welcome-side">
+                <div class="home-hero-card-head">
+                    <span class="hu-panel-icon is-orange"><i class="fa-regular fa-calendar"></i></span>
+                    <div><strong>Đợt thi sắp tới</strong><small>Cập nhật từ Trung tâm</small></div>
+                </div>
+                {% for dot in dot_sap_toi|slice:":3" %}
+                <div class="hu-event">
+                    <div class="hu-date"><strong>{{ dot.ngay_bat_dau|date:"d" }}</strong><span>Th{{ dot.ngay_bat_dau|date:"n" }}</span></div>
+                    <div class="hu-event-body">
+                        <span class="hu-event-title">{{ dot.ten_dot }}</span>
+                        <div class="hu-event-meta"><span><i class="fa-solid fa-tag"></i>{{ dot.loai_display }}</span>{% if dot.dang_dien_ra %}<span class="hu-pill is-green">Đang diễn ra</span>{% endif %}</div>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-muted mb-0">Chưa có đợt thi mới. Theo dõi mục Thông báo để cập nhật lịch thi.</p>
+                {% endfor %}
+                <a href="{% url 'students:lich_thi' %}" class="hu-link d-inline-block mt-2">Xem tất cả lịch thi <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+        </div>
+    </div>
+</section>
+{% else %}
 <!-- ====== HERO ====== -->
 <section class="home-hero">
     <div class="container">
@@ -37,27 +133,6 @@
                 {% endif %}
             </div>
             <div class="col-lg-6">
-                {% if slider_images %}
-                <div id="homeSlider" class="carousel slide home-slider" data-bs-ride="carousel">
-                    {% if slider_images|length > 1 %}
-                    <div class="carousel-indicators">
-                        {% for slider in slider_images %}<button type="button" data-bs-target="#homeSlider" data-bs-slide-to="{{ forloop.counter0 }}" {% if forloop.first %}class="active" aria-current="true"{% endif %} aria-label="Ảnh {{ forloop.counter }}"></button>{% endfor %}
-                    </div>
-                    {% endif %}
-                    <div class="carousel-inner">
-                        {% for slider in slider_images %}
-                        <div class="carousel-item {% if forloop.first %}active{% endif %}">
-                            <a href="{{ slider.duong_dan|default:'#' }}"><img src="{{ slider.hinh_anh }}" alt="{{ slider.tieu_de }}"></a>
-                            {% if slider.tieu_de %}<div class="home-slider-caption">{{ slider.tieu_de }}</div>{% endif %}
-                        </div>
-                        {% endfor %}
-                    </div>
-                    {% if slider_images|length > 1 %}
-                    <button class="carousel-control-prev" type="button" data-bs-target="#homeSlider" data-bs-slide="prev"><span class="carousel-control-prev-icon" aria-hidden="true"></span><span class="visually-hidden">Trước</span></button>
-                    <button class="carousel-control-next" type="button" data-bs-target="#homeSlider" data-bs-slide="next"><span class="carousel-control-next-icon" aria-hidden="true"></span><span class="visually-hidden">Sau</span></button>
-                    {% endif %}
-                </div>
-                {% else %}
                 <div class="home-hero-card">
                     <div class="home-hero-card-head">
                         <span class="hu-panel-icon is-orange"><i class="fa-regular fa-calendar"></i></span>
@@ -80,14 +155,15 @@
                     {% endfor %}
                     <a href="{% url 'students:lich_thi' %}" class="hu-link d-inline-block mt-3">Xem tất cả lịch thi <i class="fa-solid fa-arrow-right"></i></a>
                 </div>
-                {% endif %}
             </div>
         </div>
     </div>
 </section>
 
+{% endif %}
+
 <!-- ====== TRUY CẬP NHANH ====== -->
-<section class="home-quick">
+<section class="home-quick{% if slider_images %} is-flat{% endif %}">
     <div class="container">
         <div class="home-quick-grid">
             <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %} class="home-quick-item">

@@ -227,3 +227,91 @@ class TongQuanDungKqtTests(TestCase):
         self.assertContains(r, 'Đợt nội bộ')
         self.assertContains(r, 'Đạt từ 85 điểm')                         # điểm đạt riêng của đợt
         self.assertNotContains(r, 'Lấy từ hệ thống tra cứu kết quả thi')
+
+
+SLIDES = [
+    {'id': 1, 'tieu_de': 'Lớp ôn chuẩn đầu ra', 'hinh_anh': '/media/cms/anh/b1.jpg', 'duong_dan': '/danh-sach-lop/',
+     'dong_tren': 'Tuyển sinh lớp ôn luyện', 'dong_duoi': 'Khai giảng 01/2027', 'mo_ta': 'Học online buổi tối',
+     'nhan': 'Ngoại ngữ, Tin học,  ,Online', 'nut_chinh': 'Đăng ký lớp', 'nut_phu': 'Xem lịch thi',
+     'duong_dan_phu': '/lich-thi/', 'hien_chu': True, 'is_active': True},
+    {'id': 2, 'tieu_de': 'Ảnh có sẵn chữ', 'hinh_anh': '/media/cms/anh/b2.jpg', 'duong_dan': '/nop-chung-chi/',
+     'hien_chu': False, 'is_active': True},
+    {'id': 3, 'tieu_de': 'Đã tắt', 'hinh_anh': '/media/cms/anh/b3.jpg', 'is_active': False},
+]
+
+
+class BannerTrangChuTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def _home(self, sliders):
+        def par(urls, ttl=60, timeout=8):
+            return {u: (sliders if u.endswith('slider/') else []) for u in urls}
+        with mock.patch('gateway.views._cached_get_json', side_effect=gia_get), \
+                mock.patch('gateway.views.parallel_get_json', side_effect=par):
+            return self.client.get('/')
+
+    def test_banner_kieu_humg(self):
+        r = self._home(SLIDES)
+        self.assertContains(r, 'class="carousel slide carousel-fade"')
+        self.assertContains(r, 'class="home-banner-img"', count=2)              # slider đã tắt không hiện
+        self.assertContains(r, '<p class="home-banner-kicker">Tuyển sinh lớp ôn luyện</p>', html=False)
+        self.assertContains(r, '<h2 class="home-banner-title">Lớp ôn chuẩn đầu ra</h2>', html=False)
+        self.assertContains(r, '<span>Online</span>')                             # nhãn tách theo dấu phẩy, bỏ ô trống
+        self.assertContains(r, 'href="/danh-sach-lop/" class="home-banner-btn"')
+        self.assertContains(r, 'href="/lich-thi/" class="home-banner-btn is-orange"')
+        self.assertContains(r, 'href="/nop-chung-chi/" class="stretched-link" aria-label="Ảnh có sẵn chữ"')
+        self.assertContains(r, 'aria-label="Chuyển tới ảnh 2"')
+        self.assertNotContains(r, 'aria-label="Chuyển tới ảnh 3"')
+        self.assertContains(r, 'class="home-welcome"')                            # dải chào + đợt thi dưới banner
+        self.assertNotContains(r, 'class="home-hero"')
+
+    def test_chua_co_anh_thi_giu_khoi_gioi_thieu(self):
+        r = self._home([])
+        self.assertContains(r, 'class="home-hero"')
+        self.assertNotContains(r, 'home-banner')
+
+
+class QuanTriSliderTests(TestCase):
+    def setUp(self):
+        u = make_user('qtsl', 'admin')
+        u.set_password(PW)
+        u.save()
+        self.client.login(username='qtsl', password=PW)
+
+    def test_tai_anh_len_roi_luu_slider_du_truong(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        goi = []
+
+        def fake(request, method, url, data=None, files=None, params=None):
+            goi.append((method, url, data, files))
+            if url.endswith('anh-tai-len/'):
+                return resp(201, {'url': '/media/cms/anh/2026/12/b.jpg'})
+            return resp(201, {'id': 9})
+        anh = SimpleUploadedFile('b.jpg', b'\xff\xd8\xff\xe0' + b'0' * 50, content_type='image/jpeg')
+        with mock.patch('gateway.views.call_api', side_effect=fake):
+            r = self.client.post('/admin/sliders/add/', {
+                'anh': anh, 'tieu_de': 'Lớp ôn', 'dong_tren': 'Tuyển sinh', 'nhan': 'A, B', 'nut_chinh': 'Đăng ký',
+                'duong_dan': '/danh-sach-lop/', 'nut_phu': 'Lịch thi', 'duong_dan_phu': '/lich-thi/', 'thu_tu': '2',
+                'is_active': 'on', 'hien_chu': 'on'})
+        self.assertRedirects(r, '/admin/sliders/', fetch_redirect_response=False)
+        self.assertTrue(goi[0][1].endswith('anh-tai-len/'))
+        data = goi[1][2]
+        self.assertEqual((data['hinh_anh'], data['dong_tren'], data['nut_phu'], data['thu_tu'], data['hien_chu']),
+                         ('/media/cms/anh/2026/12/b.jpg', 'Tuyển sinh', 'Lịch thi', 2, True))
+
+    def test_url_anh_duoc_luu_va_bao_loi_khi_thieu_anh(self):
+        goi = []
+
+        def fake(request, method, url, data=None, files=None, params=None):
+            goi.append(data)
+            return resp(201, {'id': 9})
+        with mock.patch('gateway.views.call_api', side_effect=fake):
+            self.client.post('/admin/sliders/add/', {'tieu_de': 'X', 'hinh_anh': 'https://example.com/a.jpg'})
+            self.assertEqual(goi[-1]['hinh_anh'], 'https://example.com/a.jpg')      # trước đây URL ảnh bị bỏ qua
+            self.assertFalse(goi[-1]['hien_chu'])
+            n = len(goi)
+            r = self.client.post('/admin/sliders/add/', {'tieu_de': 'Không ảnh'})
+        self.assertEqual(len(goi), n)                                               # không gọi CMS
+        self.assertContains(r, 'Cần chọn ảnh tải lên hoặc nhập URL ảnh.')
+        self.assertContains(r, 'value="Không ảnh"')                                 # giữ lại chữ đã nhập

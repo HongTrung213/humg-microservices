@@ -3590,3 +3590,99 @@ body.humg-student .home-cdr-card h3 { color: var(--humg-muted); font-size: 13px;
 @media (max-width: 991.98px) { .home-cdr-grid { grid-template-columns: 1fr; } }
 .home-cdr-sub { color: var(--humg-muted); font-size: 12.5px; font-weight: 700; margin: 12px 0 4px; }
 .home-cdr-card ul.is-notes { color: var(--humg-muted); font-size: 13px; }
+
+/* =====================================================================
+   Trang chủ sinh viên – banner ảnh kiểu humg.edu.vn
+   ảnh tràn ngang tỉ lệ 4:1, chuyển mờ dần, lớp mờ sáng bên trái để đặt chữ, chấm điều hướng dạng viên thuốc
+   ===================================================================== */
+.home-banner { background: linear-gradient(112deg, #eef4fc, #f4f8fd 44%, #e6eefa); position: relative; }
+.home-banner .carousel-item { aspect-ratio: 4 / 1; min-height: 400px; overflow: hidden; position: relative; }
+.home-banner-img { height: 100%; inset: 0; object-fit: cover; object-position: 50% 50%; position: absolute; width: 100%; }
+.home-banner .carousel-fade .carousel-item { transition: opacity .8s ease-in-out; }
+.home-banner-fade {
+    background: linear-gradient(96deg, rgba(238, 244, 252, .97), rgba(238, 244, 252, .9) 26%, rgba(238, 244, 252, .55) 44%,
+                rgba(238, 244, 252, .12) 58%, rgba(238, 244, 252, 0) 70%);
+    inset: 0;
+    position: absolute;
+}
+.home-banner-inner { align-items: center; display: flex; height: 100%; padding-bottom: 52px; padding-top: 28px; position: relative; }
+.home-banner-content { max-width: 640px; }
+body.humg-student .home-banner-kicker { color: #ff9800; font-size: clamp(16px, 1.35vw, 25px); font-weight: 800; letter-spacing: .02em; line-height: 1.3; margin: 0 0 6px; text-transform: uppercase; }
+body.humg-student .home-banner-title { color: #0a3d91; font-size: clamp(26px, 2.4vw, 45px); font-weight: 800; letter-spacing: -.01em; line-height: 1.3; margin: 0 0 12px; text-transform: uppercase; }
+body.humg-student .home-banner-sub { color: #ff9800; font-size: clamp(15px, 1vw, 19px); font-weight: 700; margin: 0 0 6px; }
+body.humg-student .home-banner-desc { color: #0a3d91; font-size: clamp(14px, .82vw, 15.5px); font-weight: 500; margin: 0 0 14px; }
+.home-banner-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.home-banner-tags span { background: rgba(255, 255, 255, .72); border: 1px solid rgba(10, 61, 145, .12); border-radius: 999px; color: #0a3d91; font-size: 12.5px; font-weight: 600; padding: 7px 14px; }
+.home-banner-cta { display: flex; flex-wrap: wrap; gap: 12px; }
+body.humg-student a.home-banner-btn { align-items: center; background: #0a3d91; border-radius: 8px; color: #fff; display: inline-flex; font-size: 14.5px; font-weight: 600; gap: 8px; padding: 12px 22px; position: relative; z-index: 3; }
+body.humg-student a.home-banner-btn:hover { background: #082f70; color: #fff; transform: translateY(-2px); }
+body.humg-student a.home-banner-btn.is-orange { background: #ff9800; }
+body.humg-student a.home-banner-btn.is-orange:hover { background: #f08a00; }
+.home-banner-dots-wrap { bottom: 22px; left: 0; pointer-events: none; position: absolute; right: 0; z-index: 3; }
+.home-banner .carousel-indicators.home-banner-dots { justify-content: flex-start; margin: 0; pointer-events: auto; position: static; }
+.home-banner .home-banner-dots [data-bs-target] {
+    background: rgba(10, 61, 145, .28);
+    border: 0;
+    border-radius: 999px;
+    height: 10px;
+    margin: 0 9px 0 0;
+    opacity: 1;
+    text-indent: -999px;
+    transition: width .2s ease, background-color .2s ease;
+    width: 12px;
+}
+.home-banner .home-banner-dots .active { background: #ff9800; width: 28px; }
+.home-banner .stretched-link::after { z-index: 2; }
+
+/* dải chào + đợt thi sắp tới ngay dưới banner */
+.home-welcome { padding: 28px 0 0; }
+.home-welcome-card {
+    background: var(--humg-surface);
+    border: 1px solid var(--humg-border);
+    border-radius: 20px;
+    box-shadow: var(--hu-card-shadow);
+    display: grid;
+    gap: 24px;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    padding: 24px 26px;
+}
+body.humg-student .home-welcome h2 { color: var(--humg-ink); font-size: clamp(21px, 2vw, 26px); font-weight: 800; letter-spacing: -.02em; margin: 0 0 10px; }
+.home-welcome-lead { color: var(--humg-muted); margin: 0 0 4px; }
+.home-welcome-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.home-welcome-side { border-left: 1px solid var(--humg-border); padding-left: 24px; }
+.home-welcome .sd-chip { background: var(--hu-sky); border-color: rgba(10, 61, 145, .14); color: var(--hu-navy); }
+.home-welcome .sd-chip i { color: var(--hu-orange); }
+.home-welcome .sd-chip.is-ok { background: rgba(16, 185, 129, .12); border-color: rgba(16, 185, 129, .35); color: #047857; }
+.home-welcome .sd-chip.is-ok i { color: #059669; }
+.home-quick.is-flat { margin-top: 20px; }
+
+html[data-theme="dark"] .home-banner { background: #0f1c2e; }
+html[data-theme="dark"] .home-banner-fade {
+    background: linear-gradient(96deg, rgba(12, 24, 40, .95), rgba(12, 24, 40, .86) 28%, rgba(12, 24, 40, .5) 46%,
+                rgba(12, 24, 40, .1) 60%, rgba(12, 24, 40, 0) 72%);
+}
+html[data-theme="dark"] body.humg-student .home-banner-title,
+html[data-theme="dark"] body.humg-student .home-banner-desc { color: #e8f1ff; }
+html[data-theme="dark"] .home-banner-tags span { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .2); color: #e8f1ff; }
+html[data-theme="dark"] .home-banner .home-banner-dots [data-bs-target] { background: rgba(255, 255, 255, .35); }
+html[data-theme="dark"] .home-banner .home-banner-dots .active { background: #ff9800; }
+html[data-theme="dark"] .home-welcome .sd-chip { color: #cfe3ff; }
+html[data-theme="dark"] .home-welcome .sd-chip.is-ok { color: #6ee7b7; }
+
+@media (prefers-reduced-motion: reduce) {
+    .home-banner .carousel-fade .carousel-item { transition: none; }
+}
+@media (max-width: 991.98px) {
+    .home-welcome-card { grid-template-columns: 1fr; }
+    .home-welcome-side { border-left: 0; border-top: 1px solid var(--humg-border); padding: 18px 0 0; }
+}
+@media (max-width: 767.98px) {
+    /* điện thoại: ảnh cao hơn, giữ phần chủ thể bên phải; lớp mờ phủ từ trên xuống để chữ dễ đọc */
+    .home-banner .carousel-item { aspect-ratio: auto; min-height: 420px; }
+    .home-banner-img { object-position: 72% 50%; }
+    .home-banner-fade { background: linear-gradient(180deg, rgba(238, 244, 252, .96) 0%, rgba(238, 244, 252, .88) 52%, rgba(238, 244, 252, .35) 78%, rgba(238, 244, 252, .1) 100%); }
+    html[data-theme="dark"] .home-banner-fade { background: linear-gradient(180deg, rgba(12, 24, 40, .95) 0%, rgba(12, 24, 40, .85) 55%, rgba(12, 24, 40, .3) 100%); }
+    .home-banner-inner { align-items: flex-start; padding-top: 26px; }
+    body.humg-student a.home-banner-btn { font-size: 14px; padding: 10px 16px; }
+    .home-welcome-card { padding: 20px 18px; }
+}

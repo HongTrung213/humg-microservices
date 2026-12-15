@@ -351,3 +351,27 @@ class TepThamChieuTests(_MediaTam):
         self.c.credentials(HTTP_AUTHORIZATION=bearer('service'))
         d = self.c.get('/api/he-thong/tep-tham-chieu/').json()
         self.assertEqual([x['nguon'] for x in d['tep']], ['cms.TepDinhKem.file'])
+
+
+class SliderChuTrenAnhTests(TestCase):
+    """Slider kiểu humg.edu.vn: ảnh /media/... tải lên qua Gateway + các dòng chữ, nút bấm trên ảnh."""
+
+    def test_tao_slider_day_du_va_anh_duong_dan_tuong_doi(self):
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=bearer('staff'))
+        r = c.post('/api/slider/', {
+            'tieu_de': 'Lớp ôn chuẩn đầu ra', 'hinh_anh': '/media/cms/anh/2026/12/banner.jpg', 'duong_dan': '/danh-sach-lop/',
+            'dong_tren': 'Tuyển sinh', 'dong_duoi': 'Khai giảng 01/2027', 'mo_ta': 'Học online buổi tối',
+            'nhan': 'Ngoại ngữ, Tin học', 'nut_chinh': 'Đăng ký', 'nut_phu': 'Lịch thi', 'duong_dan_phu': '/lich-thi/',
+            'hien_chu': False, 'thu_tu': 1, 'is_active': True}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        d = c.get(f"/api/slider/{r.json()['id']}/").json()
+        self.assertEqual(d['hinh_anh'], '/media/cms/anh/2026/12/banner.jpg')
+        self.assertEqual((d['dong_tren'], d['nut_phu'], d['duong_dan_phu'], d['hien_chu']),
+                         ('Tuyển sinh', 'Lịch thi', '/lich-thi/', False))
+
+    def test_slider_cu_mac_dinh_hien_chu(self):
+        from .models import Slider
+        s = Slider.objects.create(tieu_de='Banner cũ', hinh_anh='https://example.com/a.jpg')
+        self.assertTrue(s.hien_chu)
+        self.assertEqual(s.dong_tren, '')

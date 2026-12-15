@@ -255,9 +255,20 @@ class LuotChiaSe(models.Model):
 # SLIDER
 # ============================================
 class Slider(models.Model):
-    tieu_de = models.CharField(max_length=100)
-    hinh_anh = models.URLField(blank=True)
+    """Ảnh banner đầu trang chủ sinh viên (kiểu humg.edu.vn): ảnh tràn ngang 4:1, chữ đặt bên trái."""
+    tieu_de = models.CharField('Tiêu đề lớn', max_length=100)
+    # URL tuyệt đối hoặc đường dẫn /media/... của ảnh tải lên qua Gateway (nên 1920×480, tỉ lệ 4:1)
+    hinh_anh = models.CharField(max_length=300, blank=True, default='')
     duong_dan = models.CharField(max_length=200, blank=True)
+    dong_tren = models.CharField('Dòng nhỏ phía trên tiêu đề', max_length=80, blank=True, default='')
+    dong_duoi = models.CharField('Dòng nổi bật dưới tiêu đề', max_length=120, blank=True, default='')
+    mo_ta = models.CharField('Mô tả ngắn', max_length=200, blank=True, default='')
+    nhan = models.CharField('Nhãn (cách nhau bởi dấu phẩy)', max_length=200, blank=True, default='')
+    nut_chinh = models.CharField('Chữ trên nút chính (mở Đường dẫn)', max_length=40, blank=True, default='')
+    nut_phu = models.CharField('Chữ trên nút phụ', max_length=40, blank=True, default='')
+    duong_dan_phu = models.CharField('Đường dẫn nút phụ', max_length=200, blank=True, default='')
+    hien_chu = models.BooleanField('Hiện chữ trên ảnh', default=True,
+                                   help_text='Tắt khi ảnh đã có sẵn chữ: cả ảnh bấm được, mở Đường dẫn.')
     thu_tu = models.IntegerField(default=0)
     is_active = models.BooleanField(default=True, verbose_name='Kích hoạt')
 

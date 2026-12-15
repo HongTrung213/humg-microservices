@@ -1532,44 +1532,72 @@ def slider_list(request):
     sliders = resp.json() if resp and resp.status_code == 200 else []
     return render(request, 'admin/cms/slider_list.html', {'sliders': sliders})
 
+SLIDER_TRUONG_CHU = ('dong_tren', 'dong_duoi', 'mo_ta', 'nhan', 'nut_chinh', 'nut_phu', 'duong_dan_phu')
+
+
+def _du_lieu_slider(request):
+    """Dữ liệu slider từ form; ảnh tải lên (nếu có) lưu qua kho ảnh của CMS rồi lấy đường dẫn /media/...
+    Trả (data, lỗi)."""
+    P = request.POST
+    try:
+        thu_tu = int(P.get('thu_tu') or P.get('order') or 0)
+    except ValueError:
+        thu_tu = 0
+    data = {
+        'tieu_de': (P.get('tieu_de') or P.get('title') or '').strip(),
+        'hinh_anh': (P.get('hinh_anh') or '').strip(),
+        'duong_dan': (P.get('duong_dan') or P.get('link_url') or '').strip(),
+        'thu_tu': thu_tu,
+        'is_active': P.get('is_active') == 'on',
+        'hien_chu': P.get('hien_chu') == 'on',
+    }
+    data.update({k: (P.get(k) or '').strip() for k in SLIDER_TRUONG_CHU})
+    f = request.FILES.get('anh') or request.FILES.get('image')
+    if f:
+        resp = call_api(request, 'POST', CMS_SERVICE + 'anh-tai-len/',
+                        files={'upload': (f.name, f, f.content_type or 'image/jpeg')})
+        if resp is None or resp.status_code != 201:
+            loi = 'Tải ảnh thất bại.'
+            try:
+                d = resp.json() if resp is not None else {}
+                loi = ' '.join(str(v[0] if isinstance(v, list) else v) for v in d.values()) or loi
+            except Exception:
+                pass
+            return data, loi
+        data['hinh_anh'] = (resp.json() or {}).get('url') or data['hinh_anh']
+    if not data['hinh_anh']:
+        return data, 'Cần chọn ảnh tải lên hoặc nhập URL ảnh.'
+    return data, None
+
+
 @admin_required
 def slider_create(request):
+    data = {}
     if request.method == 'POST':
-        data = {
-            'tieu_de': request.POST.get('title') or request.POST.get('tieu_de') or '',
-            'duong_dan': request.POST.get('link_url') or request.POST.get('duong_dan') or '',
-            'thu_tu': int(request.POST.get('order') or request.POST.get('thu_tu') or 0),
-            'is_active': request.POST.get('is_active') == 'on',
-        }
-        files = None
-        if 'image' in request.FILES:
-            files = {'image': request.FILES['image']}
-        resp = call_api(request, 'POST', CMS_SERVICE + 'slider/', data=data, files=files)
-        if resp and resp.status_code == 201:
-            messages.success(request, 'Thêm slider thành công!')
-            return redirect('slider_list')
+        data, loi = _du_lieu_slider(request)
+        if loi:
+            messages.error(request, loi)
         else:
+            resp = call_api(request, 'POST', CMS_SERVICE + 'slider/', data=data)
+            if resp and resp.status_code == 201:
+                messages.success(request, 'Thêm slider thành công!')
+                return redirect('slider_list')
             messages.error(request, 'Thêm thất bại!')
-    return render(request, 'admin/cms/slider_form.html', {'instance': None})
+    return render(request, 'admin/cms/slider_form.html', {'instance': data or None})
+
 
 @admin_required
 def slider_edit(request, pk):
     if request.method == 'POST':
-        data = {
-            'tieu_de': request.POST.get('title') or request.POST.get('tieu_de') or '',
-            'duong_dan': request.POST.get('link_url') or request.POST.get('duong_dan') or '',
-            'thu_tu': int(request.POST.get('order') or request.POST.get('thu_tu') or 0),
-            'is_active': request.POST.get('is_active') == 'on',
-        }
-        files = None
-        if 'image' in request.FILES:
-            files = {'image': request.FILES['image']}
-        resp = call_api(request, 'PUT', CMS_SERVICE + f'slider/{pk}/', data=data, files=files)
+        data, loi = _du_lieu_slider(request)
+        if loi:
+            messages.error(request, loi)
+            return render(request, 'admin/cms/slider_form.html', {'instance': dict(data, id=pk)})
+        resp = call_api(request, 'PUT', CMS_SERVICE + f'slider/{pk}/', data=data)
         if resp and resp.status_code == 200:
             messages.success(request, 'Cập nhật thành công!')
             return redirect('slider_list')
-        else:
-            messages.error(request, 'Cập nhật thất bại!')
+        messages.error(request, 'Cập nhật thất bại!')
     resp = call_api(request, 'GET', CMS_SERVICE + f'slider/{pk}/')
     instance = resp.json() if resp and resp.status_code == 200 else None
     return render(request, 'admin/cms/slider_form.html', {'instance': instance})
@@ -1927,6 +1955,9 @@ def home(request):
         return v if isinstance(v, list) else []
 
     sliders = [x for x in _lst(results.get(urls[0])) if x.get('is_active', True)]
+    for x in sliders:
+        x['ds_nhan'] = [t.strip() for t in (x.get('nhan') or '').split(',') if t.strip()][:4]
+        x.setdefault('hien_chu', True)
     quick_links = [x for x in _lst(results.get(urls[1])) if x.get('is_active', True)]
     latest_posts = _lst(results.get(urls[2]))
     categories = _lst(results.get(urls[3]))
