@@ -20,11 +20,21 @@
                     {% endif %}
                     <a href="{% url 'students:lich_thi' %}" class="btn home-btn-ghost"><i class="fa-regular fa-calendar-check"></i> Xem lịch thi</a>
                 </div>
-                <ul class="home-hero-points">
-                    <li><i class="fa-solid fa-check"></i>TĐNN: đạt từ 50 điểm</li>
-                    <li><i class="fa-solid fa-check"></i>CĐR Ngoại ngữ: từ 90 điểm</li>
-                    <li><i class="fa-solid fa-check"></i>CĐR CNTT: từ 50 điểm</li>
-                </ul>
+                {% if sv_home %}
+                {% with c=sv_home.cdr %}
+                <div class="home-me">
+                    <p class="home-me-title">Chào {{ sv_home.ten_goi }}, chuẩn đầu ra của bạn:</p>
+                    <div class="sd-cdr-chips">
+                        {% if c.da_mien_cdr %}
+                        <span class="sd-chip is-ok"><i class="fa-solid fa-circle-check"></i>Đã được miễn chuẩn đầu ra</span>
+                        {% else %}
+                        <span class="sd-chip {% if c.check_dat_ngoai_ngu %}is-ok{% endif %}"><i class="fa-solid {% if c.check_dat_ngoai_ngu %}fa-circle-check{% else %}fa-hourglass-half{% endif %}"></i>Ngoại ngữ: {{ c.trang_thai_nn_label|default:"Chưa có dữ liệu" }}</span>
+                        <span class="sd-chip {% if c.check_dat_tin_hoc %}is-ok{% endif %}"><i class="fa-solid {% if c.check_dat_tin_hoc %}fa-circle-check{% else %}fa-hourglass-half{% endif %}"></i>CNTT: {{ c.trang_thai_th_label|default:"Chưa có dữ liệu" }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endwith %}
+                {% endif %}
             </div>
             <div class="col-lg-6">
                 {% if slider_images %}
@@ -80,9 +90,9 @@
 <section class="home-quick">
     <div class="container">
         <div class="home-quick-grid">
-            <a href="{% url 'students:tra_cuu' %}" class="home-quick-item">
+            <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %} class="home-quick-item">
                 <span class="home-quick-ic"><i class="fa-solid fa-magnifying-glass"></i></span>
-                <span><strong>Tra cứu kết quả</strong><small>Điểm thi, tiến độ chuẩn đầu ra</small></span>
+                <span><strong>Tra cứu kết quả{% if tra_cuu_ngoai %} <i class="fa-solid fa-arrow-up-right-from-square home-ext" aria-hidden="true"></i>{% endif %}</strong><small>{% if tra_cuu_ngoai %}Lịch thi, điểm thi trên trang kqt{% else %}Điểm thi, tiến độ chuẩn đầu ra{% endif %}</small></span>
             </a>
             <a href="{% url 'students:lich_thi' %}" class="home-quick-item">
                 <span class="home-quick-ic is-orange"><i class="fa-regular fa-calendar-check"></i></span>
@@ -109,6 +119,59 @@
 </section>
 
 <div class="container home-body">
+    <!-- ====== CHUẨN ĐẦU RA CẦN ĐẠT (theo Tiêu chí CĐR đang áp dụng) ====== -->
+    {% if quy_dinh %}
+    <section class="home-section" aria-labelledby="cdr-title">
+        <div class="home-section-head">
+            <div><p class="home-section-kicker">Chuẩn đầu ra</p><h2 id="cdr-title">Sinh viên cần đạt</h2></div>
+            {% if sv_home %}<a href="{% url 'students:dashboard' %}" class="hu-link">Xem tình trạng của bạn <i class="fa-solid fa-arrow-right"></i></a>{% endif %}
+        </div>
+        <div class="home-cdr-grid">
+            <article class="home-cdr-card">
+                <span class="home-cdr-ic"><i class="fa-solid fa-language"></i></span>
+                <h3>Chuẩn đầu ra Ngoại ngữ</h3>
+                <p class="home-cdr-big">Bậc {{ quy_dinh.bac_nn }}<small>/6</small></p>
+                <ul>
+                    <li>Thi CĐR Ngoại ngữ đạt từ <strong>{{ quy_dinh.diem_dat_nn }}/100</strong> điểm</li>
+                    <li>hoặc nộp chứng chỉ ngoại ngữ bậc {{ quy_dinh.bac_nn }}/6 tương đương</li>
+                </ul>
+                {% if quy_dinh.bac_rieng %}
+                <p class="home-cdr-sub">Riêng một số chương trình, ngành:</p>
+                <ul class="is-notes">
+                    {% for r in quy_dinh.bac_rieng %}<li>{{ r.ten }}{% if not r.ten_co_bac %}: bậc {{ r.bac }}/6{% endif %}{% if r.bac_dakl %} (bậc {{ r.bac_dakl }}/6 khi nhận ĐA/KL){% endif %}</li>{% endfor %}
+                </ul>
+                {% endif %}
+            </article>
+            <article class="home-cdr-card">
+                <span class="home-cdr-ic is-green"><i class="fa-solid fa-laptop-code"></i></span>
+                <h3>Chuẩn đầu ra CNTT</h3>
+                {% if quy_dinh.yeu_cau_th %}
+                <p class="home-cdr-big">Từ {{ quy_dinh.diem_dat_th }}<small>/100 điểm</small></p>
+                <ul>
+                    <li>Thi CĐR CNTT đạt từ <strong>{{ quy_dinh.diem_dat_th }}/100</strong> điểm</li>
+                    <li>hoặc nộp chứng chỉ ứng dụng CNTT cơ bản tương đương</li>
+                    {% if quy_dinh.khong_yeu_cau_th %}<li class="is-note">Không yêu cầu với: {{ quy_dinh.khong_yeu_cau_th|join:", " }}</li>{% endif %}
+                </ul>
+                {% else %}
+                <p class="home-cdr-big">Không yêu cầu</p>
+                <ul><li>Tiêu chí chung hiện không yêu cầu chuẩn CNTT</li></ul>
+                {% endif %}
+            </article>
+            <article class="home-cdr-card">
+                <span class="home-cdr-ic is-orange"><i class="fa-solid fa-user-graduate"></i></span>
+                <h3>Trình độ ngoại ngữ (TĐNN)</h3>
+                <p class="home-cdr-big">Từ {{ quy_dinh.diem_dat_tdnn }}<small>/100 điểm</small></p>
+                <ul>
+                    <li>Kiểm tra trình độ đầu vào đạt từ <strong>{{ quy_dinh.diem_dat_tdnn }}/100</strong> điểm</li>
+                    <li>để đủ điều kiện học tiếng Anh chính khóa</li>
+                </ul>
+            </article>
+        </div>
+        <p class="home-cdr-foot"><i class="fa-regular fa-clock"></i>Kết quả thi và chứng chỉ có hiệu lực {% if quy_dinh.hieu_luc_thang %}{{ quy_dinh.hieu_luc_thang }}{% else %}{{ quy_dinh.hieu_luc_khac_nhau|join:"–" }}{% endif %} tháng.
+            <a href="{% url 'students:quy_che_list' %}">Xem quy định chuẩn đầu ra <i class="fa-solid fa-arrow-right"></i></a></p>
+    </section>
+    {% endif %}
+
     <!-- ====== TIN TIÊU ĐIỂM + ĐỢT THI ====== -->
     {% if latest_posts %}
     <section class="home-section">
@@ -206,10 +269,11 @@
     <section class="home-help">
         <div>
             <h2>Cần hỗ trợ về chuẩn đầu ra?</h2>
-            <p>Liên hệ {{ ten_trung_tam }}: tầng 4, nhà C (5 tầng), Khu A, Trường Đại học Mỏ – Địa chất.</p>
+            <p>Liên hệ {{ ten_trung_tam }}: {{ tt_van_phong }}.</p>
         </div>
         <div class="home-help-actions">
-            <a href="tel:0342453637" class="btn home-btn-primary"><i class="fa-solid fa-phone"></i> 034.245.3637</a>
+            <a href="tel:{{ tt_dien_thoai_so }}" class="btn home-btn-primary"><i class="fa-solid fa-phone"></i> {{ tt_dien_thoai }}</a>
+            {% if request.user.is_authenticated and not la_can_bo %}<a href="{% url 'students:yeu_cau_ho_tro' %}" class="btn home-btn-ghost"><i class="fa-regular fa-life-ring"></i> Gửi yêu cầu hỗ trợ</a>{% endif %}
             <a href="{% url 'students:quy_che_list' %}" class="btn home-btn-ghost"><i class="fa-regular fa-file-lines"></i> Quy chế &amp; văn bản</a>
         </div>
     </section>

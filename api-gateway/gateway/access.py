@@ -57,6 +57,14 @@ backoffice_required = _guard(CAN_BO, 'Chỉ cán bộ được truy cập trang 
 teacher_required = backoffice_required
 
 
+def _url_tra_cuu():
+    from django.urls import NoReverseMatch, reverse
+    try:
+        return reverse('students:tra_cuu')
+    except NoReverseMatch:
+        return '#'
+
+
 def context(request):
     """Context processor: biến vai trò cho template (ẩn/hiện menu, nút)."""
     role = vai_tro(getattr(request, 'user', None))
@@ -66,6 +74,16 @@ def context(request):
         'ten_trung_tam': settings.TEN_TRUNG_TAM,
         'ten_tieng_anh': settings.TEN_TIENG_ANH,
         'ten_viet_tat': settings.TEN_VIET_TAT,
+        'tt_dia_chi': getattr(settings, 'TT_DIA_CHI', ''),
+        'tt_van_phong': getattr(settings, 'TT_VAN_PHONG', ''),
+        'tt_dien_thoai': getattr(settings, 'TT_DIEN_THOAI', ''),
+        'tt_dien_thoai_so': ''.join(c for c in getattr(settings, 'TT_DIEN_THOAI', '') if c.isdigit()),
+        'tt_email': getattr(settings, 'TT_EMAIL', ''),
+        'kqt_url': getattr(settings, 'KQT_URL', ''),
+        # Sinh viên / khách tra cứu kết quả trên kqt; cán bộ dùng trang tra cứu nội bộ (tra được mọi MSSV)
+        'tra_cuu_ngoai': bool(getattr(settings, 'KQT_URL', '')) and role not in CAN_BO,
+        'tra_cuu_url': (getattr(settings, 'KQT_URL', '') if getattr(settings, 'KQT_URL', '') and role not in CAN_BO
+                        else _url_tra_cuu()),
         'vai_tro': role,
         'ten_vai_tro': TEN_VAI_TRO.get(role, ''),
         'la_quan_tri': role in QUAN_TRI,

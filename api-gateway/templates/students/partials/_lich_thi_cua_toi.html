@@ -21,7 +21,7 @@
         {% if lich.ngay_thi or lich.phong_thi %}
         <div class="hu-event-meta">
             {% if lich.ngay_thi %}<span><i class="fa-regular fa-calendar"></i>Ngày thi: <strong>{{ lich.ngay_thi }}</strong></span>{% endif %}
-            {% if lich.ca_thi %}<span><i class="fa-regular fa-clock"></i><strong>{{ lich.ca_thi }}</strong></span>{% endif %}
+            {% if lich.ca_thi or lich.gio_thi %}<span><i class="fa-regular fa-clock"></i><strong>{{ lich.ca_thi|default:"" }}</strong>{% if lich.gio_thi %} ({{ lich.gio_thi }}){% endif %}</span>{% endif %}
             {% if lich.phong_thi %}<span><i class="fa-solid fa-location-dot"></i>Phòng <strong>{{ lich.phong_thi }}</strong></span>{% endif %}
             {% if lich.sbd %}<span><i class="fa-solid fa-hashtag"></i>SBD <strong>{{ lich.sbd }}</strong></span>{% endif %}
         </div>
@@ -33,6 +33,7 @@
             {% if lich.phong_thi_2 %}<span><i class="fa-solid fa-location-dot"></i>Phòng <strong>{{ lich.phong_thi_2 }}</strong></span>{% endif %}
         </div>
         {% endif %}
+        {% if lich.bao_luu %}<div class="hu-event-meta"><span><i class="fa-solid fa-box-archive"></i>Bảo lưu: <strong>{{ lich.bao_luu }}</strong>{% if lich.phan_bao_luu %} · {{ lich.phan_bao_luu }}{% endif %}</span></div>{% endif %}
         {% if lich.ghi_chu %}<div class="sd-note"><i class="fa-solid fa-circle-info"></i>{{ lich.ghi_chu }}</div>{% endif %}
     </div>
 </div>

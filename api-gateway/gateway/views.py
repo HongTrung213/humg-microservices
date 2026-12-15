@@ -206,6 +206,7 @@ def _auth_headers(request):
 from .access import (admin_required, backoffice_required, superadmin_required, teacher_required,  # noqa: E402
                      vai_tro, QUAN_TRI, CAN_BO)
 from .audit import ghi_nhat_ky  # noqa: E402
+from . import kqt as kqt_api  # noqa: E402
 
 
 # ----- CẤU HÌNH SERVICE URLs (DÙNG BIẾN MÔI TRƯỜNG) -----
@@ -1864,6 +1865,51 @@ def group_edit(request, pk):
 # VIEWS CHO PORTAL (students/)
 # ================================================================
 
+# Tiêu chí mặc định khi chưa cấu hình (khớp DEFAULT_TIEU_CHI của student-service)
+TIEU_CHI_MAC_DINH = {'ten': 'Mặc định', 'bac_ngoai_ngu': 3, 'yeu_cau_tin_hoc': True, 'hieu_luc_thang': 60}
+
+
+def quy_dinh_cdr(ttl=300):
+    """Tóm tắt chuẩn đầu ra theo cấu hình: tiêu chí CĐR đang áp dụng (Quản trị > Tiêu chí CĐR) + điểm đạt."""
+    tcs = _cached_get_json(STUDENT_SERVICE + 'tieu-chi/', ttl=ttl) or []
+    if isinstance(tcs, dict):
+        tcs = tcs.get('results', [])
+    tcs = [t for t in tcs if isinstance(t, dict) and t.get('is_active', True)] or [TIEU_CHI_MAC_DINH]
+    # tiêu chí chung = không giới hạn ngành / loại ngành / chương trình; không có thì lấy tiêu chí bậc thấp nhất
+    chung = next((t for t in tcs if not (t.get('nganh') or t.get('loai_nganh') or t.get('chuong_trinh'))), None) \
+        or min(tcs, key=lambda t: t.get('bac_ngoai_ngu') or 3)
+    bac = chung.get('bac_ngoai_ngu') or 3
+    rieng = []
+    for t in tcs:
+        if t is chung:
+            continue
+        b, b_dakl = t.get('bac_ngoai_ngu') or 3, t.get('bac_ngoai_ngu_moc_dakl')
+        if b != bac or (b_dakl and b_dakl != b):
+            ten = t.get('ten') or t.get('ten_nganh') or ''
+            rieng.append({'ten': ten, 'bac': b, 'ten_co_bac': 'bậc' in ten.lower(),
+                          'bac_dakl': b_dakl if b_dakl and b_dakl != b else None})
+    hieu_luc = sorted({t.get('hieu_luc_thang') or 60 for t in tcs})
+    return {
+        'bac_nn': bac,
+        'bac_rieng': rieng,
+        'yeu_cau_th': chung.get('yeu_cau_tin_hoc', True),
+        'khong_yeu_cau_th': [t.get('ten') for t in tcs if not t.get('yeu_cau_tin_hoc', True) and t is not chung],
+        'hieu_luc_thang': hieu_luc[0] if len(hieu_luc) == 1 else None,
+        'hieu_luc_khac_nhau': hieu_luc if len(hieu_luc) > 1 else [],
+        'diem_dat_nn': DIEM_DAT['CDR_NGOAI_NGU'],
+        'diem_dat_th': DIEM_DAT['CDR_TIN_HOC'],
+        'diem_dat_tdnn': DIEM_DAT['TA_DAU_VAO'],
+    }
+
+
+def _sinh_vien_theo_username(username, ttl=120):
+    data = _cached_get_json(STUDENT_SERVICE + f'sinhvien/?ma_sv={username}', ttl=ttl)
+    if isinstance(data, dict):
+        data = data.get('results', [])
+    data = [sv for sv in (data or []) if str(sv.get('ma_sv')) == str(username)] or (data or [])[:1]
+    return data[0] if data else None
+
+
 def home(request):
     """Trang chu portal - parallel + cache."""
     urls = [
@@ -1920,7 +1966,19 @@ def home(request):
                 'posts': cat_results.get(url) or [],
             })
 
+    # Sinh viên đã đăng nhập: chào tên + tình trạng chuẩn đầu ra của chính mình
+    sv_home = None
+    if request.user.is_authenticated and vai_tro(request.user) not in CAN_BO:
+        sv = _sinh_vien_theo_username(request.user.username)
+        if sv and sv.get('id'):
+            url_cdr = STUDENT_SERVICE + f"sinhvien/{sv['id']}/cdr-status/"
+            cdr = parallel_api_get(request, [url_cdr], ttl=60).get(url_cdr) or {}
+            ten = (sv.get('ho_ten') or '').split()
+            sv_home = {'ten_goi': ten[-1] if ten else request.user.username, 'cdr': cdr}
+
     context = {
+        'quy_dinh': quy_dinh_cdr(),
+        'sv_home': sv_home,
         'slider_posts': sliders,
         'slider_images': [x for x in sliders if x.get('hinh_anh')],
         'quick_links': quick_links,
@@ -2080,10 +2138,19 @@ def student_dashboard(request):
     today = dt.now().date()
     for item in lich_su_thi:
         item['co_ket_qua'] = item.get('diem_tong') is not None or bool(item.get('xep_loai'))
-    # Lịch thi của tôi: sắp thi + vừa thi (chờ kết quả), lấy từ các đợt thi admin đã import
-    lich_thi_sap_toi = lich_thi_cua_sinh_vien(lich_su_thi, dot_map, today)
-    ket_qua_thi = [x for x in lich_su_thi if x.get('co_ket_qua')]
-    ket_qua_thi.sort(key=lambda x: x.get('dot_thi') or 0, reverse=True)
+        dot = dot_map.get(item.get('dot_thi')) or {}
+        item['diem_dat'] = dot.get('diem_dat') if dot.get('diem_dat') is not None else DIEM_DAT.get(item.get('mon_thi'))
+    # Lịch thi + kết quả: lấy từ kqt.cfi.humg.edu.vn khi đã kết nối; chưa kết nối / kqt lỗi -> dữ liệu nhập trên phần mềm
+    du_lieu_kqt = kqt_api.lay_cua_sinh_vien(sinh_vien.get('ma_sv') or username)
+    if du_lieu_kqt is not None:
+        lich_thi_sap_toi = lich_thi_cua_sinh_vien(du_lieu_kqt['lich_thi'], {}, today)
+        ket_qua_thi = du_lieu_kqt['ket_qua']
+        for item in ket_qua_thi:
+            item['diem_dat'] = DIEM_DAT.get(item.get('mon_thi'))
+    else:
+        lich_thi_sap_toi = lich_thi_cua_sinh_vien(lich_su_thi, dot_map, today)
+        ket_qua_thi = [x for x in lich_su_thi if x.get('co_ket_qua')]
+        ket_qua_thi.sort(key=lambda x: x.get('dot_thi') or 0, reverse=True)
 
     lop_dang_hoc = [dk for dk in dang_ky_lop if dk.get('trang_thai') in ('DA_DUYET', 'APPROVED')]
     lop_cho_duyet = [dk for dk in dang_ky_lop if dk.get('trang_thai') in ('PENDING', 'CHO_DUYET', 'CHO')]
@@ -2109,6 +2176,9 @@ def student_dashboard(request):
         'da_mien_cdr': cdr.get('da_mien_cdr', False),
         'bac_yeu_cau_nn': cdr.get('bac_yeu_cau_ngoai_ngu') or 3,
         'cdr': cdr,
+        'nguon_kqt': du_lieu_kqt is not None,
+        'diem_dat_nn': DIEM_DAT['CDR_NGOAI_NGU'],
+        'diem_dat_th': DIEM_DAT['CDR_TIN_HOC'],
         'canh_bao_sv': canh_bao_sv,
         'tu_van_sv': tu_van_sv,
         'yeu_cau_dang_mo': [y for y in yeu_cau_sv if y.get('trang_thai') in ('MOI', 'DANG_XU_LY', 'DA_TRA_LOI')],
@@ -2117,8 +2187,18 @@ def student_dashboard(request):
     return render(request, 'students/dashboard.html', context)
 
 
-@login_required
 def tra_cuu(request):
+    """Sinh viên và khách tra cứu trên kqt.cfi.humg.edu.vn; cán bộ tra cứu nội bộ (mọi MSSV trong phạm vi)."""
+    url_kqt = kqt_api.trang_tra_cuu()
+    if url_kqt and vai_tro(request.user) not in CAN_BO:
+        return redirect(url_kqt)
+    if not request.user.is_authenticated:
+        from django.contrib.auth.views import redirect_to_login
+        return redirect_to_login(request.get_full_path())
+    return _tra_cuu_noi_bo(request)
+
+
+def _tra_cuu_noi_bo(request):
     MON_THI = TEN_MON
     LOAI_CC = {'NGOAI_NGU': 'Ngoại ngữ', 'TIN_HOC': 'Tin học'}
     mssv = (request.GET.get('mssv') or '').strip()
@@ -2227,6 +2307,7 @@ def tra_cuu(request):
         'query_mssv': mssv,
         'thong_bao': thong_bao,
         'la_admin': la_admin,
+        'quy_dinh': quy_dinh_cdr() if sinh_vien else None,     # ghi chú điểm đạt chỉ hiện cùng bảng CĐR
     }
     return render(request, 'students/tra_cuu.html', context)
 
@@ -2258,7 +2339,10 @@ def lich_thi(request):
     dot_map = {d.get('id'): d for d in dots}
 
     lich_cua_toi = []
-    if request.user.is_authenticated:
+    du_lieu_kqt = kqt_api.lay_cua_sinh_vien(request.user.username) if request.user.is_authenticated else None
+    if du_lieu_kqt is not None:
+        lich_cua_toi = lich_thi_cua_sinh_vien(du_lieu_kqt['lich_thi'], {}, today)
+    elif request.user.is_authenticated:
         sv_data = _cached_get_json(STUDENT_SERVICE + f'sinhvien/?ma_sv={request.user.username}', ttl=120)
         if isinstance(sv_data, dict):
             sv_data = sv_data.get('results', [])
@@ -2272,6 +2356,7 @@ def lich_thi(request):
         'dot_sap_toi': sap_toi,
         'dot_da_qua': da_qua[:6],
         'lich_cua_toi': lich_cua_toi,
+        'nguon_kqt': du_lieu_kqt is not None,
     })
 
 

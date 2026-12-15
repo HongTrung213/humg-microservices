@@ -139,6 +139,22 @@ TEN_TRUNG_TAM = os.getenv('TEN_TRUNG_TAM', 'Trung tâm Ngoại ngữ - Tin học
 TEN_TIENG_ANH = os.getenv('TEN_TIENG_ANH', 'HUMG Centre for Foreign Languages and Informatics')
 TEN_VIET_TAT = os.getenv('TEN_VIET_TAT', 'CFI HUMG')          # tên viết tắt = tên thương hiệu
 
+# Liên hệ hiển thị trên cổng sinh viên (thanh trên cùng, trang chủ, chân trang)
+TT_DIA_CHI = os.getenv('TT_DIA_CHI', 'Số 18 Phố Viên, Đông Ngạc, Hà Nội')
+TT_VAN_PHONG = os.getenv('TT_VAN_PHONG', 'Tầng 4, nhà C (5 tầng), Khu A, Trường Đại học Mỏ – Địa chất')
+TT_DIEN_THOAI = os.getenv('TT_DIEN_THOAI', '034.245.3637')
+TT_EMAIL = os.getenv('TT_EMAIL', 'cfi@humg.edu.vn')
+
+# Hệ thống tra cứu kết quả thi của Trung tâm (kqt.cfi.humg.edu.vn).
+#  - KQT_URL: trang tra cứu; sinh viên bấm "Tra cứu" sẽ được chuyển sang đây.
+#  - KQT_API_URL + KQT_API_KEY: API chỉ đọc do bên kqt cấp, dùng để hiện lịch thi / kết quả trong hồ sơ sinh viên.
+#    Để trống KQT_API_URL = chưa kết nối, cổng sinh viên dùng dữ liệu nhập trên phần mềm như trước.
+KQT_URL = os.getenv('KQT_URL', 'https://kqt.cfi.humg.edu.vn')
+KQT_API_URL = os.getenv('KQT_API_URL', '')
+KQT_API_KEY = os.getenv('KQT_API_KEY', '')
+KQT_TIMEOUT = float(os.getenv('KQT_TIMEOUT', '5'))
+KQT_CACHE_GIAY = int(os.getenv('KQT_CACHE_GIAY', '300'))
+
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [
     BASE_DIR / 'static',

@@ -23,10 +23,10 @@
         <header class="student-header">
             <div class="student-top-strip">
                 <div class="container">
-                    <span><i class="fa-solid fa-location-dot"></i> Số 18 Phố Viên, Đông Ngạc, Hà Nội</span>
+                    <span><i class="fa-solid fa-location-dot"></i> {{ tt_dia_chi }}</span>
                     <div>
-                        <a href="tel:0342453637"><i class="fa-solid fa-phone"></i> 034.245.3637</a>
-                        <a href="mailto:cfi@humg.edu.vn"><i class="fa-regular fa-envelope"></i> cfi@humg.edu.vn</a>
+                        <a href="tel:{{ tt_dien_thoai_so }}"><i class="fa-solid fa-phone"></i> {{ tt_dien_thoai }}</a>
+                        <a href="mailto:{{ tt_email }}"><i class="fa-regular fa-envelope"></i> {{ tt_email }}</a>
                     </div>
                 </div>
             </div>
@@ -48,7 +48,7 @@
                         <a href="{% url 'students:home' %}" {% if request.resolver_match.url_name == 'home' %}class="active"{% endif %}>Trang chủ</a>
                         <a href="{% url 'students:danh_sach_lop' %}" {% if request.resolver_match.url_name == 'danh_sach_lop' %}class="active"{% endif %}>Lớp bồi dưỡng</a>
                         <a href="{% url 'students:lich_thi' %}" {% if request.resolver_match.url_name == 'lich_thi' %}class="active"{% endif %}>Lịch thi</a>
-                        <a href="{% url 'students:tra_cuu' %}" {% if request.resolver_match.url_name == 'tra_cuu' %}class="active"{% endif %}>Tra cứu</a>
+                        <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %} {% if request.resolver_match.url_name == 'tra_cuu' %}class="active"{% endif %}>Tra cứu{% if tra_cuu_ngoai %} <i class="fa-solid fa-arrow-up-right-from-square small" aria-hidden="true"></i>{% endif %}</a>
                         <a href="{% url 'students:quy_che_list' %}" {% if request.resolver_match.url_name == 'quy_che_list' or request.resolver_match.url_name == 'quy_che_detail' %}class="active"{% endif %}>Văn bản</a>
                         <a href="{% url 'students:post_list' %}" {% if request.resolver_match.url_name == 'post_list' or request.resolver_match.url_name == 'post_detail' or request.resolver_match.url_name == 'post_list_by_category' %}class="active"{% endif %}>Tin tức</a>
                         <div class="student-nav-extra">
@@ -119,12 +119,12 @@
                         <div class="student-footer-social">
                             <a href="#" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
                             <a href="#" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
-                            <a href="https://zalo.me/0342453637" aria-label="Zalo">Zalo</a>
+                            <a href="https://zalo.me/{{ tt_dien_thoai_so }}" aria-label="Zalo">Zalo</a>
                         </div>
                     </div>
                     <div class="col-6 col-lg-2">
                         <h2>Tiện ích</h2>
-                        <a href="{% url 'students:tra_cuu' %}">Tra cứu kết quả</a>
+                        <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %}>Tra cứu kết quả</a>
                         <a href="{% url 'students:lich_thi' %}">Lịch thi</a>
                         <a href="{% url 'students:nop_chung_chi' %}">Nộp chứng chỉ</a>
                         <a href="{% url 'students:quy_che_list' %}">Quy chế</a>
@@ -137,9 +137,9 @@
                     </div>
                     <div class="col-lg-3">
                         <h2>Liên hệ</h2>
-                        <p class="student-contact-line"><i class="fa-solid fa-location-dot"></i><span>Tầng 4, nhà C 5 tầng, Khu A, Trường Đại học Mỏ – Địa chất</span></p>
-                        <p class="student-contact-line"><i class="fa-solid fa-phone"></i><span>034.245.3637</span></p>
-                        <p class="student-contact-line"><i class="fa-regular fa-envelope"></i><span>cfi@humg.edu.vn</span></p>
+                        <p class="student-contact-line"><i class="fa-solid fa-location-dot"></i><span>{{ tt_van_phong }}</span></p>
+                        <p class="student-contact-line"><i class="fa-solid fa-phone"></i><span>{{ tt_dien_thoai }}</span></p>
+                        <p class="student-contact-line"><i class="fa-regular fa-envelope"></i><span>{{ tt_email }}</span></p>
                     </div>
                 </div>
                 <div class="student-footer-bottom">
@@ -150,8 +150,8 @@
         </footer>
 
         <div class="student-mobile-actions">
-            <a href="tel:0342453637"><i class="fa-solid fa-phone"></i><span>Gọi ngay</span></a>
-            <a href="{% url 'students:tra_cuu' %}"><i class="fa-solid fa-magnifying-glass"></i><span>Tra cứu</span></a>
+            <a href="tel:{{ tt_dien_thoai_so }}"><i class="fa-solid fa-phone"></i><span>Gọi ngay</span></a>
+            <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %}><i class="fa-solid fa-magnifying-glass"></i><span>Tra cứu</span></a>
             {% if request.user.is_authenticated %}
             <a href="{% url 'students:dashboard' %}"><i class="fa-regular fa-user"></i><span>Hồ sơ</span></a>
             {% else %}

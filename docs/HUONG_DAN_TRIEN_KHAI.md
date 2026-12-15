@@ -159,6 +159,21 @@ tình trạng chuẩn đầu ra theo đề nghị. Quy tắc xét: `docs/QUY_TAC
 - Quyền: lập, sửa, chốt = Quản trị, Cán bộ Trung tâm; mở khóa = Quản trị; Phòng ĐT, khoa, CVHT, CTCT-SV chỉ xem danh sách
   đã gửi. Cập nhật: `migrate` ở **student-service** (0010, 0011) và **certificate-service** (0008, 0009).
 
+## 4e. Cổng sinh viên: dữ liệu từ kqt, nội dung chuẩn đầu ra theo cấu hình
+
+- **Tra cứu:** sinh viên và khách bấm *Tra cứu* (menu, trang chủ, trang Tổng quan, trang Lịch thi) sẽ mở trang
+  `KQT_URL` (mặc định https://kqt.cfi.humg.edu.vn). Cán bộ vẫn dùng trang tra cứu nội bộ (tra được mọi MSSV trong phạm vi).
+- **Lịch thi, kết quả trong hồ sơ sinh viên** (trang Tổng quan, mục *Lịch thi của tôi*): khi có `KQT_API_URL` và
+  `KQT_API_KEY` thì lấy từ kqt theo MSSV (`GET {KQT_API_URL}/sinh-vien/{mssv}`, header `X-Api-Key`), lưu tạm
+  `KQT_CACHE_GIAY` giây. Chưa cấu hình, hoặc kqt lỗi / quá `KQT_TIMEOUT` giây: dùng dữ liệu nhập trên phần mềm như cũ.
+  Tên trường bên kqt khi chốt thì chỉ sửa `api-gateway/gateway/kqt.py`.
+- **Xét CĐR** (tình trạng đạt/chưa đạt, danh sách gửi Phòng ĐT, cảnh báo) vẫn dùng dữ liệu thi trong exam-service, nên
+  vẫn phải nhập file kết quả, cho đến khi kqt có API lấy kết quả theo đợt.
+- **Nội dung chuẩn đầu ra** trên trang chủ và trang Tổng quan lấy theo *Quản trị > Tiêu chí CĐR* (bậc ngoại ngữ, bậc tại
+  mốc ĐA/KL, có yêu cầu CNTT không, thời hạn hiệu lực) và điểm đạt (riêng từng đợt nếu Hội đồng quy định). Không còn số gõ cứng.
+- **Liên hệ** (địa chỉ, văn phòng, điện thoại, email) đặt trong `.env`: `TT_DIA_CHI`, `TT_VAN_PHONG`, `TT_DIEN_THOAI`, `TT_EMAIL`.
+- Cập nhật: không có migrate; thêm các biến `KQT_*` vào `.env` (xem `.env.example`) rồi khởi động lại api-gateway.
+
 ## 5. Sao lưu – khôi phục
 
 - Docker: `./scripts/backup.sh` (đặt cron 1h30 hằng ngày), khôi phục `./scripts/restore.sh backups/<thời điểm>`.
@@ -168,7 +183,7 @@ tình trạng chuẩn đầu ra theo đề nghị. Quy tắc xét: `docs/QUY_TAC
 ## 6. Kiểm thử
 
 ```bash
-./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 202 kiểm thử, SQLite trong bộ nhớ
+./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 216 kiểm thử, SQLite trong bộ nhớ
 python tests/integration_test.py --admin admin:MATKHAU --sv MSSV:MATKHAU     # tích hợp trên hệ thống đang chạy
 python tests/perf_test.py --admin admin:MATKHAU --users 20 --rounds 3         # hiệu năng (p50/p95)
 ```

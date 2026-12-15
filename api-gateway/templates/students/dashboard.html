@@ -29,15 +29,15 @@
                     {% if da_mien_cdr %}
                     <span class="sd-chip is-ok"><i class="fa-solid fa-circle-check"></i>Đã được miễn chuẩn đầu ra</span>
                     {% else %}
-                    <span class="sd-chip {% if check_dat_ngoai_ngu %}is-ok{% endif %}"><i class="fa-solid {% if check_dat_ngoai_ngu %}fa-circle-check{% else %}fa-hourglass-half{% endif %}"></i>CĐR Ngoại ngữ: {% if check_dat_ngoai_ngu %}Đạt{% else %}Chưa đạt{% endif %}</span>
-                    <span class="sd-chip {% if check_dat_tin_hoc %}is-ok{% endif %}"><i class="fa-solid {% if check_dat_tin_hoc %}fa-circle-check{% else %}fa-hourglass-half{% endif %}"></i>CĐR CNTT: {% if check_dat_tin_hoc %}Đạt{% else %}Chưa đạt{% endif %}</span>
+                    <span class="sd-chip {% if check_dat_ngoai_ngu %}is-ok{% endif %}"><i class="fa-solid {% if check_dat_ngoai_ngu %}fa-circle-check{% else %}fa-hourglass-half{% endif %}"></i>CĐR Ngoại ngữ: {{ cdr.trang_thai_nn_label|default:"Chưa đạt" }}</span>
+                    <span class="sd-chip {% if check_dat_tin_hoc %}is-ok{% endif %}"><i class="fa-solid {% if check_dat_tin_hoc %}fa-circle-check{% else %}fa-hourglass-half{% endif %}"></i>CĐR CNTT: {{ cdr.trang_thai_th_label|default:"Chưa đạt" }}</span>
                     {% endif %}
                 </div>
                 {% endif %}
             </div>
             <div class="sd-hero-actions">
                 <a href="{% url 'students:lich_thi' %}" class="sd-action"><i class="fa-regular fa-calendar-check"></i>Lịch thi</a>
-                <a href="{% url 'students:tra_cuu' %}" class="sd-action"><i class="fa-solid fa-magnifying-glass"></i>Tra cứu</a>
+                <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %} class="sd-action"><i class="fa-solid fa-magnifying-glass"></i>Tra cứu</a>
                 <a href="{% url 'students:nop_chung_chi' %}" class="sd-action"><i class="fa-solid fa-file-arrow-up"></i>Nộp chứng chỉ</a>
                 <a href="{% url 'students:danh_sach_lop' %}" class="sd-action"><i class="fa-solid fa-chalkboard-user"></i>Đăng ký lớp</a>
             </div>
@@ -85,8 +85,8 @@
                 <div class="hu-panel" id="ket-qua">
                     <div class="hu-panel-head">
                         <span class="hu-panel-icon is-green"><i class="fa-solid fa-award"></i></span>
-                        <div><h2>Kết quả thi</h2><p>Kết quả do Hội đồng kiểm tra công bố theo từng đợt</p></div>
-                        <div class="hu-panel-actions"><a href="{% url 'students:tra_cuu' %}" class="hu-link">Tra cứu chi tiết <i class="fa-solid fa-arrow-right"></i></a></div>
+                        <div><h2>Kết quả thi</h2><p>{% if nguon_kqt %}Lấy từ hệ thống tra cứu kết quả thi của Trung tâm{% else %}Kết quả do Hội đồng kiểm tra công bố theo từng đợt{% endif %}</p></div>
+                        <div class="hu-panel-actions"><a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %} class="hu-link">Tra cứu chi tiết <i class="fa-solid {% if tra_cuu_ngoai %}fa-arrow-up-right-from-square{% else %}fa-arrow-right{% endif %}"></i></a></div>
                     </div>
                     <div class="hu-panel-body is-flush">
                         {% if ket_qua_thi %}
@@ -102,7 +102,10 @@
                                         </td>
                                         <td data-label="Điểm thành phần">
                                             <div class="sd-parts">
-                                                {% if kq.mon_thi == 'CDR_TIN_HOC' %}
+                                                {% if kq.mon_thi == 'TATC' %}
+                                                <span><small>Chuyên cần</small>{{ kq.chuyen_can|default:"–" }}</span>
+                                                {% if kq.nhom %}<span><small>Nhóm</small>{{ kq.nhom }}</span>{% endif %}
+                                                {% elif kq.mon_thi == 'CDR_TIN_HOC' %}
                                                 <span><small>Trắc nghiệm</small>{{ kq.diem_thanh_phan_1|default_if_none:"–" }}</span>
                                                 <span><small>Thực hành</small>{{ kq.diem_thanh_phan_2|default_if_none:"–" }}</span>
                                                 {% else %}
@@ -122,7 +125,9 @@
                                             {% else %}
                                             <span class="hu-pill is-red"><i class="fa-solid fa-circle-xmark"></i>Chưa đạt</span>
                                             {% endif %}
-                                            <div class="small text-muted mt-1">Đạt từ {% if kq.mon_thi == 'CDR_NGOAI_NGU' %}90{% else %}50{% endif %} điểm</div>
+                                            {% if kq.ket_qua_chi_tiet %}<div class="small mt-1">{{ kq.ket_qua_chi_tiet }}</div>{% endif %}
+                                            {% if kq.diem_dat is not None %}<div class="small text-muted mt-1">Đạt từ {{ kq.diem_dat|floatformat:"-1" }} điểm</div>{% endif %}
+                                            {% if kq.hieu_luc_den %}<div class="small text-muted">Hiệu lực đến {{ kq.hieu_luc_den }}</div>{% endif %}
                                         </td>
                                     </tr>
                                     {% endfor %}
@@ -183,7 +188,7 @@
                 <div class="hu-panel">
                     <div class="hu-panel-head">
                         <span class="hu-panel-icon"><i class="fa-solid fa-flag-checkered"></i></span>
-                        <div><h2>Chuẩn đầu ra</h2><p>Theo QĐ 2323/QĐ-MĐC</p></div>
+                        <div><h2>Chuẩn đầu ra</h2><p>{% if cdr.tieu_chi %}Tiêu chí: {{ cdr.tieu_chi }}{% else %}Theo quy định hiện hành{% endif %}</p></div>
                     </div>
                     <div class="hu-panel-body">
                         <div class="sd-cdr {% if check_dat_ngoai_ngu %}is-ok{% endif %}">
@@ -192,7 +197,7 @@
                                 <strong>Ngoại ngữ – yêu cầu bậc {{ bac_yeu_cau_nn }}/6</strong>
                                 {% if cdr.bac_tot_nghiep and cdr.bac_tot_nghiep != bac_yeu_cau_nn %}<small>Bậc {{ bac_yeu_cau_nn }} khi nhận ĐA/KL; cần bậc {{ cdr.bac_tot_nghiep }}/6 khi công nhận tốt nghiệp</small>{% endif %}
                                 {% if cdr.nguon_nn %}<small>{{ cdr.nguon_nn }}{% if cdr.han_nn %} · hiệu lực đến {{ cdr.han_nn|date:"d/m/Y" }}{% endif %}</small>
-                                {% else %}<small>Thi CĐR từ 90/100 điểm hoặc chứng chỉ bậc {{ bac_yeu_cau_nn }}/6 tương đương{% if cdr.so_lan_thi_nn %} · đã thi {{ cdr.so_lan_thi_nn }} lần{% endif %}</small>{% endif %}
+                                {% else %}<small>Thi CĐR từ {{ diem_dat_nn }}/100 điểm hoặc chứng chỉ bậc {{ bac_yeu_cau_nn }}/6 tương đương{% if cdr.so_lan_thi_nn %} · đã thi {{ cdr.so_lan_thi_nn }} lần{% endif %}</small>{% endif %}
                                 {% if cdr.cc_nn_cho_duyet %}<small style="color:#9a5b00">Có chứng chỉ đang chờ Trung tâm duyệt</small>{% endif %}
                             </div>
                             <span class="hu-pill {% if check_dat_ngoai_ngu %}is-green{% elif cdr.trang_thai_nn == 'HET_HAN' or cdr.trang_thai_nn == 'CHUA_DAT' %}is-red{% else %}is-orange{% endif %}">{{ cdr.trang_thai_nn_label|default:"Chưa đạt" }}</span>
@@ -202,7 +207,8 @@
                             <div>
                                 <strong>Công nghệ thông tin</strong>
                                 {% if cdr.nguon_th %}<small>{{ cdr.nguon_th }}{% if cdr.han_th %} · hiệu lực đến {{ cdr.han_th|date:"d/m/Y" }}{% endif %}</small>
-                                {% else %}<small>Thi CĐR từ 50/100 điểm hoặc chứng chỉ ứng dụng CNTT cơ bản{% if cdr.so_lan_thi_th %} · đã thi {{ cdr.so_lan_thi_th }} lần{% endif %}</small>{% endif %}
+                                {% elif cdr.trang_thai_th == 'KHONG_YEU_CAU' %}<small>Tiêu chí áp dụng cho bạn không yêu cầu chuẩn CNTT</small>
+                                {% else %}<small>Thi CĐR từ {{ diem_dat_th }}/100 điểm hoặc chứng chỉ ứng dụng CNTT cơ bản{% if cdr.so_lan_thi_th %} · đã thi {{ cdr.so_lan_thi_th }} lần{% endif %}</small>{% endif %}
                                 {% if cdr.cc_th_cho_duyet %}<small style="color:#9a5b00">Có chứng chỉ đang chờ Trung tâm duyệt</small>{% endif %}
                             </div>
                             <span class="hu-pill {% if check_dat_tin_hoc %}is-green{% elif cdr.trang_thai_th == 'HET_HAN' or cdr.trang_thai_th == 'CHUA_DAT' %}is-red{% else %}is-orange{% endif %}">{{ cdr.trang_thai_th_label|default:"Chưa đạt" }}</span>
@@ -213,11 +219,12 @@
                         {% endif %}
                         <div class="sd-cdr-total {% if dat_chuan_dau_ra %}is-ok{% endif %}">
                             {% if dat_chuan_dau_ra %}
-                            <i class="fa-solid fa-graduation-cap"></i><span>Bạn đã hoàn thành chuẩn đầu ra – đủ điều kiện xét nhận đồ án/khóa luận tốt nghiệp.</span>
+                            <i class="fa-solid fa-graduation-cap"></i><span>Bạn đã hoàn thành chuẩn đầu ra – đủ điều kiện {% if cdr.moc == 'TOT_NGHIEP' %}xét công nhận tốt nghiệp{% else %}xét nhận đồ án/khóa luận tốt nghiệp{% endif %}.</span>
                             {% else %}
-                            <i class="fa-solid fa-route"></i><span>Hoàn thành cả 2 chuẩn trước khi nhận đồ án/khóa luận tốt nghiệp. Kết quả thi và chứng chỉ có giá trị 60 tháng.</span>
+                            <i class="fa-solid fa-route"></i><span>Hoàn thành {% if cdr.trang_thai_th == 'KHONG_YEU_CAU' %}chuẩn ngoại ngữ{% else %}cả 2 chuẩn{% endif %} {% if cdr.moc == 'TOT_NGHIEP' %}trước khi công nhận tốt nghiệp{% else %}trước khi nhận đồ án/khóa luận tốt nghiệp{% endif %}. Kết quả thi và chứng chỉ có giá trị {{ cdr.hieu_luc_thang|default:60 }} tháng.</span>
                             {% endif %}
                         </div>
+                        {% if cdr.quy_dinh_ap_dung %}<p class="small text-muted mt-2 mb-0"><i class="fa-regular fa-file-lines"></i> {{ cdr.quy_dinh_ap_dung }}</p>{% endif %}
                         <a href="{% url 'students:quy_che_list' %}" class="hu-link d-inline-block mt-3">Xem quy định chuẩn đầu ra <i class="fa-solid fa-arrow-right"></i></a>
                     </div>
                 </div>
