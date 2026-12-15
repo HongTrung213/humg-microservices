@@ -3567,29 +3567,10 @@ html[data-theme="dark"] .dk-group-code strong { color: #e6efff; }
 .cms-chart-note[hidden] { display: none; }
 .cms-net-dut { border-top: 2px dashed var(--humg-blue); display: inline-block; flex: 0 0 22px; width: 22px; }
 
-/* Trang chủ sinh viên: tình trạng CĐR của sinh viên + chuẩn đầu ra cần đạt (theo cấu hình) */
+/* Trang chủ sinh viên: tình trạng CĐR của sinh viên */
 .home-me { margin-top: 4px; }
 .home-me-title { color: #d6e4f7; font-size: 13.5px; font-weight: 600; margin: 0 0 8px; }
 .home-ext { font-size: 11px; margin-left: 4px; opacity: .6; }
-.home-cdr-grid { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.home-cdr-card { background: var(--humg-surface); border: 1px solid var(--humg-border); border-radius: 18px; box-shadow: var(--hu-card-shadow); padding: 20px 22px; }
-.home-cdr-ic { align-items: center; background: linear-gradient(135deg, var(--hu-blue), var(--hu-navy)); border-radius: 12px; color: #fff; display: inline-flex; font-size: 17px; height: 42px; justify-content: center; margin-bottom: 12px; width: 42px; }
-.home-cdr-ic.is-green { background: linear-gradient(135deg, #34d399, #0f9d6b); }
-.home-cdr-ic.is-orange { background: linear-gradient(135deg, #fbbf24, #f59e0b); }
-body.humg-student .home-cdr-card h3 { color: var(--humg-muted); font-size: 13px; font-weight: 800; letter-spacing: .04em; margin: 0 0 4px; text-transform: uppercase; }
-.home-cdr-big { color: var(--humg-ink); font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; margin: 0 0 12px; }
-.home-cdr-big small { color: var(--humg-muted); font-size: 14px; font-weight: 700; letter-spacing: 0; margin-left: 2px; }
-.home-cdr-card ul { color: var(--humg-ink); font-size: 14px; line-height: 1.5; list-style: none; margin: 0; padding: 0; }
-.home-cdr-card li { padding-left: 18px; position: relative; }
-.home-cdr-card li + li { margin-top: 4px; }
-.home-cdr-card li::before { color: var(--hu-blue); content: "•"; font-weight: 800; left: 4px; position: absolute; }
-.home-cdr-card li.is-note { color: var(--humg-muted); font-size: 13px; }
-.home-cdr-foot { align-items: center; color: var(--humg-muted); display: flex; flex-wrap: wrap; font-size: 13.5px; gap: 6px 10px; margin: 14px 0 0; }
-.home-cdr-foot i { color: var(--hu-blue); }
-.home-cdr-foot a { font-weight: 700; }
-@media (max-width: 991.98px) { .home-cdr-grid { grid-template-columns: 1fr; } }
-.home-cdr-sub { color: var(--humg-muted); font-size: 12.5px; font-weight: 700; margin: 12px 0 4px; }
-.home-cdr-card ul.is-notes { color: var(--humg-muted); font-size: 13px; }
 
 /* =====================================================================
    Trang chủ sinh viên – banner ảnh kiểu humg.edu.vn

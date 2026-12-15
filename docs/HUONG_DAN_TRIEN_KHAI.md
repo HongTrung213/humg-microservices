@@ -170,7 +170,7 @@ tình trạng chuẩn đầu ra theo đề nghị. Quy tắc xét: `docs/QUY_TAC
   Tên trường bên kqt khi chốt thì chỉ sửa `api-gateway/gateway/kqt.py`.
 - **Xét CĐR** (tình trạng đạt/chưa đạt, danh sách gửi Phòng ĐT, cảnh báo) vẫn dùng dữ liệu thi trong exam-service, nên
   vẫn phải nhập file kết quả, cho đến khi kqt có API lấy kết quả theo đợt.
-- **Nội dung chuẩn đầu ra** trên trang chủ và trang Tổng quan lấy theo *Quản trị > Tiêu chí CĐR* (bậc ngoại ngữ, bậc tại
+- **Nội dung chuẩn đầu ra** trên trang Tổng quan của sinh viên lấy theo *Quản trị > Tiêu chí CĐR* (bậc ngoại ngữ, bậc tại
   mốc ĐA/KL, có yêu cầu CNTT không, thời hạn hiệu lực) và điểm đạt (riêng từng đợt nếu Hội đồng quy định). Không còn số gõ cứng.
 - **Liên hệ** (địa chỉ, văn phòng, điện thoại, email) đặt trong `.env`: `TT_DIA_CHI`, `TT_VAN_PHONG`, `TT_DIEN_THOAI`, `TT_EMAIL`.
 - Cập nhật: thêm các biến `KQT_*` vào `.env` (xem `.env.example`); chạy `migrate` ở **cms-service** (0005: chữ trên slider)

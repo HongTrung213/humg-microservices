@@ -123,17 +123,11 @@ class TrangChuSinhVienTests(TestCase):
                 mock.patch('gateway.views.parallel_get_json', return_value={}):
             return self.client.get('/')
 
-    def test_noi_dung_cdr_theo_tieu_chi(self):
+    def test_khong_con_muc_sinh_vien_can_dat(self):
         r = self._home()
-        self.assertContains(r, 'Sinh viên cần đạt')
-        self.assertContains(r, 'Bậc 3<small>/6</small>')               # tiêu chí đại trà = chung
-        self.assertContains(r, 'Chất lượng cao – Bậc 4 (bậc 3/6 khi nhận ĐA/KL)')
-        self.assertContains(r, 'Ngôn ngữ Anh: bậc 5/6')
-        self.assertContains(r, 'Không yêu cầu với: Ngôn ngữ Anh')
-        self.assertContains(r, 'có hiệu lực 48 tháng')
-        self.assertNotContains(r, 'Tiêu chí cũ')                         # tiêu chí đã tắt không hiện
-        self.assertContains(r, 'Thi CĐR Ngoại ngữ đạt từ <strong>90/100</strong>')
-        self.assertNotContains(r, 'TĐNN: đạt từ 50 điểm</li>')            # bỏ dòng điểm gõ cứng trước đây
+        self.assertNotContains(r, 'Sinh viên cần đạt')
+        self.assertNotContains(r, 'home-cdr')
+        self.assertNotContains(r, 'TĐNN: đạt từ 50 điểm')
 
     @override_settings(KQT_URL='https://kqt.cfi.humg.edu.vn')
     def test_tra_cuu_tren_trang_chu_mo_kqt(self):

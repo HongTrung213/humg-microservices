@@ -2008,7 +2008,6 @@ def home(request):
             sv_home = {'ten_goi': ten[-1] if ten else request.user.username, 'cdr': cdr}
 
     context = {
-        'quy_dinh': quy_dinh_cdr(),
         'sv_home': sv_home,
         'slider_posts': sliders,
         'slider_images': [x for x in sliders if x.get('hinh_anh')],
