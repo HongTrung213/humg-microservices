@@ -75,7 +75,7 @@
                     {% else %}
                     <a href="{% url 'students:dang_nhap' %}" class="btn btn-primary"><i class="fa-regular fa-user"></i> Đăng nhập</a>
                     {% endif %}
-                    <a href="{% url 'students:lich_thi' %}" class="btn btn-outline-primary"><i class="fa-regular fa-calendar-check"></i> Xem lịch thi</a>
+                    <a href="{{ lich_thi_url }}" {% if tra_cuu_ngoai %}target="_blank" rel="noopener"{% endif %} class="btn btn-outline-primary"><i class="fa-regular fa-calendar-check"></i> Xem lịch thi</a>
                 </div>
             </div>
             <div class="home-welcome-side">
@@ -94,7 +94,7 @@
                 {% empty %}
                 <p class="text-muted mb-0">Chưa có đợt thi mới. Theo dõi mục Thông báo để cập nhật lịch thi.</p>
                 {% endfor %}
-                <a href="{% url 'students:lich_thi' %}" class="hu-link d-inline-block mt-2">Xem tất cả lịch thi <i class="fa-solid fa-arrow-right"></i></a>
+                <a href="{{ lich_thi_url }}" {% if tra_cuu_ngoai %}target="_blank" rel="noopener"{% endif %} class="hu-link d-inline-block mt-2">Xem tất cả lịch thi <i class="fa-solid fa-arrow-right"></i></a>
             </div>
         </div>
     </div>
@@ -114,7 +114,7 @@
                     {% else %}
                     <a href="{% url 'students:dang_nhap' %}" class="btn home-btn-primary"><i class="fa-regular fa-user"></i> Đăng nhập</a>
                     {% endif %}
-                    <a href="{% url 'students:lich_thi' %}" class="btn home-btn-ghost"><i class="fa-regular fa-calendar-check"></i> Xem lịch thi</a>
+                    <a href="{{ lich_thi_url }}" {% if tra_cuu_ngoai %}target="_blank" rel="noopener"{% endif %} class="btn home-btn-ghost"><i class="fa-regular fa-calendar-check"></i> Xem lịch thi</a>
                 </div>
                 {% if sv_home %}
                 {% with c=sv_home.cdr %}
@@ -153,7 +153,7 @@
                     <p class="text-muted mb-0">Chưa có đợt thi mới. Theo dõi mục Thông báo để cập nhật lịch thi.</p>
                     {% endfor %}
                     {% endfor %}
-                    <a href="{% url 'students:lich_thi' %}" class="hu-link d-inline-block mt-3">Xem tất cả lịch thi <i class="fa-solid fa-arrow-right"></i></a>
+                    <a href="{{ lich_thi_url }}" {% if tra_cuu_ngoai %}target="_blank" rel="noopener"{% endif %} class="hu-link d-inline-block mt-3">Xem tất cả lịch thi <i class="fa-solid fa-arrow-right"></i></a>
                 </div>
             </div>
         </div>
@@ -170,9 +170,9 @@
                 <span class="home-quick-ic"><i class="fa-solid fa-magnifying-glass"></i></span>
                 <span><strong>Tra cứu kết quả{% if tra_cuu_ngoai %} <i class="fa-solid fa-arrow-up-right-from-square home-ext" aria-hidden="true"></i>{% endif %}</strong><small>{% if tra_cuu_ngoai %}Lịch thi, điểm thi trên trang kqt{% else %}Điểm thi, tiến độ chuẩn đầu ra{% endif %}</small></span>
             </a>
-            <a href="{% url 'students:lich_thi' %}" class="home-quick-item">
+            <a href="{{ lich_thi_url }}" {% if tra_cuu_ngoai %}target="_blank" rel="noopener"{% endif %} class="home-quick-item">
                 <span class="home-quick-ic is-orange"><i class="fa-regular fa-calendar-check"></i></span>
-                <span><strong>Lịch thi – Kiểm tra</strong><small>Phòng thi, ca thi, số báo danh</small></span>
+                <span><strong>Lịch thi – Kiểm tra{% if tra_cuu_ngoai %} <i class="fa-solid fa-arrow-up-right-from-square home-ext" aria-hidden="true"></i>{% endif %}</strong><small>{% if tra_cuu_ngoai %}Đợt thi, phòng thi, ca thi trên trang kqt{% else %}Phòng thi, ca thi, số báo danh{% endif %}</small></span>
             </a>
             <a href="{% url 'students:danh_sach_lop' %}" class="home-quick-item">
                 <span class="home-quick-ic is-green"><i class="fa-solid fa-chalkboard-user"></i></span>

@@ -2344,6 +2344,9 @@ def _tra_cuu_noi_bo(request):
 
 def lich_thi(request):
     """Portal: lịch các đợt thi + lịch thi của sinh viên đang đăng nhập."""
+    url_kqt = kqt_api.trang_tra_cuu()
+    if url_kqt and vai_tro(request.user) not in CAN_BO:
+        return redirect(url_kqt)              # lịch thi, đợt thi xem trên kqt.cfi.humg.edu.vn
     LOAI_DOT = LOAI_DOT_NGAN
     MON_THI = TEN_MON
     today = datetime.now().date()

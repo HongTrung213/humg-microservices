@@ -164,6 +164,8 @@ tình trạng chuẩn đầu ra theo đề nghị. Quy tắc xét: `docs/QUY_TAC
 
 - **Tra cứu:** sinh viên và khách bấm *Tra cứu* (menu, trang chủ, trang Tổng quan, trang Lịch thi) sẽ mở trang
   `KQT_URL` (mặc định https://kqt.cfi.humg.edu.vn). Cán bộ vẫn dùng trang tra cứu nội bộ (tra được mọi MSSV trong phạm vi).
+- **Lịch thi, đợt thi:** sinh viên và khách bấm *Lịch thi* (menu, trang chủ, trang Tổng quan) cũng mở trang `KQT_URL`;
+  vào thẳng `/lich-thi/` cũng được chuyển sang kqt. Trang lịch thi nội bộ chỉ còn cho cán bộ.
 - **Lịch thi, kết quả trong hồ sơ sinh viên** (trang Tổng quan, mục *Lịch thi của tôi*): khi có `KQT_API_URL` và
   `KQT_API_KEY` thì lấy từ kqt theo MSSV (`GET {KQT_API_URL}/sinh-vien/{mssv}`, header `X-Api-Key`), lưu tạm
   `KQT_CACHE_GIAY` giây. Chưa cấu hình, hoặc kqt lỗi / quá `KQT_TIMEOUT` giây: dùng dữ liệu nhập trên phần mềm như cũ.
@@ -185,7 +187,7 @@ tình trạng chuẩn đầu ra theo đề nghị. Quy tắc xét: `docs/QUY_TAC
 ## 6. Kiểm thử
 
 ```bash
-./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 220 kiểm thử, SQLite trong bộ nhớ
+./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 223 kiểm thử, SQLite trong bộ nhớ
 python tests/integration_test.py --admin admin:MATKHAU --sv MSSV:MATKHAU     # tích hợp trên hệ thống đang chạy
 python tests/perf_test.py --admin admin:MATKHAU --users 20 --rounds 3         # hiệu năng (p50/p95)
 ```

@@ -309,3 +309,34 @@ class QuanTriSliderTests(TestCase):
         self.assertEqual(len(goi), n)                                               # không gọi CMS
         self.assertContains(r, 'Cần chọn ảnh tải lên hoặc nhập URL ảnh.')
         self.assertContains(r, 'value="Không ảnh"')                                 # giữ lại chữ đã nhập
+
+
+@override_settings(**KQT)
+class LichThiChuyenKqtTests(TestCase):
+    def test_khach_va_sinh_vien_xem_lich_thi_tren_kqt(self):
+        r = self.client.get('/lich-thi/')
+        self.assertRedirects(r, 'https://kqt.cfi.humg.edu.vn', fetch_redirect_response=False)
+        u = make_user('2521050331', 'student')
+        u.set_password(PW)
+        u.save()
+        self.client.login(username='2521050331', password=PW)
+        r = self.client.get('/lich-thi/')
+        self.assertRedirects(r, 'https://kqt.cfi.humg.edu.vn', fetch_redirect_response=False)
+
+    def test_menu_lich_thi_mo_kqt(self):
+        with mock.patch('gateway.views._cached_get_json', side_effect=gia_get), \
+                mock.patch('gateway.views.parallel_get_json', return_value={}):
+            r = self.client.get('/')
+        self.assertContains(r, '<a href="https://kqt.cfi.humg.edu.vn" target="_blank" rel="noopener" >Lịch thi', html=False)
+        self.assertNotContains(r, 'href="/lich-thi/"')
+
+    def test_can_bo_van_xem_trang_lich_thi_noi_bo(self):
+        u = make_user('cblt', 'staff')
+        u.set_password(PW)
+        u.save()
+        self.client.login(username='cblt', password=PW)
+        with mock.patch('gateway.views._cached_get_json', return_value=[]), \
+                mock.patch('gateway.views.parallel_get_json', return_value={}):
+            r = self.client.get('/lich-thi/')
+        self.assertEqual(r.status_code, 200)
+        self.assertTemplateUsed(r, 'students/lich_thi.html')

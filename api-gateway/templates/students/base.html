@@ -47,7 +47,7 @@
                     <nav class="student-main-nav" data-student-menu aria-label="Điều hướng chính">
                         <a href="{% url 'students:home' %}" {% if request.resolver_match.url_name == 'home' %}class="active"{% endif %}>Trang chủ</a>
                         <a href="{% url 'students:danh_sach_lop' %}" {% if request.resolver_match.url_name == 'danh_sach_lop' %}class="active"{% endif %}>Lớp bồi dưỡng</a>
-                        <a href="{% url 'students:lich_thi' %}" {% if request.resolver_match.url_name == 'lich_thi' %}class="active"{% endif %}>Lịch thi</a>
+                        <a href="{{ lich_thi_url }}" {% if tra_cuu_ngoai %}target="_blank" rel="noopener"{% endif %} {% if request.resolver_match.url_name == 'lich_thi' %}class="active"{% endif %}>Lịch thi{% if tra_cuu_ngoai %} <i class="fa-solid fa-arrow-up-right-from-square small" aria-hidden="true"></i>{% endif %}</a>
                         <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %} {% if request.resolver_match.url_name == 'tra_cuu' %}class="active"{% endif %}>Tra cứu{% if tra_cuu_ngoai %} <i class="fa-solid fa-arrow-up-right-from-square small" aria-hidden="true"></i>{% endif %}</a>
                         <a href="{% url 'students:quy_che_list' %}" {% if request.resolver_match.url_name == 'quy_che_list' or request.resolver_match.url_name == 'quy_che_detail' %}class="active"{% endif %}>Văn bản</a>
                         <a href="{% url 'students:post_list' %}" {% if request.resolver_match.url_name == 'post_list' or request.resolver_match.url_name == 'post_detail' or request.resolver_match.url_name == 'post_list_by_category' %}class="active"{% endif %}>Tin tức</a>
@@ -125,7 +125,7 @@
                     <div class="col-6 col-lg-2">
                         <h2>Tiện ích</h2>
                         <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %}>Tra cứu kết quả</a>
-                        <a href="{% url 'students:lich_thi' %}">Lịch thi</a>
+                        <a href="{{ lich_thi_url }}" {% if tra_cuu_ngoai %}target="_blank" rel="noopener"{% endif %}>Lịch thi</a>
                         <a href="{% url 'students:nop_chung_chi' %}">Nộp chứng chỉ</a>
                         <a href="{% url 'students:quy_che_list' %}">Quy chế</a>
                     </div>

@@ -36,7 +36,7 @@
                 {% endif %}
             </div>
             <div class="sd-hero-actions">
-                <a href="{% url 'students:lich_thi' %}" class="sd-action"><i class="fa-regular fa-calendar-check"></i>Lịch thi</a>
+                <a href="{{ lich_thi_url }}" {% if tra_cuu_ngoai %}target="_blank" rel="noopener"{% endif %} class="sd-action"><i class="fa-regular fa-calendar-check"></i>Lịch thi</a>
                 <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %} class="sd-action"><i class="fa-solid fa-magnifying-glass"></i>Tra cứu</a>
                 <a href="{% url 'students:nop_chung_chi' %}" class="sd-action"><i class="fa-solid fa-file-arrow-up"></i>Nộp chứng chỉ</a>
                 <a href="{% url 'students:danh_sach_lop' %}" class="sd-action"><i class="fa-solid fa-chalkboard-user"></i>Đăng ký lớp</a>
@@ -74,7 +74,7 @@
                     <div class="hu-panel-head">
                         <span class="hu-panel-icon is-orange"><i class="fa-regular fa-calendar-check"></i></span>
                         <div><h2>Lịch thi của tôi</h2><p>Mang theo thẻ sinh viên, có mặt trước giờ thi 15 phút</p></div>
-                        <div class="hu-panel-actions"><a href="{% url 'students:lich_thi' %}" class="hu-link">Tất cả lịch thi <i class="fa-solid fa-arrow-right"></i></a></div>
+                        <div class="hu-panel-actions"><a href="{{ lich_thi_url }}" {% if tra_cuu_ngoai %}target="_blank" rel="noopener"{% endif %} class="hu-link">Tất cả lịch thi <i class="fa-solid fa-arrow-right"></i></a></div>
                     </div>
                     <div class="hu-panel-body">
                         {% include 'students/partials/_lich_thi_cua_toi.html' with lich_list=lich_thi_sap_toi %}

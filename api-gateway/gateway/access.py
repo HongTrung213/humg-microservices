@@ -57,12 +57,16 @@ backoffice_required = _guard(CAN_BO, 'Chỉ cán bộ được truy cập trang 
 teacher_required = backoffice_required
 
 
-def _url_tra_cuu():
+def _url_portal(name):
     from django.urls import NoReverseMatch, reverse
     try:
-        return reverse('students:tra_cuu')
+        return reverse(name)
     except NoReverseMatch:
         return '#'
+
+
+def _url_tra_cuu():
+    return _url_portal('students:tra_cuu')
 
 
 def context(request):
@@ -84,6 +88,9 @@ def context(request):
         'tra_cuu_ngoai': bool(getattr(settings, 'KQT_URL', '')) and role not in CAN_BO,
         'tra_cuu_url': (getattr(settings, 'KQT_URL', '') if getattr(settings, 'KQT_URL', '') and role not in CAN_BO
                         else _url_tra_cuu()),
+        # Lịch thi, đợt thi do kqt quản lý: sinh viên / khách bấm "Lịch thi" mở trang kqt
+        'lich_thi_url': (getattr(settings, 'KQT_URL', '') if getattr(settings, 'KQT_URL', '') and role not in CAN_BO
+                         else _url_portal('students:lich_thi')),
         'vai_tro': role,
         'ten_vai_tro': TEN_VAI_TRO.get(role, ''),
         'la_quan_tri': role in QUAN_TRI,
