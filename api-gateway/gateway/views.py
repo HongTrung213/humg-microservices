@@ -235,7 +235,7 @@ from django.core.cache import cache as _cache
 
 def _cached_get_json(url, ttl=60, timeout=8):
     """GET API + cache trong ttl giay."""
-    key = f"api_cache:{url}"
+    key = f"api_cache:v{_cache_ver()}:{url}"      # đổi phiên bản sau mỗi lần nhập dữ liệu -> thấy ngay dữ liệu mới
     val = _cache.get(key)
     if val is not None:
         return val
@@ -253,8 +253,9 @@ def parallel_get_json(urls, ttl=60, timeout=8):
     """GET nhieu URL song song + cache. Return {url: data}."""
     results = {}
     to_fetch = []
+    ver = _cache_ver()
     for url in urls:
-        key = f"api_cache:{url}"
+        key = f"api_cache:v{ver}:{url}"
         cached = _cache.get(key)
         if cached is not None:
             results[url] = cached
@@ -270,7 +271,7 @@ def parallel_get_json(urls, ttl=60, timeout=8):
                     data = r.json() if r.status_code == 200 else None
                 except Exception:
                     data = None
-                _cache.set(f"api_cache:{u}", data, ttl)
+                _cache.set(f"api_cache:v{ver}:{u}", data, ttl)
                 results[u] = data
     return results
 
@@ -298,6 +299,10 @@ def xoa_cache_du_lieu():
         _cache.incr('api_cache_ver')
     except ValueError:
         _cache.set('api_cache_ver', 1, None)
+    try:                                   # bộ xét CĐR (student-service) cũng bỏ dữ liệu lưu tạm
+        requests.post(STUDENT_SERVICE + 'cdr/lam-moi/', headers=_svc_headers(), timeout=3)
+    except requests.RequestException:
+        pass
 
 
 def parallel_api_get(request, urls, ttl=60, timeout=30):
@@ -646,6 +651,30 @@ def report_dashboard(request):
             'th': [x.get('da_dat_th', 0) for x in thong_ke_khoa[:15]]
         }
 
+    # 8. Kết quả thi theo đợt: 8 đợt đã có kết quả gần nhất (không tính thi thử)
+    ket_qua_dot_chart = None
+    dots = _cached_get_json(EXAM_SERVICE + 'dotthi/', ttl=120) or []
+    dots = dots.get('results', []) if isinstance(dots, dict) else dots
+    hom_nay = datetime.now().date().isoformat()
+    dots = sorted((d for d in dots if not d.get('thi_thu') and (d.get('ngay_bat_dau') or '') <= hom_nay),
+                  key=lambda d: d.get('ngay_bat_dau') or '', reverse=True)[:8]
+    if dots:
+        urls = {d['id']: f"{EXAM_SERVICE}lichsuthi/?dot_thi={d['id']}" for d in dots}
+        data = parallel_get_json(list(urls.values()), ttl=120)
+        nhan, dau, truot = [], [], []
+        for d in reversed(dots):
+            rows = data.get(urls[d['id']]) or []
+            rows = rows.get('results', []) if isinstance(rows, dict) else rows
+            co_kq = [r for r in rows if r.get('diem_tong') is not None or r.get('xep_loai')]
+            if not co_kq:
+                continue
+            nhan.append(f"{LOAI_DOT_NGAN.get(d.get('loai'), d.get('loai') or '')} đợt {d.get('so_dot') or ''} "
+                        f"{d.get('nam_hoc') or ''}".strip())
+            dau.append(sum(1 for r in co_kq if r.get('ket_qua_dat')))
+            truot.append(sum(1 for r in co_kq if not r.get('ket_qua_dat')))
+        if nhan:
+            ket_qua_dot_chart = {'labels': nhan, 'dau': dau, 'truot': truot}
+
     context = {
         'pham_vi_vai_tro': 'Toàn hệ thống',
         'khoa_filter': khoa_filter,
@@ -672,7 +701,7 @@ def report_dashboard(request):
         'top_sinh_vien': [],
         'recent_activities': [],
         'cdr_nganh_data': _json_trong_script(cdr_nganh_chart) if cdr_nganh_chart else 'null',
-        'ket_qua_dot_thi_data': 'null',
+        'ket_qua_dot_thi_data': _json_trong_script(ket_qua_dot_chart) if ket_qua_dot_chart else 'null',
         'tien_do_khoa_data': _json_trong_script(tien_do_khoa_chart) if tien_do_khoa_chart else 'null',
         'so_sanh_khoa_data': _json_trong_script(so_sanh_khoa_chart) if so_sanh_khoa_chart else 'null',
     }

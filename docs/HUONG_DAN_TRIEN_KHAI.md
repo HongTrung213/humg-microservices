@@ -206,6 +206,15 @@ tình trạng chuẩn đầu ra theo đề nghị. Quy tắc xét: `docs/QUY_TAC
 Cập nhật: chạy `migrate` ở **exam-service** (0006: môn TATC, chuyên cần, nhóm, giảng viên) rồi khởi động lại exam-service
 và api-gateway.
 
+## 4g. Bộ dữ liệu demo (chỉ dùng trên máy dev / máy demo)
+
+- Nạp: ở `api-gateway` chạy `python manage.py du_lieu_demo` (cần đủ 8 service, đã chạy `seed_khoa_nganh_humg`),
+  sau đó chạy lại api-gateway. Xoá: `python manage.py du_lieu_demo --xoa`.
+- Tài khoản, nội dung và phần nhập trực tiếp khi demo: xem `scripts/demo/HUONG_DAN_DEMO.md`.
+- **Không chạy trên máy chủ thật.** Dữ liệu demo nhận diện bằng MSSV có chữ số thứ 3 là 9 và mã bắt đầu `DEMO`.
+- Sau khi nhập file kết quả, phần mềm làm mới dữ liệu lưu tạm ngay (Tổng quan sinh viên, phân loại, đợt rà soát
+  thấy kết quả mới luôn); trang Báo cáo phân tích có thêm biểu đồ Đạt / Chưa đạt theo đợt.
+
 ## 5. Sao lưu – khôi phục
 
 - Docker: `./scripts/backup.sh` (đặt cron 1h30 hằng ngày), khôi phục `./scripts/restore.sh backups/<thời điểm>`.
@@ -215,7 +224,7 @@ và api-gateway.
 ## 6. Kiểm thử
 
 ```bash
-./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 240 kiểm thử, SQLite trong bộ nhớ
+./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 243 kiểm thử, SQLite trong bộ nhớ
 python tests/integration_test.py --admin admin:MATKHAU --sv MSSV:MATKHAU     # tích hợp trên hệ thống đang chạy
 python tests/perf_test.py --admin admin:MATKHAU --users 20 --rounds 3         # hiệu năng (p50/p95)
 ```

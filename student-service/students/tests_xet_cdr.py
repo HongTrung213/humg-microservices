@@ -306,3 +306,17 @@ class GetJsonTests(TestCase):
                 cdr_engine._get_json(cdr_engine.EXAM_API + 'lichsuthi/', strict=True)
             self.assertEqual(cdr_engine.kiem_tra_nguon(),
                              ['Exam Service (kết quả thi, bảo lưu)', 'Certificate Service (chứng chỉ)'])
+
+
+class LamMoiCacheTests(TestCase):
+    def test_gateway_xoa_du_lieu_luu_tam_sau_khi_nhap(self):
+        cdr_engine._CACHE['records:all'] = (9e18, ['cu'])
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=token('service', username='gateway'))
+        self.assertEqual(c.post('/api/cdr/lam-moi/').status_code, 200)
+        self.assertEqual(cdr_engine._CACHE, {})
+
+    def test_sinh_vien_khong_duoc_goi(self):
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=token('student', username='2391050001'))
+        self.assertIn(c.post('/api/cdr/lam-moi/').status_code, (401, 403))

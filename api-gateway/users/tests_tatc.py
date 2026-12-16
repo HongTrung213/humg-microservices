@@ -217,3 +217,23 @@ class XoaCacheSauKhiNhapTests(TestCase):
         self.assertEqual(len(goi), 2)                       # lần 2 dùng bản lưu tạm, sau khi nhập thì lấy lại
         self.assertEqual(a, b)
         self.assertNotEqual(a, c)
+
+
+class BieuDoKetQuaTheoDotTests(TestCase):
+    """Báo cáo phân tích: biểu đồ Đạt / Chưa đạt của các đợt đã có kết quả (bỏ đợt thi thử, đợt chưa thi)."""
+
+    def test_bieu_do_ket_qua_theo_dot(self):
+        dang_nhap(self.client, 'cbbaocao', 'staff')
+        dot_sap = {'id': 8, 'loai': 'CDR_TH', 'so_dot': 3, 'nam_hoc': '2099-2100', 'ngay_bat_dau': '2099-01-16', 'thi_thu': False}
+        dot_tdnn = dict(DOT_TDNN, so_dot=1, nam_hoc='2025-2026')
+        def fake_par(urls, ttl=60, timeout=8):
+            return {u: ([{'diem_tong': 62, 'ket_qua_dat': True}, {'diem_tong': 30, 'ket_qua_dat': False},
+                         {'diem_tong': None, 'xep_loai': ''}] if 'dot_thi=3' in u else []) for u in urls}
+
+        with mock.patch('gateway.views.call_api', return_value=resp(200, [])), \
+                mock.patch('gateway.views._cached_get_json', return_value=[dot_tdnn, DOT_TDNN_TT, dot_sap]), \
+                mock.patch('gateway.views.parallel_get_json', side_effect=fake_par):
+            r = self.client.get('/admin/report-dashboard/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.context['ket_qua_dot_thi_data'],
+                         '{"labels": ["TĐNN đợt 1 2025-2026"], "dau": [1], "truot": [1]}')

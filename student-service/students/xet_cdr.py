@@ -257,3 +257,12 @@ def dot_xet_mo_khoa(request, pk):
                                     nguoi_duyet=nguoi_duyet, so_sv=dot.so_sv, so_dat=dot.so_dat)
     cdr_engine.clear_cache()
     return Response(_chi_tiet(dot))
+
+
+@api_view(['POST'])
+@permission_classes([GHI_DOT])
+def cdr_lam_moi(request):
+    """Bỏ dữ liệu thi / chứng chỉ lưu tạm của bộ xét CĐR. Gateway gọi ngay sau khi nhập file kết quả, để Tổng quan
+    sinh viên, phân loại, đợt rà soát thấy kết quả mới luôn (không phải chờ hết 30–60 giây lưu tạm)."""
+    cdr_engine.clear_cache()
+    return Response({'ok': True})

@@ -281,7 +281,7 @@
         <div class="chart-box">
             <div class="chart-title">
                 <span><i class="fas fa-chart-bar me-2" style="color: #38a169;"></i>Kết quả thi theo đợt</span>
-                <small>Đậu / Trượt</small>
+                <small>Đạt / Chưa đạt</small>
             </div>
             <div class="chart-container">
                 {% if ket_qua_dot_thi_data and ket_qua_dot_thi_data != 'null' %}
@@ -437,8 +437,8 @@ document.addEventListener('DOMContentLoaded', function() {
             data: {
                 labels: ketQuaDotThiData.labels,
                 datasets: [
-                    { label: 'Đậu', data: ketQuaDotThiData.dau || [], backgroundColor: '#38a169' },
-                    { label: 'Trượt', data: ketQuaDotThiData.truot || [], backgroundColor: '#e53e3e' }
+                    { label: 'Đạt', data: ketQuaDotThiData.dau || [], backgroundColor: '#38a169' },
+                    { label: 'Chưa đạt', data: ketQuaDotThiData.truot || [], backgroundColor: '#e53e3e' }
                 ]
             },
             options: {
