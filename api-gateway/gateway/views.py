@@ -1775,6 +1775,7 @@ def thongbao_create(request):
         }
         resp = call_api(request, 'POST', NOTIFICATION_SERVICE + 'thongbao/', data=data)
         if resp and resp.status_code == 201:
+            xoa_cache_du_lieu()             # trang Tổng quan sinh viên thấy ngay
             messages.success(request, 'Tạo thông báo thành công!')
             return redirect('thongbao_list')
         else:
@@ -1795,6 +1796,7 @@ def thongbao_edit(request, pk):
         }
         resp = call_api(request, 'PUT', NOTIFICATION_SERVICE + f'thongbao/{pk}/', data=data)
         if resp and resp.status_code == 200:
+            xoa_cache_du_lieu()             # trang Tổng quan sinh viên thấy ngay
             messages.success(request, 'Cập nhật thành công!')
             return redirect('thongbao_list')
         else:
@@ -1808,6 +1810,7 @@ def thongbao_delete(request, pk):
     if request.method == 'POST':
         resp = call_api(request, 'DELETE', NOTIFICATION_SERVICE + f'thongbao/{pk}/')
         if resp and resp.status_code == 204:
+            xoa_cache_du_lieu()             # trang Tổng quan sinh viên thấy ngay
             messages.success(request, 'Xóa thành công!')
         else:
             messages.error(request, 'Xóa thất bại!')

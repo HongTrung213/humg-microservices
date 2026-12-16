@@ -19,7 +19,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .access import admin_required
-from .views import CERT_SERVICE, STUDENT_SERVICE, _cached_get_json, _svc_headers, call_api
+from .views import CERT_SERVICE, STUDENT_SERVICE, _cached_get_json, _svc_headers, call_api, xoa_cache_du_lieu
 
 XAC_THUC = [
     ('TRA_CUU', 'Tra cứu CSDL / cổng thông tin của tổ chức cấp'),
@@ -267,6 +267,7 @@ def verify_certificate(request, pk):
         messages.error(request, 'Hành động không hợp lệ.')
         return redirect(back)
     if resp is not None and resp.status_code in (200, 201, 204):
+        xoa_cache_du_lieu()                 # Tổng quan sinh viên, phân loại thấy ngay chứng chỉ vừa xét
         messages.success(request, ok_msg)
     else:
         messages.error(request, _loi_api(resp, 'Thao tác thất bại.') if resp is not None else 'Không kết nối được hệ thống chứng chỉ.')
@@ -291,6 +292,7 @@ def quick_add_chung_chi(request, student_id):
     resp = call_api(request, 'POST', CERT_SERVICE + 'chungchi/', data=data, files=files) if files else \
         call_api(request, 'POST', CERT_SERVICE + 'chungchi/', data=data)
     if resp is not None and resp.status_code in (200, 201):
+        xoa_cache_du_lieu()
         messages.success(request, 'Đã thêm chứng chỉ' + (' và công nhận.' if trang_thai == 'DAT' else ' (chờ xác thực).'))
     else:
         messages.error(request, _loi_api(resp, 'Thêm chứng chỉ thất bại.') if resp is not None else 'Không kết nối được.')

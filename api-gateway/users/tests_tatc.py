@@ -218,6 +218,26 @@ class XoaCacheSauKhiNhapTests(TestCase):
         self.assertEqual(a, b)
         self.assertNotEqual(a, c)
 
+    def test_tong_quan_sinh_vien_va_bo_xet_cdr_lay_du_lieu_moi(self):
+        """Lưu tạm theo token dịch vụ (Tổng quan sinh viên) cũng đổi phiên bản; student-service được báo bỏ lưu tạm."""
+        from django.core.cache import cache
+        from gateway import views
+        cache.clear()
+        goi, bao = [], []
+
+        def fake_get(url, headers=None, timeout=None, params=None):
+            goi.append(url)
+            return resp(200, [{'id': len(goi)}])
+        with mock.patch('gateway.views.requests.get', side_effect=fake_get), \
+                mock.patch('gateway.views.requests.post', side_effect=lambda url, **kw: bao.append(url)):
+            a = views._cached_get_json('http://ce/api/chungchi/?sinh_vien_id=1')
+            b = views._cached_get_json('http://ce/api/chungchi/?sinh_vien_id=1')
+            views.xoa_cache_du_lieu()
+            c = views._cached_get_json('http://ce/api/chungchi/?sinh_vien_id=1')
+        self.assertEqual(a, b)
+        self.assertNotEqual(a, c)
+        self.assertTrue(bao and bao[0].endswith('cdr/lam-moi/'))
+
 
 class BieuDoKetQuaTheoDotTests(TestCase):
     """Báo cáo phân tích: biểu đồ Đạt / Chưa đạt của các đợt đã có kết quả (bỏ đợt thi thử, đợt chưa thi)."""
