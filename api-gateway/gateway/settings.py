@@ -155,6 +155,12 @@ KQT_API_KEY = os.getenv('KQT_API_KEY', '')
 KQT_TIMEOUT = float(os.getenv('KQT_TIMEOUT', '5'))
 KQT_CACHE_GIAY = int(os.getenv('KQT_CACHE_GIAY', '300'))
 
+# ===== CHỨNG CHỈ =====
+# Quy trình hiện hành: sinh viên nộp đơn + chứng chỉ trực tiếp tại Trung tâm -> Trung tâm tổng hợp, trình Hiệu trưởng
+# duyệt -> danh sách đã duyệt được nhập vào phần mềm. Sinh viên KHÔNG nộp chứng chỉ online (False).
+# Đặt True để mở lại biểu mẫu nộp chứng chỉ online trên cổng sinh viên.
+SV_NOP_CHUNG_CHI_ONLINE = os.getenv('SV_NOP_CHUNG_CHI_ONLINE', 'False') == 'True'
+
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [
     BASE_DIR / 'static',

@@ -12,8 +12,8 @@
 
 {% block page_actions %}
 <a href="{% url 'dot_thi_list' %}" class="btn btn-secondary"><i class="feather-arrow-left"></i> Quay lại</a>
-<a href="{{ url_import_lich }}" class="btn btn-primary"><i class="fa-regular fa-calendar-plus"></i> Import lịch thi</a>
-<a href="{{ url_import_diem }}" class="btn btn-outline-primary"><i class="fa-solid fa-file-import"></i> Import điểm</a>
+{% if url_import_lich %}<a href="{{ url_import_lich }}" class="btn btn-primary"><i class="fa-regular fa-calendar-plus"></i> Import lịch thi</a>{% endif %}
+<a href="{{ url_import_diem }}" class="btn {% if la_tatc %}btn-primary{% else %}btn-outline-primary{% endif %}"><i class="fa-solid fa-file-import"></i> {% if la_tatc %}Import kết quả học{% else %}Import điểm{% endif %}</a>
 <form method="post" action="{% url 'dot_thi_tinh_lai' dot_thi.id %}" class="d-inline" onsubmit="return confirm('Tính lại Đạt/Chưa đạt cho toàn bộ thí sinh của đợt theo điểm đạt hiện hành?');">
     {% csrf_token %}
     <button type="submit" class="btn btn-outline-primary" title="Tính lại kết quả"><i class="fa-solid fa-rotate"></i><span class="d-none d-xxl-inline"> Tính lại</span></button>
@@ -31,7 +31,7 @@
             <div class="col-6 col-lg-3"><span>Thời gian</span><strong>{{ dot_thi.ngay_bat_dau|date:"d/m/Y" }}{% if dot_thi.ngay_ket_thuc != dot_thi.ngay_bat_dau %} – {{ dot_thi.ngay_ket_thuc|date:"d/m/Y" }}{% endif %}</strong></div>
             <div class="col-6 col-lg-2"><span>Trạng thái</span><strong><span class="badge-status badge-{{ dot_thi.trang_thai_tone }}">{{ dot_thi.trang_thai_label }}</span></strong></div>
         </div>
-        {% if not dot_thi.thi_thu and dot_thi.loai != 'TDNN' %}
+        {% if not dot_thi.thi_thu and dot_thi.loai != 'TDNN' and not la_tatc %}
         <form method="post" action="{% url 'dot_thi_qd_cong_nhan' dot_thi.id %}" class="cdr-filter mt-3 p-2 rounded-3" style="background:var(--hu-sky-2,#f2f7fd)">
             {% csrf_token %}
             <span class="small fw-semibold"><i class="fa-regular fa-file-lines"></i> QĐ công nhận kết quả:</span>
@@ -43,6 +43,15 @@
             <span class="small text-muted">Hiệu lực 60 tháng kể từ ngày QĐ{% if not dot_thi.ngay_qd_cong_nhan %} (chưa nhập: tính từ ngày kết thúc đợt){% endif %}. Điểm đạt do Hội đồng quyết định; bỏ trống dùng mặc định. Đổi điểm đạt xong bấm "Tính lại kết quả".</span>
         </form>
         {% endif %}
+        {% if la_tatc %}
+        <div class="hu-mini-stats mt-3 mb-0">
+            <div><strong>{{ thong_ke.tong }}</strong><span>sinh viên</span></div>
+            <div class="is-blue"><strong>{{ thong_ke.co_diem }}</strong><span>đã có kết quả</span></div>
+            <div class="is-green"><strong>{{ thong_ke.dat }}</strong><span>đủ điều kiện học TA chính khóa</span></div>
+            <div class="is-gray"><strong>{{ thong_ke.khong_du }}</strong><span>không đủ điều kiện</span></div>
+        </div>
+        <p class="small text-muted mt-2 mb-0">Đủ điều kiện khi chuyên cần Đạt và điểm kiểm tra từ {{ diem_dat }}. Danh sách gửi Phòng Đào tạo: <a href="{% url 'ta_chinh_khoa' %}">Đủ điều kiện học tiếng Anh chính khóa</a>.</p>
+        {% else %}
         <div class="hu-mini-stats mt-3 mb-0">
             <div><strong>{{ thong_ke.tong }}</strong><span>thí sinh</span></div>
             <div class="is-blue"><strong>{{ thong_ke.co_lich }}</strong><span>đã có lịch thi</span></div>
@@ -50,17 +59,27 @@
             <div class="is-blue"><strong>{{ thong_ke.co_diem }}</strong><span>đã có điểm</span></div>
             <div class="is-green"><strong>{{ thong_ke.dat }}</strong><span>đạt (từ {{ diem_dat }} điểm)</span></div>
         </div>
+        {% endif %}
     </div>
 </div>
 
 {% if not thong_ke.tong %}
 <div class="dot-empty">
+    {% if la_tatc %}
+    <span class="hu-panel-icon"><i class="fa-solid fa-file-import"></i></span>
+    <div>
+        <strong>Đợt TATC chưa có kết quả</strong>
+        <p>Import file kết quả học TATC của Trung tâm (Mã SV, Họ và tên, Chuyên cần, Kết quả kiểm tra, Ghi chú). Phần mềm tự xét đủ / không đủ điều kiện học tiếng Anh chính khóa.</p>
+        <a href="{{ url_import_diem }}" class="btn btn-primary"><i class="fa-solid fa-file-import"></i> Import kết quả học</a>
+    </div>
+    {% else %}
     <span class="hu-panel-icon"><i class="fa-regular fa-calendar-plus"></i></span>
     <div>
         <strong>Đợt thi chưa có thí sinh</strong>
         <p>Import file Excel lịch thi của Trung tâm (danh sách thí sinh, ngày thi, ca/giờ thi, phòng thi). Lịch thi sẽ hiện tại đây và trong trang cá nhân của từng thí sinh.</p>
         <a href="{{ url_import_lich }}" class="btn btn-primary"><i class="fa-regular fa-calendar-plus"></i> Import lịch thi</a>
     </div>
+    {% endif %}
 </div>
 {% else %}
 <div class="card">
@@ -78,12 +97,13 @@
             {% if mon_tabs %}<input type="hidden" name="mon" value="{{ mon_chon }}">{% endif %}
             <select name="sort" class="form-select form-select-sm" aria-label="Sắp xếp" onchange="this.form.submit()">
                 <option value="ten" {% if sort_by == 'ten' %}selected{% endif %}>Theo tên</option>
-                <option value="phong" {% if sort_by == 'phong' %}selected{% endif %}>Theo ngày, ca, phòng</option>
+                {% if la_tatc %}<option value="nhom" {% if sort_by == 'nhom' %}selected{% endif %}>Theo nhóm lớp</option>{% else %}
+                <option value="phong" {% if sort_by == 'phong' %}selected{% endif %}>Theo ngày, ca, phòng</option>{% endif %}
                 <option value="mssv" {% if sort_by == 'mssv' %}selected{% endif %}>Theo MSSV</option>
             </select>
             <div class="app-search-form">
                 <i class="fa-solid fa-magnifying-glass"></i>
-                <input type="search" name="q" value="{{ search_query }}" placeholder="MSSV, họ tên, phòng thi..." aria-label="Tìm thí sinh">
+                <input type="search" name="q" value="{{ search_query }}" placeholder="{% if la_tatc %}MSSV, họ tên, nhóm, giảng viên...{% else %}MSSV, họ tên, phòng thi...{% endif %}" aria-label="Tìm thí sinh">
             </div>
         </form>
     </div>

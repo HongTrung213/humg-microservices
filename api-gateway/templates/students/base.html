@@ -54,7 +54,7 @@
                         <div class="student-nav-extra">
                             {% if request.user.is_authenticated %}
                             {% if la_can_bo %}<a href="{% url 'admin_dashboard' %}"><i class="fa-solid fa-gauge-high me-2"></i>Trang quản trị</a>{% else %}<a href="{% url 'students:dashboard' %}"><i class="fa-regular fa-user me-2"></i>Trang của tôi</a><a href="{% url 'students:dk_list' %}"><i class="fa-solid fa-people-group me-2"></i>Đăng ký lớp TĐNN</a><a href="{% url 'students:yeu_cau_ho_tro' %}"><i class="fa-regular fa-life-ring me-2"></i>Yêu cầu hỗ trợ</a>{% endif %}
-                            <a href="{% url 'students:nop_chung_chi' %}"><i class="fa-solid fa-file-arrow-up me-2"></i>Nộp chứng chỉ</a>
+                            <a href="{% url 'students:nop_chung_chi' %}"><i class="fa-solid fa-certificate me-2"></i>{% if nop_cc_online %}Nộp chứng chỉ{% else %}Chứng chỉ của tôi{% endif %}</a>
                             <a href="{% url 'students:dang_xuat' %}" class="text-danger"><i class="fa-solid fa-arrow-right-from-bracket me-2"></i>Đăng xuất</a>
                             {% else %}
                             <a href="{% url 'students:dang_nhap' %}"><i class="fa-regular fa-user me-2"></i>Đăng nhập</a>
@@ -126,7 +126,7 @@
                         <h2>Tiện ích</h2>
                         <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %}>Tra cứu kết quả</a>
                         <a href="{{ lich_thi_url }}" {% if tra_cuu_ngoai %}target="_blank" rel="noopener"{% endif %}>Lịch thi</a>
-                        <a href="{% url 'students:nop_chung_chi' %}">Nộp chứng chỉ</a>
+                        <a href="{% url 'students:nop_chung_chi' %}">{% if nop_cc_online %}Nộp chứng chỉ{% else %}Chứng chỉ{% endif %}</a>
                         <a href="{% url 'students:quy_che_list' %}">Quy chế</a>
                     </div>
                     <div class="col-6 col-lg-2">

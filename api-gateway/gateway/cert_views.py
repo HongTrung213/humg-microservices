@@ -10,6 +10,7 @@ import re
 from datetime import date
 
 import requests
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponse
@@ -104,6 +105,11 @@ def nop_chung_chi(request):
     if not sv:
         messages.error(request, 'Tài khoản chưa gắn hồ sơ sinh viên.')
         return redirect('students:dashboard')
+    nop_online = getattr(settings, 'SV_NOP_CHUNG_CHI_ONLINE', False)
+    if request.method == 'POST' and not nop_online:
+        messages.info(request, 'Chứng chỉ được nộp trực tiếp tại Trung tâm (đơn đề nghị + bản gốc chứng chỉ). '
+                               'Khi có danh sách đã được duyệt, chứng chỉ sẽ hiện trên trang của bạn.')
+        return redirect('students:nop_chung_chi')
     if request.method == 'POST':
         loi = _loi_file(request)
         if loi:
@@ -134,7 +140,8 @@ def nop_chung_chi(request):
     for c in da_nop:
         c['tone'] = TONE.get(c.get('trang_thai'), 'secondary')
     return render(request, 'students/nop_chung_chi.html', {
-        'danh_muc_cc': _danh_muc(_so_khoa(sv.get('khoa_hoc'))), 'da_nop': da_nop, 'sinh_vien': sv,
+        'danh_muc_cc': _danh_muc(_so_khoa(sv.get('khoa_hoc'))) if nop_online else [], 'da_nop': da_nop, 'sinh_vien': sv,
+        'nop_online': nop_online,
     })
 
 

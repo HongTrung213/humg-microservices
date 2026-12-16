@@ -76,7 +76,7 @@
                         <li class="{% if u == 'student_list' or u == 'student_detail' %}active{% endif %}"><a href="{% url 'student_list' %}">Sinh viên</a></li>
                         {% endif %}
 
-                        <li class="has-submenu {% if u in 'report_dashboard bao_cao_cdr xet_tot_nghiep dot_xet_list dot_xet_detail danh_sach_canh_bao gui_canh_bao canh_bao_cau_hinh canh_bao_lich_su phan_loai_sinh_vien bao_luu_diem_list' %}active{% endif %}">
+                        <li class="has-submenu {% if u in 'report_dashboard bao_cao_cdr xet_tot_nghiep ta_chinh_khoa dot_xet_list dot_xet_detail danh_sach_canh_bao gui_canh_bao canh_bao_cau_hinh canh_bao_lich_su phan_loai_sinh_vien bao_luu_diem_list' %}active{% endif %}">
                             <a href="#">Chuẩn đầu ra <i class="fas fa-chevron-down"></i></a>
                             <ul class="submenu">
                                 <li class="{% if u == 'bao_cao_cdr' %}active{% endif %}"><a href="{% url 'bao_cao_cdr' %}">Báo cáo theo khoa / ngành / lớp</a></li>
@@ -85,6 +85,7 @@
                                 {% if la_quan_tri %}<li class="{% if u == 'gui_canh_bao' %}active{% endif %}"><a href="{% url 'gui_canh_bao' %}">Gửi cảnh báo</a></li>{% endif %}
                                 <li class="{% if u == 'dot_xet_list' or u == 'dot_xet_detail' %}active{% endif %}"><a href="{% url 'dot_xet_list' %}">Danh sách CĐR gửi Phòng Đào tạo</a></li>
                                 <li class="{% if u == 'xet_tot_nghiep' %}active{% endif %}"><a href="{% url 'xet_tot_nghiep' %}">Rà soát nhanh điều kiện CĐR</a></li>
+                                <li class="{% if u == 'ta_chinh_khoa' %}active{% endif %}"><a href="{% url 'ta_chinh_khoa' %}">Đủ điều kiện học TA chính khóa</a></li>
                                 <li class="{% if u == 'report_dashboard' %}active{% endif %}"><a href="{% url 'report_dashboard' %}">Dashboard thống kê</a></li>
                                 {% if la_quan_tri %}<li class="{% if u == 'bao_luu_diem_list' %}active{% endif %}"><a href="{% url 'bao_luu_diem_list' %}">Bảo lưu điểm</a></li>{% endif %}
                             </ul>

@@ -1,3 +1,26 @@
+{% if la_tatc %}
+<div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle lst-table">
+        <thead>
+            <tr><th>MSSV</th><th>Họ tên</th><th>Nhóm · Giảng viên</th><th>Chuyên cần</th><th>Điểm kiểm tra</th><th>Kết luận</th></tr>
+        </thead>
+        <tbody>
+            {% for l in page %}
+            <tr>
+                <td data-label="MSSV" class="text-nowrap"><strong>{{ l.ma_sv|default:"–" }}</strong></td>
+                <td data-label="Họ tên" class="text-nowrap">{{ l.ho_ten }}{% if l.ghi_chu %}<span class="lst-parts text-danger" title="{{ l.ghi_chu }}">{{ l.ghi_chu|truncatechars:60 }}</span>{% endif %}</td>
+                <td data-label="Nhóm · Giảng viên"><div class="text-nowrap">{{ l.nhom|default:"–" }}</div>{% if l.giang_vien %}<div class="small text-muted">{{ l.giang_vien }}</div>{% endif %}</td>
+                <td data-label="Chuyên cần">{% if l.chuyen_can %}<span class="badge-status {% if l.chuyen_can_dat %}badge-success{% else %}badge-danger{% endif %}">{{ l.chuyen_can }}</span>{% else %}<span class="text-muted">–</span>{% endif %}</td>
+                <td data-label="Điểm kiểm tra">{% if l.diem_tong is not None %}<strong>{{ l.diem_tong }}</strong>{% else %}<span class="text-muted">Chưa có</span>{% endif %}</td>
+                <td data-label="Kết luận">{% if l.ket_qua_dat %}<span class="badge-status badge-success">Đủ điều kiện</span>{% else %}<span class="badge-status badge-danger">Không đủ điều kiện</span>{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6"><div class="empty-state"><i class="feather-search"></i><strong>Không tìm thấy sinh viên</strong>Thử từ khoá khác (MSSV, họ tên, nhóm).</div></td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
 <div class="table-responsive">
     <table class="table table-hover mb-0 align-middle lst-table">
         <thead>
@@ -44,6 +67,7 @@
         </tbody>
     </table>
 </div>
+{% endif %}
 {% if page.has_other_pages %}
 <nav class="d-flex justify-content-center py-3" aria-label="Phân trang">
     <ul class="pagination mb-0">

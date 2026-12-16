@@ -7,7 +7,7 @@ from unittest import mock
 from django.contrib.auth.models import AnonymousUser, User
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
 
 from gateway import ms_auth
 from gateway.access import admin_required, backoffice_required, superadmin_required, vai_tro
@@ -314,6 +314,7 @@ class RaSoatQuyenTests(TestCase):
                                                                        'Content-Disposition': 'inline; filename="a.png"'})
         self.assertTrue(tra_file_an_toan(anh)['Content-Disposition'].startswith('inline'))
 
+    @override_settings(SV_NOP_CHUNG_CHI_ONLINE=True)
     def test_nop_file_sai_dinh_dang_bi_chan(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
         self.tao('2521050010', 'student', 'Sinh#Vien2026')

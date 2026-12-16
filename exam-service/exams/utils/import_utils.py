@@ -282,6 +282,34 @@ def parse_score_row(row, loai):
     return parsed
 
 
+def parse_tatc_row(row):
+    """Một dòng file "KQ học TATC" của Trung tâm: Mã SV | Họ và Tên | Khóa | Chuyên cần | Kết quả kiểm tra |
+    Nhóm | Ghi chú (kết luận đủ / không đủ điều kiện học TA chính khóa) | GV | Check HP (không dùng)."""
+    mssv = extract_mssv(row.get('mssv'))
+    ket_luan = get_first(row, ['ghichu', 'ketluan', 'xeploai'])
+    diem = get_float_first(row, ['ketquakiemtra', 'diemkiemtra', 'ketqua', 'diemtong', 'tongdiem', 'diem'])
+    parsed = {
+        'mssv': mssv,
+        'ho_ten': _ho_ten(row),
+        'd1': None, 'd2': None, 'd3': None, 'd4': None,
+        'diem_tong': diem,
+        'chuyen_can': get_first(row, ['chuyencan'])[:20],
+        'nhom': get_first(row, ['nhom', 'nhomlop'])[:50],
+        'giang_vien': get_first(row, ['gv', 'giangvien', 'giaovien'])[:100],
+        'ket_luan_file': ket_luan,
+        'sbd': '',
+        'co_bao_luu': False,
+        'huy_kq': False,
+        'skip_reason': None,
+    }
+    parsed['ket_qua_file'], _ = parse_xep_loai(ket_luan)
+    nk = normalize_key(ket_luan) + normalize_key(parsed['chuyen_can'])
+    parsed['vang_thi'] = 'vang' in nk and parsed['diem_tong'] is None
+    parsed['xep_loai'] = ''
+    parsed['ghi_chu'] = ''
+    return parsed
+
+
 def _find_like(row, contains, exclude=()):
     """Giá trị ô đầu tiên có tên cột chứa một trong các chuỗi `contains` (dùng cho tiêu đề dài,
     vd. "Tên phòng thi trên Microsoft Teams", "Ngày thi thử"). Bỏ qua cột trùng tên đã đánh số."""

@@ -84,6 +84,7 @@ def context(request):
         'tt_dien_thoai_so': ''.join(c for c in getattr(settings, 'TT_DIEN_THOAI', '') if c.isdigit()),
         'tt_email': getattr(settings, 'TT_EMAIL', ''),
         'kqt_url': getattr(settings, 'KQT_URL', ''),
+        'nop_cc_online': getattr(settings, 'SV_NOP_CHUNG_CHI_ONLINE', False),
         # Sinh viên / khách tra cứu kết quả trên kqt; cán bộ dùng trang tra cứu nội bộ (tra được mọi MSSV)
         'tra_cuu_ngoai': bool(getattr(settings, 'KQT_URL', '')) and role not in CAN_BO,
         'tra_cuu_url': (getattr(settings, 'KQT_URL', '') if getattr(settings, 'KQT_URL', '') and role not in CAN_BO

@@ -116,23 +116,34 @@ LOAI_DOT_DAY_DU = {
     'CDR_NN': 'Chuẩn đầu ra Ngoại ngữ',
     'TDNN': 'Trình độ ngoại ngữ',
     'TIN_CHI': 'Trình độ ngoại ngữ',      # mã cũ
+    'TATC': 'Kết quả học Tiếng Anh tăng cường (TATC)',
 }
-LOAI_DOT_NGAN = {'CDR_TH': 'CĐR CNTT', 'CDR_NN': 'CĐR Ngoại ngữ', 'TDNN': 'TĐNN', 'TIN_CHI': 'TĐNN'}
-MON_THEO_LOAI = {'CDR_TH': 'CDR_TIN_HOC', 'CDR_NN': 'CDR_NGOAI_NGU', 'TDNN': 'TA_DAU_VAO', 'TIN_CHI': 'TA_DAU_VAO'}
-TEN_MON = {'TA_DAU_VAO': 'Trình độ ngoại ngữ (TĐNN)', 'CDR_NGOAI_NGU': 'CĐR Ngoại ngữ', 'CDR_TIN_HOC': 'CĐR CNTT'}
+LOAI_DOT_NGAN = {'CDR_TH': 'CĐR CNTT', 'CDR_NN': 'CĐR Ngoại ngữ', 'TDNN': 'TĐNN', 'TIN_CHI': 'TĐNN', 'TATC': 'TATC'}
+MON_THEO_LOAI = {'CDR_TH': 'CDR_TIN_HOC', 'CDR_NN': 'CDR_NGOAI_NGU', 'TDNN': 'TA_DAU_VAO', 'TIN_CHI': 'TA_DAU_VAO', 'TATC': 'TATC'}
+TEN_MON = {'TA_DAU_VAO': 'Trình độ ngoại ngữ (TĐNN)', 'CDR_NGOAI_NGU': 'CĐR Ngoại ngữ', 'CDR_TIN_HOC': 'CĐR CNTT',
+           'TATC': 'Tiếng Anh tăng cường (TATC)'}
 IMPORT_THEO_LOAI = {     # (lịch thi, điểm) -> khoá IMPORT_EXAM_CONFIG
     'CDR_TH': ('lich_thi_cntt', 'diem_cntt'),
     'CDR_NN': ('lich_thi_nn', 'diem_cdr_nn'),
     'TDNN': ('lich_thi_tdnn', 'diem_tdnn'),
     'TIN_CHI': ('lich_thi_tdnn', 'diem_tdnn'),
+    'TATC': (None, 'diem_tatc'),          # TATC: chỉ có file kết quả học, không có lịch thi
 }
-MA_LOAI_DOT = {'CDR_TH': 'CNTT', 'CDR_NN': 'CDRNN', 'TDNN': 'TDNN'}
+MA_LOAI_DOT = {'CDR_TH': 'CNTT', 'CDR_NN': 'CDRNN', 'TDNN': 'TDNN', 'TATC': 'TATC'}
+LOAI_DOT_TAO = ('CDR_TH', 'CDR_NN', 'TDNN', 'TATC')
 SO_LA_MA = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
 
 
 def _nam_hoc_hien_tai(d=None):
     d = d or datetime.now().date()
     return f'{d.year}-{d.year + 1}' if d.month >= 8 else f'{d.year - 1}-{d.year}'
+
+
+def _bo_dau_key(text):
+    """'Không Đạt' -> 'khongdat', 'Đạt' -> 'dat' (so khớp không dấu, không khoảng trắng)."""
+    import unicodedata
+    t = str(text or '').lower().replace('đ', 'd')
+    return ''.join(c for c in unicodedata.normalize('NFD', t) if unicodedata.category(c) != 'Mn' and not c.isspace())
 
 
 def _trang_thai_dot(dot, today=None):
@@ -276,10 +287,23 @@ def _scope_key(request):
     return 'all'
 
 
+def _cache_ver():
+    return _cache.get('api_cache_ver') or 0
+
+
+def xoa_cache_du_lieu():
+    """Sau khi nhập dữ liệu (sinh viên, lịch thi, điểm, kết quả TATC): bỏ dữ liệu lưu tạm của các trang quản trị
+    để trang chi tiết đợt, báo cáo thấy ngay sinh viên / kết quả vừa nhập (không phải chờ hết thời gian lưu tạm)."""
+    try:
+        _cache.incr('api_cache_ver')
+    except ValueError:
+        _cache.set('api_cache_ver', 1, None)
+
+
 def parallel_api_get(request, urls, ttl=60, timeout=30):
     """Parallel API GET co JWT auth (cho admin views). Return {url: data}."""
     headers = _auth_headers(request)
-    scope = _scope_key(request)
+    scope = f'{_scope_key(request)}:v{_cache_ver()}'
     results = {}
     to_fetch = []
     for url in urls:
@@ -850,7 +874,7 @@ def dot_thi_list(request):
     y0 = int(nam_nay[:4])
     return render(request, 'admin/exams/dot_thi_list.html', {
         'dot_this': dot_this,
-        'loai_choices': [(k, LOAI_DOT_DAY_DU[k]) for k in ('CDR_TH', 'CDR_NN', 'TDNN')],
+        'loai_choices': [(k, LOAI_DOT_DAY_DU[k]) for k in LOAI_DOT_TAO],
         'nam_hoc_choices': [f'{y}-{y + 1}' for y in range(y0 + 1, y0 - 3, -1)],
         'nam_hoc_mac_dinh': nam_nay,
         'so_dot_choices': [(i, SO_LA_MA[i]) for i in range(1, 13)],
@@ -868,7 +892,7 @@ def dot_thi_create(request):
     if request.method != 'POST':
         return redirect(f"{reverse_url('dot_thi_list')}?tao=1")
     loai = request.POST.get('loai') or ''
-    if loai not in ('CDR_TH', 'CDR_NN', 'TDNN'):
+    if loai not in LOAI_DOT_TAO:
         messages.error(request, 'Vui lòng chọn môn thi.')
         return redirect(f"{reverse_url('dot_thi_list')}?tao=1")
     try:
@@ -909,7 +933,8 @@ def dot_thi_create(request):
     resp = call_api(request, 'POST', EXAM_SERVICE + 'dotthi/', data=data)
     if resp is not None and resp.status_code == 201:
         dot = resp.json()
-        messages.success(request, f"Đã tạo đợt {dot.get('ma_dot')} – {LOAI_DOT_DAY_DU[loai]}. Bước tiếp theo: import file Excel lịch thi.")
+        buoc = 'import file kết quả học TATC' if loai == 'TATC' else 'import file Excel lịch thi'
+        messages.success(request, f"Đã tạo đợt {dot.get('ma_dot')} – {LOAI_DOT_DAY_DU[loai]}. Bước tiếp theo: {buoc}.")
         return redirect('dot_thi_detail', pk=dot.get('id'))
     try:
         err = resp.json() if resp is not None else {}
@@ -962,7 +987,7 @@ def dot_thi_detail(request, pk):
 
     mon_dot = dot_thi['mon_thi']
     # Đợt mới chỉ có 1 môn; đợt cũ (tạo theo cách trước) có thể còn dữ liệu môn khác -> hiện tab
-    mon_co = [m for m in ('TA_DAU_VAO', 'CDR_NGOAI_NGU', 'CDR_TIN_HOC')
+    mon_co = [m for m in ('TA_DAU_VAO', 'CDR_NGOAI_NGU', 'CDR_TIN_HOC', 'TATC')
               if m == mon_dot or any(l.get('mon_thi') == m for l in lich_su)]
     mon_chon = request.GET.get('mon') if request.GET.get('mon') in mon_co else mon_dot
     ds = [l for l in lich_su if l.get('mon_thi') == mon_chon]
@@ -970,7 +995,10 @@ def dot_thi_detail(request, pk):
     q = (request.GET.get('q') or '').strip().lower()
     if q:
         ds = [l for l in ds if q in l['ma_sv'].lower() or q in l['ho_ten'].lower() or q in str(l.get('sbd') or '').lower()
-              or q in str(l.get('phong_thi') or '').lower()]
+              or q in str(l.get('phong_thi') or '').lower() or q in str(l.get('nhom') or '').lower()
+              or q in str(l.get('giang_vien') or '').lower()]
+    for l in ds:
+        l['chuyen_can_dat'] = _bo_dau_key(l.get('chuyen_can')) == 'dat'
     co_diem = [l for l in ds if l.get('diem_tong') is not None]
     thong_ke = {
         'tong': len([l for l in lich_su if l.get('mon_thi') == mon_chon]),
@@ -979,11 +1007,14 @@ def dot_thi_detail(request, pk):
         'dat': sum(1 for l in co_diem if l.get('ket_qua_dat')),
         'so_phong': len({l.get('phong_thi') for l in ds if l.get('phong_thi')}),
     }
+    thong_ke['khong_du'] = thong_ke['co_diem'] - thong_ke['dat']
     sort = request.GET.get('sort', 'ten')
     if sort == 'phong':
         ds.sort(key=lambda l: (str(l.get('ngay_thi') or ''), str(l.get('ca_thi') or ''), str(l.get('phong_thi') or ''), l['ho_ten']))
     elif sort == 'mssv':
         ds.sort(key=lambda l: l['ma_sv'])
+    elif sort == 'nhom':
+        ds.sort(key=lambda l: (str(l.get('nhom') or ''), (l['ho_ten'].split() or [''])[-1].lower()))
     else:   # theo tên (kiểu Việt Nam: tên rồi họ đệm)
         ds.sort(key=lambda l: ((l['ho_ten'].split() or [''])[-1].lower(), l['ho_ten'].lower()))
     page = Paginator(ds, 25).get_page(request.GET.get('p', 1))
@@ -1001,8 +1032,9 @@ def dot_thi_detail(request, pk):
         'search_query': request.GET.get('q', ''),
         'sort_by': sort,
         'diem_dat': dot_thi.get('diem_dat') if dot_thi.get('diem_dat') is not None else DIEM_DAT.get(mon_dot),
-        'url_import_lich': reverse_url('dot_thi_import', pk, 'lich-thi'),
+        'url_import_lich': reverse_url('dot_thi_import', pk, 'lich-thi') if key_lich else '',
         'url_import_diem': reverse_url('dot_thi_import', pk, 'diem'),
+        'la_tatc': mon_dot == 'TATC',
     })
 
 
@@ -1015,6 +1047,9 @@ def dot_thi_import(request, pk, kind):
         messages.error(request, 'Không tìm thấy đợt thi!')
         return redirect('dot_thi_list')
     key_lich, key_diem = IMPORT_THEO_LOAI.get(dot.get('loai'), ('lich_thi_nn', 'diem_cdr_nn'))
+    if kind == 'lich-thi' and not key_lich:
+        messages.info(request, 'Đợt TATC không có lịch thi – chỉ nhập file kết quả học.')
+        return redirect('dot_thi_import', pk=pk, kind='diem')
     return import_exam_data(request, key_lich if kind == 'lich-thi' else key_diem, dot_co_dinh=dot)
 
 
@@ -1092,6 +1127,7 @@ def import_excel_student(request):
         except ValueError:
             data = {}
         if resp is not None and resp.status_code == 200:
+            xoa_cache_du_lieu()
             messages.success(request, f"Import xong: {data.get('created', 0)} sinh viên mới, {data.get('updated', 0)} cập nhật.")
             errs = data.get('errors') or []
             if errs:
@@ -1104,8 +1140,8 @@ def import_excel_student(request):
     return render(request, 'admin/students/import_excel.html')
 
 # Điểm đạt (thang 100) – khớp exams.models.DIEM_DAT của exam-service
-DIEM_DAT = {'TA_DAU_VAO': 50, 'CDR_NGOAI_NGU': 90, 'CDR_TIN_HOC': 50}
-DIEM_DAT_LOAI = {'tdnn': 50, 'cdr_nn': 90, 'cntt': 50}
+DIEM_DAT = {'TA_DAU_VAO': 50, 'CDR_NGOAI_NGU': 90, 'CDR_TIN_HOC': 50, 'TATC': 50}
+DIEM_DAT_LOAI = {'tdnn': 50, 'cdr_nn': 90, 'cntt': 50, 'tatc': 50}
 
 
 @admin_required
@@ -1132,7 +1168,7 @@ def dot_thi_tinh_lai(request, pk):
     except ValueError:
         body = {}
     if resp is not None and resp.status_code == 200:
-        messages.success(request, f"Đã tính lại {body.get('tong', 0)} kết quả ({body.get('thay_doi', 0)} thay đổi) theo điểm đạt TĐNN 50 · CĐR NN 90 · CĐR Tin học 50.")
+        messages.success(request, f"Đã tính lại {body.get('tong', 0)} kết quả ({body.get('thay_doi', 0)} thay đổi) theo điểm đạt TĐNN 50 · CĐR NN 90 · CĐR Tin học 50 · TATC 50 (kèm chuyên cần Đạt).")
     else:
         messages.error(request, 'Không tính lại được kết quả của đợt thi.')
     return redirect('dot_thi_detail', pk=pk)
@@ -1174,6 +1210,14 @@ IMPORT_EXAM_CONFIG = {
         'endpoint': 'import-exam-scores/', 'params': {'loai': 'cntt'}, 'loai_dot': ['CDR_TH'],
         'columns': ['Mã sinh viên', 'Họ và tên', 'Trắc nghiệm', 'Thực hành', 'Điểm đánh giá', 'Xếp loại', 'Ghi chú'],
         'optional': ['Bảo lưu', 'SBD'],
+    },
+    'diem_tatc': {
+        'title': 'Import kết quả học Tiếng Anh tăng cường (TATC)', 'kind': 'diem', 'mon': 'Tiếng Anh tăng cường (TATC)',
+        'endpoint': 'import-exam-scores/', 'params': {'loai': 'tatc'}, 'loai_dot': ['TATC'],
+        'columns': ['Mã SV', 'Họ và Tên', 'Chuyên cần', 'Kết quả kiểm tra', 'Ghi chú (kết luận đủ / không đủ điều kiện)'],
+        'optional': ['Khóa', 'Nhóm', 'GV'],
+        'ghi_chu_mau': 'Đủ điều kiện học tiếng Anh chính khóa khi chuyên cần Đạt và điểm kiểm tra từ 50. '
+                       'Phần mềm tự tính lại và báo những dòng có kết luận trong file khác với quy tắc. Cột "Check HP" không được nhập.',
     },
 }
 
@@ -1315,6 +1359,7 @@ def import_exam_data(request, loai, dot_co_dinh=None):
                 token = ''
                 total = import_result['created'] + import_result['updated']
                 if total:
+                    xoa_cache_du_lieu()
                     messages.success(request, f"Đã import {total} sinh viên: {import_result['created']} thêm mới, {import_result['updated']} cập nhật.")
                 else:
                     messages.warning(request, 'Không có dòng nào được ghi — xem chi tiết bên dưới.')

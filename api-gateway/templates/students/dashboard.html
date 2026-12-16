@@ -38,7 +38,7 @@
             <div class="sd-hero-actions">
                 <a href="{{ lich_thi_url }}" {% if tra_cuu_ngoai %}target="_blank" rel="noopener"{% endif %} class="sd-action"><i class="fa-regular fa-calendar-check"></i>Lịch thi</a>
                 <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %} class="sd-action"><i class="fa-solid fa-magnifying-glass"></i>Tra cứu</a>
-                <a href="{% url 'students:nop_chung_chi' %}" class="sd-action"><i class="fa-solid fa-file-arrow-up"></i>Nộp chứng chỉ</a>
+                <a href="{% url 'students:nop_chung_chi' %}" class="sd-action"><i class="fa-solid fa-certificate"></i>{% if nop_cc_online %}Nộp chứng chỉ{% else %}Chứng chỉ{% endif %}</a>
                 <a href="{% url 'students:danh_sach_lop' %}" class="sd-action"><i class="fa-solid fa-chalkboard-user"></i>Đăng ký lớp</a>
             </div>
         </div>
@@ -118,7 +118,11 @@
                                         </td>
                                         <td class="text-center" data-label="Tổng"><span class="sd-total">{{ kq.diem_tong|default_if_none:"–" }}</span></td>
                                         <td data-label="Kết quả">
-                                            {% if kq.ket_qua_dat %}
+                                            {% if kq.mon_thi == 'TATC' %}
+                                            {% if kq.ket_qua_dat %}<span class="hu-pill is-green"><i class="fa-solid fa-circle-check"></i>Đủ điều kiện</span>
+                                            {% else %}<span class="hu-pill is-red"><i class="fa-solid fa-circle-xmark"></i>Chưa đủ điều kiện</span>{% endif %}
+                                            <div class="small text-muted mt-1">Học tiếng Anh chính khóa: cần chuyên cần Đạt và điểm từ {{ kq.diem_dat|default:50|floatformat:"-1" }}</div>
+                                            {% elif kq.ket_qua_dat %}
                                             <span class="hu-pill is-green"><i class="fa-solid fa-circle-check"></i>Đạt</span>
                                             {% elif kq.xep_loai == 'Vắng thi' %}
                                             <span class="hu-pill is-gray"><i class="fa-solid fa-user-slash"></i>Vắng thi</span>
@@ -126,7 +130,7 @@
                                             <span class="hu-pill is-red"><i class="fa-solid fa-circle-xmark"></i>Chưa đạt</span>
                                             {% endif %}
                                             {% if kq.ket_qua_chi_tiet %}<div class="small mt-1">{{ kq.ket_qua_chi_tiet }}</div>{% endif %}
-                                            {% if kq.diem_dat is not None %}<div class="small text-muted mt-1">Đạt từ {{ kq.diem_dat|floatformat:"-1" }} điểm</div>{% endif %}
+                                            {% if kq.diem_dat is not None and kq.mon_thi != 'TATC' %}<div class="small text-muted mt-1">Đạt từ {{ kq.diem_dat|floatformat:"-1" }} điểm</div>{% endif %}
                                             {% if kq.hieu_luc_den %}<div class="small text-muted">Hiệu lực đến {{ kq.hieu_luc_den }}</div>{% endif %}
                                         </td>
                                     </tr>
@@ -292,8 +296,9 @@
                 <div class="hu-panel" id="chung-chi">
                     <div class="hu-panel-head">
                         <span class="hu-panel-icon is-orange"><i class="fa-solid fa-certificate"></i></span>
-                        <div><h2>Chứng chỉ đã nộp</h2></div>
-                        <div class="hu-panel-actions"><a href="{% url 'students:nop_chung_chi' %}" class="btn btn-sm btn-primary"><i class="fa-solid fa-upload"></i> Nộp</a></div>
+                        <div><h2>{% if nop_cc_online %}Chứng chỉ đã nộp{% else %}Chứng chỉ đã ghi nhận{% endif %}</h2></div>
+                        {% if nop_cc_online %}<div class="hu-panel-actions"><a href="{% url 'students:nop_chung_chi' %}" class="btn btn-sm btn-primary"><i class="fa-solid fa-upload"></i> Nộp</a></div>
+                        {% else %}<div class="hu-panel-actions"><a href="{% url 'students:nop_chung_chi' %}" class="btn btn-sm btn-outline-primary">Cách nộp</a></div>{% endif %}
                     </div>
                     <div class="hu-panel-body">
                         {% for cc in chung_chi %}
@@ -302,12 +307,13 @@
                                 <strong>{{ cc.danh_muc.ten_danh_muc|default:"Chứng chỉ" }}</strong>
                                 <small>{% if cc.danh_muc.loai == 'NGOAI_NGU' %}Ngoại ngữ{% elif cc.danh_muc.loai == 'TIN_HOC' %}Tin học{% endif %}{% if cc.so_chung_chi %} · Số {{ cc.so_chung_chi }}{% endif %}</small>
                             </div>
-                            {% if cc.trang_thai == 'DAT' %}<span class="hu-pill is-green">Đã xác minh</span>
+                            {% if cc.trang_thai == 'DAT' %}<span class="hu-pill is-green">{% if nop_cc_online %}Đã xác minh{% else %}Đã công nhận{% endif %}</span>
                             {% elif cc.trang_thai == 'CHO' %}<span class="hu-pill is-orange">Chờ duyệt</span>
                             {% else %}<span class="hu-pill is-red">Cần bổ sung</span>{% endif %}
                         </div>
                         {% empty %}
-                        <div class="hu-empty py-3"><i class="fa-regular fa-file-lines"></i>Chưa nộp chứng chỉ nào.<br><small>Chứng chỉ quốc tế (IELTS, TOEIC, MOS…) được quy đổi sang chuẩn đầu ra.</small></div>
+                        {% if nop_cc_online %}<div class="hu-empty py-3"><i class="fa-regular fa-file-lines"></i>Chưa nộp chứng chỉ nào.<br><small>Chứng chỉ quốc tế (IELTS, TOEIC, MOS…) được quy đổi sang chuẩn đầu ra.</small></div>
+                        {% else %}<div class="hu-empty py-3"><i class="fa-regular fa-file-lines"></i>Chưa có chứng chỉ được ghi nhận.<br><small>Nộp đơn và bản gốc chứng chỉ tại Trung tâm; chứng chỉ hiện ở đây khi có danh sách đã duyệt.</small></div>{% endif %}
                         {% endfor %}
                     </div>
                 </div>

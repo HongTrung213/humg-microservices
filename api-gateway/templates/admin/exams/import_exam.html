@@ -8,7 +8,7 @@
 {% block breadcrumb_items %}
 <li class="breadcrumb-item"><a href="{% url 'dot_thi_list' %}">Đợt thi</a></li>
 {% if dot_chon %}<li class="breadcrumb-item"><a href="{% url 'dot_thi_detail' dot_chon.id %}">{{ dot_chon.ma_dot }}</a></li>{% endif %}
-<li class="breadcrumb-item active" aria-current="page">{% if cfg.kind == 'lich' %}Import lịch thi{% else %}Import điểm{% endif %}</li>
+<li class="breadcrumb-item active" aria-current="page">{% if cfg.kind == 'lich' %}Import lịch thi{% elif cfg.params.loai == 'tatc' %}Import kết quả học TATC{% else %}Import điểm{% endif %}</li>
 {% endblock %}
 
 {% block page_actions %}
@@ -32,7 +32,7 @@
                 <div class="hu-panel-head">
                     <span class="hu-panel-icon"><i class="fas fa-file-excel"></i></span>
                     <div>
-                        <h4>Tải file {% if cfg.kind == 'lich' %}lịch thi{% else %}kết quả thi{% endif %} – {{ cfg.mon }}</h4>
+                        <h4>Tải file {% if cfg.kind == 'lich' %}lịch thi{% elif cfg.params.loai == 'tatc' %}kết quả học{% else %}kết quả thi{% endif %} – {{ cfg.mon }}</h4>
                         <p>Hệ thống đọc thử trước, chỉ ghi dữ liệu khi bạn bấm <strong>Xác nhận import</strong>.</p>
                     </div>
                 </div>
@@ -122,7 +122,10 @@
                         <div><strong>{{ preview.tong_dong }}</strong><span>dòng hợp lệ</span></div>
                         <div class="is-green"><strong>{{ preview.se_them_moi }}</strong><span>thêm mới</span></div>
                         <div class="is-blue"><strong>{{ preview.se_cap_nhat }}</strong><span>cập nhật</span></div>
-                        {% if cfg.kind == 'diem' %}
+                        {% if cfg.params.loai == 'tatc' %}
+                        <div class="is-green"><strong>{{ preview.dat }}</strong><span>đủ điều kiện</span></div>
+                        <div class="{% if preview.lech %}is-orange{% else %}is-gray{% endif %}"><strong>{{ preview.lech|length }}</strong><span>lệch kết luận</span></div>
+                        {% elif cfg.kind == 'diem' %}
                         <div class="is-green"><strong>{{ preview.dat }}</strong><span>đạt (≥ {{ diem_dat }})</span></div>
                         <div class="is-gray"><strong>{{ preview.vang }}</strong><span>vắng thi</span></div>
                         {% endif %}
@@ -143,10 +146,12 @@
                                     <th>Dòng</th><th>MSSV</th><th>Họ tên</th>
                                     {% if cfg.kind == 'lich' %}
                                     <th>Ngày thi</th><th>Ca</th><th>Phòng</th><th>Vấn đáp</th>
+                                    {% elif cfg.params.loai == 'tatc' %}
+                                    <th>Nhóm</th><th>Chuyên cần</th><th class="text-end">Điểm KT</th><th>Kết luận</th>
                                     {% else %}
                                     <th class="text-end">TP1</th><th class="text-end">TP2</th>{% if cfg.params.loai != 'cntt' %}<th class="text-end">TP3</th><th class="text-end">TP4</th>{% endif %}<th class="text-end">Tổng</th><th>Kết quả</th>
                                     {% endif %}
-                                    <th>Ghi chú</th><th>Trạng thái</th>
+                                    {% if cfg.params.loai != 'tatc' %}<th>Ghi chú</th>{% endif %}<th>Trạng thái</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -160,6 +165,11 @@
                                     <td class="text-nowrap">{{ r.ca_thi|default:"—" }}</td>
                                     <td>{{ r.phong_thi|default:"—" }}</td>
                                     <td class="text-nowrap small">{% if r.ngay_thi_2 %}{{ r.ngay_thi_2 }} · {{ r.ca_thi_2 }} · {{ r.phong_thi_2 }}{% else %}—{% endif %}</td>
+                                    {% elif cfg.params.loai == 'tatc' %}
+                                    <td class="text-nowrap small">{{ r.nhom|default:"—" }}{% if r.giang_vien %}<span class="lst-parts">{{ r.giang_vien }}</span>{% endif %}</td>
+                                    <td class="text-nowrap">{{ r.chuyen_can|default:"—" }}</td>
+                                    <td class="text-end fw-semibold">{{ r.diem_tong|default_if_none:"—" }}</td>
+                                    <td class="text-nowrap">{% if r.ket_qua_dat %}<span class="badge-status badge-success">Đủ</span>{% else %}<span class="badge-status badge-danger">Không đủ</span>{% endif %}</td>
                                     {% else %}
                                     <td class="text-end">{{ r.d1|default_if_none:"—" }}</td>
                                     <td class="text-end">{{ r.d2|default_if_none:"—" }}</td>
@@ -172,7 +182,7 @@
                                         {% if r.xep_loai and not r.vang_thi %}<span class="lst-parts">File: {{ r.xep_loai }}</span>{% endif %}
                                     </td>
                                     {% endif %}
-                                    <td class="small text-muted">{{ r.ghi_chu|default:"" }}</td>
+                                    {% if cfg.params.loai != 'tatc' %}<td class="small text-muted">{{ r.ghi_chu|default:"" }}</td>{% endif %}
                                     <td class="text-nowrap">
                                         {% if r.trang_thai == 'moi_sv' %}<span class="badge-status badge-warning">SV chưa có</span>
                                         {% elif r.trang_thai == 'cap_nhat' %}<span class="badge-status badge-info">Cập nhật</span>
@@ -186,6 +196,14 @@
                     {% if preview.tong_dong > preview.sample|length %}<div class="form-text">Hiển thị {{ preview.sample|length }}/{{ preview.tong_dong }} dòng đầu.</div>{% endif %}
                     {% endif %}
 
+                    {% if preview.lech %}
+                    <div class="alert alert-warning mt-3 mb-0">
+                        <strong><i class="fa-solid fa-triangle-exclamation"></i> {{ preview.lech|length }} dòng có kết luận trong file khác với quy tắc</strong> (chuyên cần Đạt và điểm từ {{ diem_dat }}). Phần mềm sẽ lưu theo quy tắc và ghi lại nội dung file vào ghi chú – kiểm tra lại các dòng này với giảng viên:
+                        <div class="import-list mt-2">{% for e in preview.lech %}<div>{{ e }}</div>{% endfor %}</div>
+                    </div>
+                    {% elif cfg.params.loai == 'tatc' and preview.tong_dong %}
+                    <div class="alert alert-success mt-3 mb-0"><i class="fa-solid fa-circle-check"></i> Kết luận trong file khớp quy tắc ở tất cả {{ preview.tong_dong }} dòng.</div>
+                    {% endif %}
                     {% if preview.sv_chua_co_mau %}
                     <details class="import-details mt-3">
                         <summary>{{ preview.sv_chua_co }} sinh viên chưa có trong hệ thống</summary>
@@ -257,9 +275,16 @@
                     <p class="mb-2 fw-semibold small">Cột tuỳ chọn</p>
                     <div class="d-flex flex-wrap gap-2 mb-3">{% for c in cfg.optional %}<span class="import-col">{{ c }}</span>{% endfor %}</div>
                     {% endif %}
+                    {% if cfg.ghi_chu_mau %}
+                    <p class="small text-muted mb-3"><i class="fa-solid fa-circle-info"></i> {{ cfg.ghi_chu_mau }}</p>
+                    {% endif %}
                     <ul class="import-notes">
                         <li>MSSV phải đủ <strong>10 chữ số</strong>; dòng ghi “Sai mã sinh viên”, “Thiếu mã sinh viên” bị bỏ qua.</li>
-                        {% if cfg.kind == 'diem' %}
+                        {% if cfg.params.loai == 'tatc' %}
+                        <li><strong>Đủ điều kiện học tiếng Anh chính khóa khi chuyên cần Đạt và điểm kiểm tra từ {{ diem_dat }}/100.</strong> Cột Ghi chú (kết luận) trong file được đối chiếu, dòng nào lệch sẽ được báo.</li>
+                        <li>Lưu cả nhóm lớp và giảng viên; cột Check HP (học phí) <strong>không</strong> được import.</li>
+                        <li>Kết quả TATC không tính chuẩn đầu ra; dùng cho danh sách đủ điều kiện học tiếng Anh chính khóa gửi Phòng Đào tạo.</li>
+                        {% elif cfg.kind == 'diem' %}
                         <li><strong>Đạt khi điểm đánh giá từ {{ diem_dat }}/100</strong> (TĐNN 50 · CĐR Ngoại ngữ 90 · CĐR CNTT 50). Cột Xếp loại trong file chỉ để tham khảo.</li>
                         <li>Ghi chú “Vắng thi” hoặc “VPQC (Hủy KQ)” → Chưa đạt; “Vắng TM/VĐ” vẫn tính theo điểm.</li>
                         <li>Bảo lưu: hiện chỉ ghi nhận cột “Bảo lưu” của file, chưa tự tạo bảo lưu.</li>

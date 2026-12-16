@@ -8,6 +8,7 @@ from . import cms_views
 from . import file_admin_views
 from . import dangky_views
 from . import cdr_views
+from . import ta_chinh_khoa_views
 from . import support_views
 from . import cert_views
 from . import account_views
@@ -136,6 +137,7 @@ urlpatterns = [
     path('admin/canh-bao/lich-su/', cdr_views.canh_bao_lich_su, name='canh_bao_lich_su'),
     path('admin/bao-cao-cdr/', cdr_views.bao_cao_cdr, name='bao_cao_cdr'),
     path('admin/xet-tot-nghiep/', cdr_views.xet_tot_nghiep, name='xet_tot_nghiep'),
+    path('admin/ta-chinh-khoa/', ta_chinh_khoa_views.ta_chinh_khoa, name='ta_chinh_khoa'),
     path('admin/dot-xet-cdr/', cdr_views.dot_xet_list, name='dot_xet_list'),
     path('admin/dot-xet-cdr/<int:pk>/', cdr_views.dot_xet_detail, name='dot_xet_detail'),
     path('admin/dot-xet-cdr/<int:pk>/chot/', cdr_views.dot_xet_chot, name='dot_xet_chot'),

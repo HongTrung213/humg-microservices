@@ -180,7 +180,7 @@
             </a>
             <a href="{% url 'students:nop_chung_chi' %}" class="home-quick-item">
                 <span class="home-quick-ic is-red"><i class="fa-solid fa-certificate"></i></span>
-                <span><strong>Nộp chứng chỉ</strong><small>Quy đổi chứng chỉ sang chuẩn đầu ra</small></span>
+                <span><strong>{% if nop_cc_online %}Nộp chứng chỉ{% else %}Chứng chỉ{% endif %}</strong><small>{% if nop_cc_online %}Quy đổi chứng chỉ sang chuẩn đầu ra{% else %}Cách nộp tại Trung tâm, chứng chỉ đã công nhận{% endif %}</small></span>
             </a>
         </div>
         {% if quick_links %}

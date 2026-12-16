@@ -178,6 +178,34 @@ tình trạng chuẩn đầu ra theo đề nghị. Quy tắc xét: `docs/QUY_TAC
 - Cập nhật: thêm các biến `KQT_*` vào `.env` (xem `.env.example`); chạy `migrate` ở **cms-service** (0005: chữ trên slider)
   rồi khởi động lại cms-service và api-gateway. Chưa có slider nào có ảnh thì trang chủ giữ khối giới thiệu nền xanh như cũ.
 
+## 4f. Kết quả học TATC, đủ điều kiện học tiếng Anh chính khóa, chứng chỉ nộp tại Trung tâm
+
+**Kết quả học Tiếng Anh tăng cường (TATC)**
+1. *Đợt thi > Tạo đợt thi mới*, chọn môn **Kết quả học Tiếng Anh tăng cường (TATC)** (đợt số, năm học như các đợt khác).
+2. Trong đợt, bấm **Import kết quả học**, chọn đúng file kết quả của Trung tâm (vd. *KQ học TATC đợt 2026.04*:
+   Mã SV, Họ và Tên, Khóa, Chuyên cần, Kết quả kiểm tra, Nhóm, Ghi chú, GV). Đợt TATC không có lịch thi.
+3. Phần mềm tự xét: **đủ điều kiện học tiếng Anh chính khóa khi chuyên cần Đạt và điểm kiểm tra từ 50** (điểm đạt đổi
+   được theo đợt). Màn hình xem trước báo các dòng có kết luận trong cột Ghi chú khác với quy tắc; khi lưu, phần mềm ghi
+   theo quy tắc và chép nội dung file vào ghi chú. Cột *Check HP* (học phí) không được nhập.
+4. Kết quả TATC hiện trong đợt, trong hồ sơ sinh viên và trang Tổng quan; **không tính chuẩn đầu ra**.
+
+**Danh sách đủ điều kiện học tiếng Anh chính khóa** (*Chuẩn đầu ra > Đủ điều kiện học TA chính khóa*)
+- Đủ điều kiện khi có một trong hai: bài kiểm tra **TĐNN** đạt (từ 50) hoặc **TATC** đạt (như trên). Không tính đợt thi thử.
+- Lọc theo khóa, căn cứ (TĐNN / TATC), kết luận; **Xuất Excel** 2 sheet *Đủ điều kiện* / *Chưa đủ điều kiện* để gửi
+  Phòng Đào tạo. Quyền xem: các vai trò vào được trang quản trị (khoa, CVHT chỉ thấy sinh viên trong phạm vi).
+
+**Chứng chỉ: nộp tại Trung tâm, nhập danh sách đã duyệt**
+- Quy trình hiện hành: sinh viên nộp **đơn + bản gốc chứng chỉ** tại Trung tâm → Trung tâm tổng hợp, trình Hiệu trưởng
+  duyệt → danh sách đã duyệt được nhập vào phần mềm, chứng chỉ thành *Đã công nhận* và được tính chuẩn đầu ra.
+- Cổng sinh viên **không còn biểu mẫu nộp chứng chỉ online**: mục *Chứng chỉ của tôi* hướng dẫn cách nộp tại Trung tâm
+  (địa chỉ, điện thoại lấy từ `TT_*` trong `.env`) và liệt kê chứng chỉ đã được ghi nhận. Muốn mở lại biểu mẫu online:
+  đặt `SV_NOP_CHUNG_CHI_ONLINE=True` trong `.env` của api-gateway.
+- Trường hợp lẻ: cán bộ thêm chứng chỉ cho từng sinh viên ở trang hồ sơ sinh viên (*Thêm chứng chỉ*).
+- Chức năng nhập file danh sách chứng chỉ đã duyệt sẽ làm khi có file mẫu thật của Trung tâm.
+
+Cập nhật: chạy `migrate` ở **exam-service** (0006: môn TATC, chuyên cần, nhóm, giảng viên) rồi khởi động lại exam-service
+và api-gateway.
+
 ## 5. Sao lưu – khôi phục
 
 - Docker: `./scripts/backup.sh` (đặt cron 1h30 hằng ngày), khôi phục `./scripts/restore.sh backups/<thời điểm>`.
@@ -187,7 +215,7 @@ tình trạng chuẩn đầu ra theo đề nghị. Quy tắc xét: `docs/QUY_TAC
 ## 6. Kiểm thử
 
 ```bash
-./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 223 kiểm thử, SQLite trong bộ nhớ
+./scripts/run_tests.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1 – 240 kiểm thử, SQLite trong bộ nhớ
 python tests/integration_test.py --admin admin:MATKHAU --sv MSSV:MATKHAU     # tích hợp trên hệ thống đang chạy
 python tests/perf_test.py --admin admin:MATKHAU --users 20 --rounds 3         # hiệu năng (p50/p95)
 ```
