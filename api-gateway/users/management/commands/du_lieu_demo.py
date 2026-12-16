@@ -31,7 +31,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, Side
 
 from gateway.views import (CERT_SERVICE, CMS_SERVICE, EXAM_SERVICE, NOTIFICATION_SERVICE, STUDENT_SERVICE,
-                           TRAINING_SERVICE, _svc_headers)
+                           TRAINING_SERVICE, _mint_user_token, _svc_headers)
 from users.models import UserProfile
 
 PASSWORD = 'Cfi#Humg2026'
@@ -76,9 +76,9 @@ class Command(BaseCommand):
         parser.add_argument('--xoa', action='store_true', help='Xoá toàn bộ dữ liệu demo đã nạp')
 
     # ------------------------------------------------------------------ tiện ích HTTP
-    def _req(self, method, url, ok=(200, 201, 204), **kw):
+    def _req(self, method, url, ok=(200, 201, 204), headers=None, **kw):
         kw.setdefault('timeout', 120)
-        r = requests.request(method, url, headers=_svc_headers(), **kw)
+        r = requests.request(method, url, headers=headers or _svc_headers(), **kw)
         if r.status_code not in ok:
             raise Loi(f'{method} {url} -> {r.status_code}: {r.text[:300]}')
         try:
@@ -166,12 +166,12 @@ class Command(BaseCommand):
         self.lop_va_dang_ky()
         self.buoc('Thông báo, cảnh báo, yêu cầu hỗ trợ, tư vấn')
         self.thong_bao()
-        self.buoc('Đợt rà soát giao đồ án / khóa luận')
+        self.buoc('Tài khoản demo')
+        self.tai_khoan()
+        self.buoc('Đợt rà soát giao đồ án / khóa luận, danh sách gửi Phòng Đào tạo')
         self.dot_xet()
         self.buoc('Tin tức và ảnh trang chủ')
         self.cms()
-        self.buoc('Tài khoản demo')
-        self.tai_khoan()
         self.mf['da_nap'] = datetime.now().isoformat(timespec='seconds')
         self.luu_manifest()
         self.lam_moi()
@@ -694,12 +694,26 @@ class Command(BaseCommand):
 
     # ------------------------------------------------------------------ đợt xét
     def dot_xet(self):
-        d = self.post(STUDENT_SERVICE + 'cdr/dot-xet/', json_body={
-            'ten': 'Rà soát chuẩn đầu ra xét giao đồ án / khóa luận – khóa 68', 'loai_moc': 'DA_KL', 'ngay_xet': '2027-01-15',
-            'khoa_hoc': 'K68', 'can_cu': 'Kế hoạch đào tạo năm học 2026-2027', 'nguoi_tao': 'demo_canbo'})
+        # lập và chốt bằng tài khoản demo_canbo -> lịch sử ghi đúng người lập, người chốt
+        h = {'Authorization': f"Bearer {_mint_user_token(User.objects.get(username='demo_canbo')).access_token}"}
+        co = {d['ten']: d for d in self.get(STUDENT_SERVICE + 'cdr/dot-xet/')}
+        ten = 'Rà soát chuẩn đầu ra xét giao đồ án / khóa luận – khóa 68'
+        d = co.get(ten) or self._req('POST', STUDENT_SERVICE + 'cdr/dot-xet/', headers=h, json={
+            'ten': ten, 'loai_moc': 'DA_KL', 'ngay_xet': '2027-01-15', 'khoa_hoc': 'K68',
+            'can_cu': 'Kế hoạch đào tạo năm học 2026-2027'})
         self.ghi('dot_xet', d.get('id'))
+        self.ok('Đợt rà soát khóa 68, xét ngày 15/01/2027 (đang rà soát, chưa chốt)')
+        # Danh sách đã chốt gửi Phòng Đào tạo: đã chốt thì không xoá được (giữ lịch sử) -> lần nạp sau dùng lại
+        ten = 'Danh sách chuẩn đầu ra xét công nhận tốt nghiệp – khóa 67, tháng 12/2026'
+        d = co.get(ten)
+        if not d:
+            d = self._req('POST', STUDENT_SERVICE + 'cdr/dot-xet/', headers=h, json={
+                'ten': ten, 'loai_moc': 'TOT_NGHIEP', 'ngay_xet': '2026-12-10', 'khoa_hoc': 'K67',
+                'can_cu': 'Kế hoạch xét công nhận tốt nghiệp tháng 12/2026'})
+            d = self._req('POST', STUDENT_SERVICE + f"cdr/dot-xet/{d['id']}/chot/", headers=h, json={})
+        self.mf['dot_xet_da_chot'] = d.get('id')
         self.luu_manifest()
-        self.ok(f"Đợt rà soát khóa 68, xét ngày 15/01/2027 (đang rà soát, chưa chốt)")
+        self.ok(f"Danh sách đã chốt gửi Phòng ĐT – khóa 67: {d.get('so_sv')} sinh viên, {d.get('so_dat')} đạt chuẩn")
 
     # ------------------------------------------------------------------ CMS
     def _anh(self, ten):
@@ -822,6 +836,9 @@ class Command(BaseCommand):
                 self.post(DANGKY + f'dot/{i}/mo-dong/', json_body={})
         xoa_url('dot_dang_ky', DANGKY + 'dot/{}/')
         xoa_url('dot_xet', STUDENT_SERVICE + 'cdr/dot-xet/{}/')
+        if mf.pop('dot_xet_da_chot', None):
+            self.stdout.write('   Giữ lại danh sách đã chốt gửi Phòng ĐT (đã chốt thì không xoá, đúng quy định lưu lịch sử); '
+                              'lần nạp sau dùng lại danh sách này.')
         xoa_url('slider', CMS_SERVICE + 'slider/{}/')
         xoa_url('bai_viet', CMS_SERVICE + 'baiviet/{}/')
         xoa_url('anh', CMS_SERVICE + 'anh-tai-len/{}/')
