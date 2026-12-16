@@ -257,3 +257,14 @@ class BieuDoKetQuaTheoDotTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.context['ket_qua_dot_thi_data'],
                          '{"labels": ["TĐNN đợt 1 2025-2026"], "dau": [1], "truot": [1]}')
+
+
+class HoTenCanBoTests(TestCase):
+    """Tên cán bộ hiện theo thứ tự Việt: Họ và đệm + Tên (last_name + first_name), như form Người dùng & vai trò."""
+
+    def test_ho_ten_theo_thu_tu_viet(self):
+        u = make_user('cbten', 'staff')
+        u.last_name, u.first_name = 'Nguyễn Thu', 'Hà'
+        self.assertEqual(u.get_full_name(), 'Nguyễn Thu Hà')
+        u.last_name = ''
+        self.assertEqual(u.get_full_name(), 'Hà')

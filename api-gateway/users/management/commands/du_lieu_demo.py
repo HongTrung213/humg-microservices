@@ -763,8 +763,20 @@ class Command(BaseCommand):
                 'nut_chinh': nut, 'duong_dan': link, 'nut_phu': 'Liên hệ Trung tâm', 'duong_dan_phu': '/lien-he/',
                 'hien_chu': True, 'thu_tu': i, 'is_active': True})
             self.ghi('slider', x.get('id'))
+        vb = [('Quy định chuẩn trình độ ngoại ngữ và công nghệ thông tin', 'QUY_CHE', '1164/QĐ-MĐC', '2021-12-02',
+               'Quy định chuẩn trình độ ngoại ngữ và công nghệ thông tin đối với sinh viên Trường Đại học Mỏ - Địa chất. '
+               '(Dữ liệu demo: chưa đính kèm bản gốc.)'),
+              ('Mẫu đơn đề nghị công nhận chứng chỉ quy đổi chuẩn đầu ra', 'BIEU_MAU', '', None,
+               'Sinh viên điền đơn, nộp kèm bản gốc chứng chỉ tại Trung tâm. (Dữ liệu demo: chưa đính kèm mẫu đơn.)'),
+              ('Hướng dẫn đăng ký kiểm tra chuẩn đầu ra tin học, ngoại ngữ', 'HUONG_DAN', '', None,
+               'Lịch đăng ký, lệ phí và các bước đăng ký kiểm tra chuẩn đầu ra. (Dữ liệu demo.)')]
+        for i, (td, loai, so, ngay, nd) in enumerate(vb, 1):
+            x = self.post(CMS_SERVICE + 'van-ban/', json_body={'tieu_de': td, 'loai': loai, 'so_hieu': so, 'ngay_ban_hanh': ngay,
+                                                              'noi_dung': nd, 'thu_tu': i, 'is_active': True,
+                                                              'ten_nguoi_dang': 'Trung tâm NN-TH'})
+            self.ghi('van_ban', x.get('id'))
         self.luu_manifest()
-        self.ok(f'{len(bai)} tin tức có ảnh bìa, {len(sl)} ảnh trang chủ')
+        self.ok(f'{len(bai)} tin tức có ảnh bìa, {len(sl)} ảnh trang chủ, {len(vb)} văn bản')
 
     # ------------------------------------------------------------------ tài khoản
     def tai_khoan(self):
@@ -782,7 +794,7 @@ class Command(BaseCommand):
         self.tk_list = []
         for username, role, mo_ta, extra, ho, ten in ds:
             u, _ = User.objects.get_or_create(username=username)
-            u.first_name, u.last_name = ho, ten          # quy ước của phần mềm: first_name = Họ đệm, last_name = Tên
+            u.last_name, u.first_name = ho, ten          # như form Người dùng & vai trò: last_name = Họ và đệm, first_name = Tên
             u.is_staff = u.is_superuser = role == 'admin'
             u.email = f'{username}@student.humg.edu.vn' if role == 'student' else f'{username}@demo.humg.edu.vn'
             u.is_active = True
@@ -847,6 +859,7 @@ class Command(BaseCommand):
                               'lần nạp sau dùng lại danh sách này.')
         xoa_url('slider', CMS_SERVICE + 'slider/{}/')
         xoa_url('bai_viet', CMS_SERVICE + 'baiviet/{}/')
+        xoa_url('van_ban', CMS_SERVICE + 'van-ban/{}/')
         xoa_url('anh', CMS_SERVICE + 'anh-tai-len/{}/')
         xoa_url('danh_muc_cms', CMS_SERVICE + 'danhmuc/{}/')
         xoa_url('sinh_vien', STUDENT_SERVICE + 'sinhvien/{}/')
