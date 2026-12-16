@@ -279,3 +279,10 @@ if os.getenv('DJANGO_TEST_SQLITE') == '1':
     DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}}
     STORAGES = {'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
                 'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}}
+
+# Máy demo: CSDL SQLite riêng trong thư mục DEMO_DB_DIR, không đụng CSDL thật (scripts/demo/chay_demo.ps1)
+if os.getenv('DEMO_DB_DIR') and os.getenv('DJANGO_TEST_SQLITE') != '1':
+    DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3',
+                             'NAME': str(Path(os.getenv('DEMO_DB_DIR')) / 'gateway.sqlite3')}}
+    STORAGES = {'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+                'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}}

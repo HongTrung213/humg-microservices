@@ -19,6 +19,7 @@ api-gateway/.du_lieu_demo.json để lệnh --xoa xoá đúng.
 """
 import io
 import json
+import os
 import random
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -36,7 +37,9 @@ from users.models import UserProfile
 
 PASSWORD = 'Cfi#Humg2026'
 DEMO_DIR = Path(settings.BASE_DIR).parent / 'scripts' / 'demo'
-MANIFEST = Path(settings.BASE_DIR) / '.du_lieu_demo.json'
+# Danh sách bản ghi đã tạo: nằm cạnh CSDL demo khi chạy bằng scripts/demo/chay_demo.ps1 (DEMO_DB_DIR)
+MANIFEST = (Path(os.environ['DEMO_DB_DIR']) / 'du_lieu_demo.json' if os.getenv('DEMO_DB_DIR')
+            else Path(settings.BASE_DIR) / '.du_lieu_demo.json')
 DANGKY = TRAINING_SERVICE + 'dangky/'
 
 HO = ['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Vũ', 'Đặng', 'Bùi', 'Đỗ', 'Ngô', 'Dương', 'Lý', 'Phan', 'Trịnh', 'Đinh']
@@ -120,6 +123,7 @@ class Command(BaseCommand):
 
     # ------------------------------------------------------------------ chạy
     def handle(self, *args, **o):
+        MANIFEST.parent.mkdir(parents=True, exist_ok=True)
         self.mf = json.loads(MANIFEST.read_text(encoding='utf-8')) if MANIFEST.exists() else {}
         try:
             self._kiem_tra_service()
@@ -765,7 +769,8 @@ class Command(BaseCommand):
     # ------------------------------------------------------------------ tài khoản
     def tai_khoan(self):
         khoa_cntt = self.khoa.get('105', {})
-        ds = [('demo_canbo', 'staff', 'Cán bộ Trung tâm', {}, 'Nguyễn Thu', 'Hà'),
+        ds = [('demo_quantri', 'admin', 'Quản trị hệ thống', {}, 'Vũ Đức', 'Long'),
+              ('demo_canbo', 'staff', 'Cán bộ Trung tâm', {}, 'Nguyễn Thu', 'Hà'),
               ('demo_phongdt', 'phong_dt', 'Phòng Đào tạo', {}, 'Trần Văn', 'Bình'),
               ('demo_ctsv', 'ctsv', 'Phòng CTCT-SV', {}, 'Lê Thị', 'Mai'),
               ('demo_khoa', 'khoa', f"Cán bộ {khoa_cntt.get('ten_khoa', 'khoa CNTT')}",
@@ -777,7 +782,8 @@ class Command(BaseCommand):
         self.tk_list = []
         for username, role, mo_ta, extra, ho, ten in ds:
             u, _ = User.objects.get_or_create(username=username)
-            u.first_name, u.last_name = ten, ho
+            u.first_name, u.last_name = ho, ten          # quy ước của phần mềm: first_name = Họ đệm, last_name = Tên
+            u.is_staff = u.is_superuser = role == 'admin'
             u.email = f'{username}@student.humg.edu.vn' if role == 'student' else f'{username}@demo.humg.edu.vn'
             u.is_active = True
             u.set_password(PASSWORD)

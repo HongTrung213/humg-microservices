@@ -87,3 +87,4 @@ _media/
 # Dữ liệu demo (lệnh du_lieu_demo): danh sách bản ghi đã tạo và file Excel sinh ra khi nạp
 api-gateway/.du_lieu_demo.json
 scripts/demo/file_mau/
+demo_db/

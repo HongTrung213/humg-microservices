@@ -208,7 +208,8 @@ và api-gateway.
 
 ## 4g. Bộ dữ liệu demo (chỉ dùng trên máy dev / máy demo)
 
-- Nạp: ở `api-gateway` chạy `python manage.py du_lieu_demo` (cần đủ 8 service, đã chạy `seed_khoa_nganh_humg`),
+- Chạy demo trên Windows với CSDL riêng: `powershell -ExecutionPolicy Bypass -File scripts\demo\chay_demo.ps1` (`-Dung` để tắt, `-LamMoi` để làm lại từ đầu).
+- Hoặc nạp vào CSDL đang dùng: ở `api-gateway` chạy `python manage.py du_lieu_demo` (cần đủ 8 service, đã chạy `seed_khoa_nganh_humg`),
   sau đó chạy lại api-gateway. Xoá: `python manage.py du_lieu_demo --xoa`.
 - Tài khoản, nội dung và phần nhập trực tiếp khi demo: xem `scripts/demo/HUONG_DAN_DEMO.md`.
 - **Không chạy trên máy chủ thật.** Dữ liệu demo nhận diện bằng MSSV có chữ số thứ 3 là 9 và mã bắt đầu `DEMO`.

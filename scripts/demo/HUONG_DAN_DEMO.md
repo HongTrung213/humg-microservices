@@ -3,30 +3,45 @@
 Toàn bộ là **dữ liệu giả** (không có thông tin sinh viên thật, không có số điện thoại).
 Nhận diện: MSSV có chữ số thứ 3 là **9** (MSSV thật là 2), mã đợt / mã lớp / số hiệu chứng chỉ bắt đầu bằng `DEMO`.
 
-## 1. Nạp dữ liệu (máy dev, Windows)
+## 1. Chạy demo trên Windows (cách nhanh, khuyên dùng)
 
-1. Chạy đủ 8 service như mọi khi.
-2. Lần đầu trên CSDL mới, ở thư mục `student-service`:
-   ```powershell
-   python manage.py seed_khoa_nganh_humg
-   ```
-3. Ở thư mục `api-gateway`:
-   ```powershell
-   python manage.py du_lieu_demo
-   ```
-   Mất khoảng 10–20 giây. Chạy lại lần nữa thì lệnh báo "đã nạp", không tạo trùng.
-4. **Tắt api-gateway (Ctrl+C) rồi chạy lại** để trang web thấy ngay dữ liệu mới (hoặc đợi khoảng 2 phút).
+Demo chạy bằng **CSDL riêng** (SQLite trong thư mục `demo_db`), **không đụng CSDL PostgreSQL thật**.
+Dữ liệu và màn hình giống bộ ảnh trong báo cáo.
 
-Xoá toàn bộ dữ liệu demo (dữ liệu thật không bị đụng tới):
-```powershell
-python manage.py du_lieu_demo --xoa
-```
-Muốn demo lại từ đầu: `--xoa` rồi nạp lại.
+1. Lấy code mới:
+   ```powershell
+   cd D:\CODE\humg-microservices
+   git fetch origin
+   git checkout feat/hoan-thien-chuc-nang
+   git pull origin feat/hoan-thien-chuc-nang
+   ```
+2. Tắt các dịch vụ đang chạy (cổng 8000–8007 phải trống). Nếu dùng môi trường ảo (venv) thì kích hoạt trước.
+3. Chạy:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\demo\chay_demo.ps1
+   ```
+   Script tự tạo CSDL demo, mở 8 cửa sổ dịch vụ (đừng đóng), nạp dữ liệu và mở http://localhost:8000.
+   Lần đầu mất khoảng 2–3 phút, các lần sau nhanh hơn.
+4. Tắt demo: `powershell -ExecutionPolicy Bypass -File scripts\demo\chay_demo.ps1 -Dung`
+5. Demo lại từ đầu (đưa về đúng như ảnh, kể cả sau khi đã nhập kết quả trực tiếp):
+   `powershell -ExecutionPolicy Bypass -File scripts\demo\chay_demo.ps1 -LamMoi`
+
+Python khác `python` trong PATH: thêm `-Python "D:\duong\dan\python.exe"`. Script tự dùng `venv\` hoặc `.venv\`
+ở thư mục gốc nếu có.
+
+## 1b. Nạp vào CSDL đang dùng (không khuyên dùng khi demo)
+
+Nạp thẳng vào CSDL đang chạy thì số liệu sẽ cộng thêm dữ liệu sẵn có, màn hình không giống ảnh.
+
+1. Chạy đủ 8 dịch vụ như mọi khi. Lần đầu, ở `student-service`: `python manage.py seed_khoa_nganh_humg`.
+2. Ở `api-gateway`: `python manage.py du_lieu_demo`, rồi tắt và chạy lại api-gateway.
+3. Xoá: `python manage.py du_lieu_demo --xoa` (dữ liệu thật không bị đụng tới).
 
 ## 2. Tài khoản demo (mật khẩu chung `Cfi#Humg2026`)
 
 | Tài khoản | Vai trò | Dùng để demo |
 |---|---|---|
+| `demo_quantri` | Quản trị hệ thống | Mọi chức năng, kể cả mở khóa danh sách đã chốt |
 | `demo_canbo` | Cán bộ Trung tâm | Đợt thi, nhập kết quả, rà soát, cảnh báo, báo cáo |
 | `demo_phongdt` | Phòng Đào tạo | Nhận danh sách CĐR đã chốt |
 | `demo_ctsv` | Phòng CTCT-SV | Xem tình trạng CĐR |
