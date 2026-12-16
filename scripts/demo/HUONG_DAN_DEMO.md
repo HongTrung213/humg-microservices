@@ -64,7 +64,7 @@ Nạp thẳng vào CSDL đang chạy thì số liệu sẽ cộng thêm dữ li�
 - Đợt rà soát "xét giao đồ án / khóa luận – khóa 68" (ngày xét 15/01/2027, đang rà soát, chưa chốt) và một danh sách
   "xét công nhận tốt nghiệp – khóa 67" đã chốt gửi Phòng Đào tạo (để demo tài khoản `demo_phongdt`).
   Danh sách đã chốt thì không xoá được (giữ lịch sử): `--xoa` để lại, lần nạp sau dùng lại.
-- 5 tin tức có ảnh bìa, 3 ảnh trang chủ (ảnh trong `scripts/demo/anh/`, tự vẽ, không bản quyền).
+- 5 tin tức có ảnh bìa, 3 ảnh trang chủ (ảnh trong `scripts/demo/anh/`, tự vẽ), 3 văn bản ở trang Văn bản.
 
 ## 4. Phần "nhập trực tiếp" khi demo
 
