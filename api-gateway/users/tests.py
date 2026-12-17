@@ -358,3 +358,40 @@ class RaSoatQuyenTests(TestCase):
     def test_json_trong_script_duoc_thoat(self):
         from gateway.views import _json_trong_script
         self.assertNotIn('</script>', _json_trong_script({'ten': '</script><script>alert(1)</script>'}))
+
+
+class QuenMatKhauTests(TestCase):
+    """Trang "Quên mật khẩu": chỉ hướng dẫn, không gửi mật khẩu qua email."""
+
+    def test_trang_dang_nhap_co_link(self):
+        r = self.client.get('/dang-nhap/')
+        self.assertContains(r, 'href="/quen-mat-khau/"')
+        self.assertContains(r, 'Quên mật khẩu?')
+
+    def test_chua_bat_microsoft_chi_huong_dan_lien_he(self):
+        with mock.patch('gateway.ms_auth.ms_configured', return_value=False):
+            r = self.client.get('/quen-mat-khau/')
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'cấp lại mật khẩu tạm')
+        self.assertContains(r, 'mailto:cfi@humg.edu.vn')
+        self.assertContains(r, 'tạm khóa đăng nhập 15 phút')
+        self.assertNotContains(r, 'passwordreset.microsoftonline.com')
+        self.assertContains(r, 'href="/dang-nhap/"')
+
+    def test_bat_microsoft_co_huong_dan_email_truong(self):
+        with mock.patch('gateway.ms_auth.ms_configured', return_value=True):
+            r = self.client.get('/quen-mat-khau/')
+        self.assertContains(r, 'Bạn đăng nhập bằng email trường (Microsoft 365)')
+        self.assertContains(r, 'href="https://passwordreset.microsoftonline.com/"')
+
+    @override_settings(MS_DAT_LAI_MAT_KHAU_URL='')
+    def test_truong_khong_bat_tu_dat_lai(self):
+        with mock.patch('gateway.ms_auth.ms_configured', return_value=True):
+            r = self.client.get('/quen-mat-khau/')
+        self.assertNotContains(r, 'passwordreset.microsoftonline.com')
+        self.assertContains(r, 'liên hệ bộ phận quản lý email của Trường để được đặt lại')
+
+    def test_khong_nhan_post(self):
+        """Trang không có form: không nhận MSSV, không gửi gì đi."""
+        r = self.client.post('/quen-mat-khau/', {'mssv': '2391040012'})
+        self.assertEqual(r.status_code, 405)

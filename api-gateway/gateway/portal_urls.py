@@ -13,6 +13,7 @@ urlpatterns = [
     path('dashboard/', gateway_views.student_dashboard, name='dashboard'),
     path('tra-cuu/', gateway_views.tra_cuu, name='tra_cuu'),
     path('dang-nhap/', gateway_views.dang_nhap, name='dang_nhap'),
+    path('quen-mat-khau/', gateway_views.quen_mat_khau, name='quen_mat_khau'),
     path('dang-xuat/', gateway_views.dang_xuat, name='dang_xuat'),
 
     # Quy chế - Văn bản

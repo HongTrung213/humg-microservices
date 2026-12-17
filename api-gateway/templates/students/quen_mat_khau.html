@@ -1,0 +1,74 @@
+{% extends 'students/base.html' %}
+{% load static %}
+
+{% block content %}
+<!-- QUÊN MẬT KHẨU: hướng dẫn, phần mềm không gửi mật khẩu / link đặt lại qua email -->
+<section class="login-section py-5 bg-light" style="min-height: 80vh; display: flex; align-items: center;">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-6 col-md-9">
+                <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+                    <div class="card-header bg-humg-blue text-center py-4 border-0">
+                        <h4 class="text-white mb-1 fw-bold text-uppercase">Quên mật khẩu</h4>
+                        <p class="text-white-50 mb-0 small">{% if ms_enabled %}Chọn đúng cách bạn vẫn dùng để đăng nhập{% else %}Cách lấy lại quyền truy cập phần mềm{% endif %}</p>
+                    </div>
+
+                    <div class="card-body p-4 p-md-5">
+                        {% if ms_enabled %}
+                        <div class="qmk-case mb-4">
+                            <h2 class="qmk-title"><i class="fab fa-microsoft me-2" aria-hidden="true"></i>Bạn đăng nhập bằng email trường (Microsoft 365)</h2>
+                            <ul class="qmk-list">
+                                <li>Phần mềm không lưu mật khẩu email trường. Hãy bấm <b>Đăng nhập bằng email trường (Microsoft 365)</b> ở trang đăng nhập.</li>
+                                <li>Quên mật khẩu email trường:
+                                    {% if ms_dat_lai_url %}
+                                    đặt lại trên <a href="{{ ms_dat_lai_url }}" target="_blank" rel="noopener" class="fw-semibold">trang đặt lại mật khẩu của Microsoft</a>
+                                    (nếu Trường đã bật chức năng này cho tài khoản của bạn); nếu không được, liên hệ bộ phận quản lý email của Trường.
+                                    {% else %}
+                                    liên hệ bộ phận quản lý email của Trường để được đặt lại.
+                                    {% endif %}
+                                </li>
+                            </ul>
+                        </div>
+                        {% endif %}
+
+                        <div class="qmk-case mb-4">
+                            <h2 class="qmk-title"><i class="feather-user me-2" aria-hidden="true"></i>Bạn đăng nhập bằng tài khoản của phần mềm (MSSV / tên đăng nhập)</h2>
+                            <ul class="qmk-list">
+                                <li>Liên hệ {{ ten_trung_tam }} để được <b>cấp lại mật khẩu tạm</b>. Phần mềm không gửi mật khẩu qua email.</li>
+                                <li>Sinh viên mang thẻ sinh viên hoặc CCCD khi đến Trung tâm; nếu gửi email thì gửi từ email trường (MSSV@student.humg.edu.vn) để Trung tâm xác minh.</li>
+                                <li>Cán bộ liên hệ Quản trị hệ thống của phần mềm.</li>
+                                <li>Đăng nhập bằng mật khẩu tạm xong, phần mềm yêu cầu đổi mật khẩu mới ngay: tối thiểu 8 ký tự, có cả chữ và số, không chứa MSSV / tên đăng nhập.</li>
+                            </ul>
+                            <div class="qmk-contact">
+                                {% if tt_van_phong %}<div><i class="feather-map-pin me-2" aria-hidden="true"></i>{{ tt_van_phong }}</div>{% endif %}
+                                {% if tt_dien_thoai %}<div><i class="feather-phone me-2" aria-hidden="true"></i><a href="tel:{{ tt_dien_thoai_so }}">{{ tt_dien_thoai }}</a></div>{% endif %}
+                                {% if tt_email %}<div><i class="feather-mail me-2" aria-hidden="true"></i><a href="mailto:{{ tt_email }}">{{ tt_email }}</a></div>{% endif %}
+                            </div>
+                        </div>
+
+                        <p class="small text-muted mb-4">Lưu ý: nhập sai mật khẩu {{ so_lan_sai }} lần liên tiếp thì tài khoản bị tạm khóa đăng nhập {{ phut_khoa }} phút.</p>
+
+                        <a href="{% url 'students:dang_nhap' %}" class="btn btn-outline-humg-blue w-100 py-3 fw-bold text-uppercase" style="letter-spacing: 1px; border-radius: 8px;">
+                            <i class="feather-arrow-left me-2" aria-hidden="true"></i>Quay lại đăng nhập
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+    :root { --humg-blue: #004b87; }
+    .bg-humg-blue { background-color: var(--humg-blue) !important; }
+    .btn-outline-humg-blue { color: var(--humg-blue); border: 2px solid var(--humg-blue); background: transparent; }
+    .btn-outline-humg-blue:hover { background: var(--humg-blue); color: #fff; }
+    .qmk-case { border: 1px solid #e3e8ef; border-radius: 12px; padding: 18px 20px; background: #fff; }
+    .qmk-title { color: var(--humg-blue); font-size: 1rem; font-weight: 700; margin-bottom: 10px; }
+    .qmk-list { margin: 0 0 6px; padding-left: 20px; color: #333; font-size: .93rem; }
+    .qmk-list li { margin-bottom: 6px; }
+    .qmk-contact { background: #f4f7fb; border-radius: 8px; padding: 10px 14px; font-size: .9rem; color: #333; }
+    .qmk-contact div + div { margin-top: 4px; }
+    .qmk-contact a { color: var(--humg-blue); font-weight: 600; }
+</style>
+{% endblock %}

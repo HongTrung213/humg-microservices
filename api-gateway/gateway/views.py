@@ -15,7 +15,7 @@ import base64
 from django.contrib.auth import authenticate, login
 from django.http import Http404
 from django.contrib.auth import update_session_auth_hash
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from functools import wraps
 from django.core.exceptions import PermissionDenied
@@ -2507,6 +2507,21 @@ def dang_nhap(request):
 
     from .ms_auth import ms_configured
     return render(request, 'students/login.html', {'ms_enabled': ms_configured()})
+
+
+@require_GET
+def quen_mat_khau(request):
+    """Hướng dẫn khi quên mật khẩu. Phần mềm không gửi mật khẩu / link đặt lại qua email:
+    - tài khoản Microsoft 365 (email trường): mật khẩu do Microsoft quản lý, đặt lại theo quy trình của Trường;
+    - tài khoản riêng của phần mềm: Quản trị cấp lại mật khẩu tạm, người dùng phải đổi ở lần đăng nhập đầu."""
+    from django.conf import settings
+    from .ms_auth import ms_configured
+    from .security import PHUT_KHOA, SO_LAN_SAI_TOI_DA
+    return render(request, 'students/quen_mat_khau.html', {
+        'ms_enabled': ms_configured(),
+        'ms_dat_lai_url': getattr(settings, 'MS_DAT_LAI_MAT_KHAU_URL', ''),
+        'so_lan_sai': SO_LAN_SAI_TOI_DA, 'phut_khoa': PHUT_KHOA,
+    })
 
 
 def sau_dang_nhap(request):
