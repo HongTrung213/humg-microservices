@@ -33,7 +33,17 @@ TRUONG_CHUP = (
     'trang_thai_th', 'trang_thai_th_label', 'nguon_th', 'han_th', 'hinh_thuc_th', 'qd_th', 'bao_luu_th',
     'giu_ket_qua_moc_th', 'cc_th_cho_duyet', 'yeu_cau_tin_hoc',
     'ho_so_cho', 'dat_nn', 'dat_th', 'dat_chuan_dau_ra', 'nhom', 'nam_thu', 'nam_cuoi', 'muc_do', 'ly_do_nguy_co',
+    'nhom_nn', 'nhom_th', 'ly_do_nn', 'ly_do_th',
 )
+
+
+def dat_theo_mon(r, mon):
+    """Đạt chuẩn của đợt: đợt CĐR Ngoại ngữ xét NN, đợt CĐR Tin học xét TH (đợt cũ chưa tách: cả hai)."""
+    if mon == 'NN':
+        return bool(r.get('dat_nn'))
+    if mon == 'TH':
+        return bool(r.get('dat_th'))
+    return bool(r.get('dat_nn')) and bool(r.get('dat_th'))
 
 
 def _nguoi(request):
@@ -65,13 +75,22 @@ class DotXetSerializer(serializers.ModelSerializer):
     ten_trang_thai = serializers.CharField(source='get_trang_thai_display', read_only=True)
     ten_khoa = serializers.CharField(source='khoa.ten_khoa', read_only=True, default='')
     ten_nganh = serializers.CharField(source='nganh.ten_nganh', read_only=True, default='')
+    ten_mon = serializers.SerializerMethodField()
 
     class Meta:
         model = DotXetCDR
-        fields = ['id', 'ten', 'loai_moc', 'ten_loai_moc', 'ngay_xet', 'khoa_hoc', 'khoa', 'ten_khoa', 'nganh',
+        fields = ['id', 'ten', 'mon', 'ten_mon', 'loai_moc', 'ten_loai_moc', 'ngay_xet', 'khoa_hoc', 'khoa', 'ten_khoa', 'nganh',
                   'ten_nganh', 'chuong_trinh', 'lop', 'can_cu', 'ghi_chu', 'trang_thai', 'ten_trang_thai',
                   'nguoi_tao', 'tao_luc', 'nguoi_chot', 'chot_luc', 'so_sv', 'so_dat']
         read_only_fields = ['trang_thai', 'nguoi_tao', 'tao_luc', 'nguoi_chot', 'chot_luc', 'so_sv', 'so_dat']
+
+    def get_ten_mon(self, obj):
+        return obj.get_mon_display() if obj.mon else 'Cả hai chuẩn (đợt cũ)'
+
+    def validate(self, attrs):
+        if self.instance is None and attrs.get('mon') not in ('NN', 'TH'):
+            raise serializers.ValidationError({'mon': 'Chọn chuẩn xét: CĐR Ngoại ngữ hoặc CĐR Tin học.'})
+        return attrs
 
     def validate_ten(self, value):
         value = (value or '').strip()
@@ -140,6 +159,8 @@ def dot_xet_list(request):
             qs = qs.filter(loai_moc=request.GET['loai_moc'])
         if request.GET.get('trang_thai'):
             qs = qs.filter(trang_thai=request.GET['trang_thai'])
+        if request.GET.get('mon'):
+            qs = qs.filter(mon=request.GET['mon'].upper())
         if not _la_trung_tam(request):
             qs = qs.filter(trang_thai=DotXetCDR.DA_CHOT)       # ngoài Trung tâm chỉ thấy danh sách đã gửi
         return Response({'count': qs.count(), 'results': DotXetSerializer(qs, many=True).data})
@@ -187,7 +208,9 @@ def dot_xet_ket_qua(request, pk):
     else:
         rows, nguon = ra_soat(dot, request.user), 'truc_tiep'
         canh_bao_nguon = cdr_engine.kiem_tra_nguon()
-    du = sum(1 for r in rows if r.get('dat_chuan_dau_ra'))
+    for r in rows:
+        r['dat_dot'] = dat_theo_mon(r, dot.mon)          # kết luận của đợt: chỉ chuẩn mà đợt xét
+    du = sum(1 for r in rows if r['dat_dot'])
     tong = len(rows)
     q = (request.GET.get('search') or '').strip().lower()
     if q:
@@ -195,9 +218,9 @@ def dot_xet_ket_qua(request, pk):
                 or q in str(r.get('lop') or '').lower()]
     tt = request.GET.get('trang_thai')
     if tt == 'du':
-        rows = [r for r in rows if r.get('dat_chuan_dau_ra')]
+        rows = [r for r in rows if r['dat_dot']]
     elif tt == 'chua':
-        rows = [r for r in rows if not r.get('dat_chuan_dau_ra')]
+        rows = [r for r in rows if not r['dat_dot']]
     return Response({'dot': DotXetSerializer(dot).data, 'nguon': nguon, 'tong': tong, 'du': du, 'chua': tong - du,
                      'count': len(rows), 'results': rows, 'canh_bao_nguon': canh_bao_nguon})
 
@@ -227,7 +250,7 @@ def dot_xet_chot(request, pk):
         dot.trang_thai = DotXetCDR.DA_CHOT
         dot.nguoi_chot, dot.chot_luc = nguoi, timezone.now()
         dot.so_sv = len(rows)
-        dot.so_dat = sum(1 for r in rows if r['dat_chuan_dau_ra'])
+        dot.so_dat = sum(1 for r in rows if dat_theo_mon(r, dot.mon))
         dot.save()
         LichSuDotXet.objects.create(dot=dot, hanh_dong='CHOT', nguoi=nguoi, vai_tro=vai_tro,
                                     so_sv=dot.so_sv, so_dat=dot.so_dat)

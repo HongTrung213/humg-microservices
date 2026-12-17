@@ -217,16 +217,13 @@
                             </div>
                             <span class="hu-pill {% if check_dat_tin_hoc %}is-green{% elif cdr.trang_thai_th == 'HET_HAN' or cdr.trang_thai_th == 'CHUA_DAT' %}is-red{% else %}is-orange{% endif %}">{{ cdr.trang_thai_th_label|default:"Chưa đạt" }}</span>
                         </div>
-                        {% if cdr.ly_do_nguy_co %}
+                        {% if cdr.ly_do_nn or cdr.ly_do_th %}
                         <div class="alert alert-warning py-2 small mb-2"><i class="fa-solid fa-triangle-exclamation"></i>
-                            {% for x in cdr.ly_do_nguy_co %}{{ x }}{% if not forloop.last %}; {% endif %}{% endfor %}</div>
+                            {% if cdr.ly_do_nn %}<strong>Ngoại ngữ:</strong> {{ cdr.ly_do_nn|join:"; " }}{% endif %}
+                            {% if cdr.ly_do_th %}{% if cdr.ly_do_nn %}<br>{% endif %}<strong>CNTT:</strong> {{ cdr.ly_do_th|join:"; " }}{% endif %}</div>
                         {% endif %}
-                        <div class="sd-cdr-total {% if dat_chuan_dau_ra %}is-ok{% endif %}">
-                            {% if dat_chuan_dau_ra %}
-                            <i class="fa-solid fa-graduation-cap"></i><span>Bạn đã hoàn thành chuẩn đầu ra – đủ điều kiện {% if cdr.moc == 'TOT_NGHIEP' %}xét công nhận tốt nghiệp{% else %}xét nhận đồ án/khóa luận tốt nghiệp{% endif %}.</span>
-                            {% else %}
-                            <i class="fa-solid fa-route"></i><span>Hoàn thành {% if cdr.trang_thai_th == 'KHONG_YEU_CAU' %}chuẩn ngoại ngữ{% else %}cả 2 chuẩn{% endif %} {% if cdr.moc == 'TOT_NGHIEP' %}trước khi công nhận tốt nghiệp{% else %}trước khi nhận đồ án/khóa luận tốt nghiệp{% endif %}. Kết quả thi và chứng chỉ có giá trị {{ cdr.hieu_luc_thang|default:60 }} tháng.</span>
-                            {% endif %}
+                        <div class="sd-cdr-total">
+                            <i class="fa-solid fa-route"></i><span>Chuẩn ngoại ngữ{% if cdr.trang_thai_th != 'KHONG_YEU_CAU' %} và chuẩn CNTT được xét riêng; mỗi chuẩn cần đạt{% else %} cần đạt{% endif %} {% if cdr.moc == 'TOT_NGHIEP' %}trước khi công nhận tốt nghiệp{% else %}trước khi nhận đồ án/khóa luận tốt nghiệp{% endif %}. Kết quả thi và chứng chỉ có giá trị {{ cdr.hieu_luc_thang|default:60 }} tháng.</span>
                         </div>
                         {% if cdr.quy_dinh_ap_dung %}<p class="small text-muted mt-2 mb-0"><i class="fa-regular fa-file-lines"></i> {{ cdr.quy_dinh_ap_dung }}</p>{% endif %}
                         <a href="{% url 'students:quy_che_list' %}" class="hu-link d-inline-block mt-3">Xem quy định chuẩn đầu ra <i class="fa-solid fa-arrow-right"></i></a>

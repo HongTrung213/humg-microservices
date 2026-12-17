@@ -1,4 +1,5 @@
 {% extends "admin/base.html" %}
+{% load l10n %}
 {% block title %}Thống kê CMS{% endblock %}
 {% block page_title %}<i class="fa-solid fa-chart-line"></i>Thống kê nội dung{% endblock %}
 {% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'post_list' %}">CMS</a></li><li class="breadcrumb-item active" aria-current="page">Thống kê</li>{% endblock %}
@@ -105,7 +106,7 @@
                 <div class="card-body">
                     {% for r in tk.theo_kenh_chia_se %}
                     <div class="cms-hbar"><div class="cms-hbar-label"><span>{{ r.kenh }}</span><b class="tabular">{{ r.so }} · {{ r.ti_le }}%</b></div>
-                        <div class="cms-hbar-track"><i style="width:{{ r.ti_le }}%"></i></div></div>
+                        <div class="cms-hbar-track"><i style="width:{{ r.ti_le|unlocalize }}%"></i></div></div>
                     {% empty %}
                     <div class="empty-state"><i class="fa-solid fa-share-nodes"></i><strong>Chưa có lượt chia sẻ</strong>Người xem bấm nút chia sẻ ở cuối bài sẽ được ghi nhận tại đây.</div>
                     {% endfor %}
@@ -131,7 +132,7 @@
                         <thead><tr><th>Danh mục</th><th class="text-end">Số bài</th><th style="width:38%">Lượt xem trong kỳ</th><th class="text-end">Chia sẻ trong kỳ</th></tr></thead>
                         <tbody>{% for r in tk.theo_danh_muc %}
                         <tr><td>{{ r.ten }}</td><td class="text-end tabular">{{ r.so_bai }}{% if r.bai_moi_ky %}<div class="small text-success">+{{ r.bai_moi_ky }} mới</div>{% endif %}</td>
-                            <td><div class="cms-inline-bar"><i style="width:{{ r.ti_le }}%"></i><b class="tabular">{{ r.xem_ky }}</b></div><div class="small text-muted">tổng {{ r.xem }}</div></td>
+                            <td><div class="cms-inline-bar"><i style="width:{{ r.ti_le|unlocalize }}%"></i><b class="tabular">{{ r.xem_ky }}</b></div><div class="small text-muted">tổng {{ r.xem }}</div></td>
                             <td class="text-end tabular">{{ r.chia_se_ky|default:0 }}<div class="small text-muted">tổng {{ r.chia_se }}</div></td></tr>
                         {% empty %}<tr><td colspan="4" class="text-muted small p-3">Chưa có dữ liệu.</td></tr>{% endfor %}</tbody>
                     </table>
@@ -147,7 +148,7 @@
                         <tbody>{% for r in tk.theo_nguoi_dang %}
                         <tr><td><a href="{% url 'post_list' %}?nguoi_dang={{ r.tai_khoan|urlencode }}">{{ r.ten }}</a>{% if r.tai_khoan and r.tai_khoan != r.ten %}<div class="small text-muted">{{ r.tai_khoan }}</div>{% endif %}</td>
                             <td class="text-end tabular">{{ r.so_bai }}{% if r.bai_moi_ky %}<div class="small text-success">+{{ r.bai_moi_ky }} mới</div>{% endif %}</td>
-                            <td><div class="cms-inline-bar"><i style="width:{{ r.ti_le }}%"></i><b class="tabular">{{ r.xem_ky }}</b></div><div class="small text-muted">tổng {{ r.xem }}</div></td>
+                            <td><div class="cms-inline-bar"><i style="width:{{ r.ti_le|unlocalize }}%"></i><b class="tabular">{{ r.xem_ky }}</b></div><div class="small text-muted">tổng {{ r.xem }}</div></td>
                             <td class="text-end tabular">{{ r.chia_se_ky|default:0 }}<div class="small text-muted">tổng {{ r.chia_se }}</div></td></tr>
                         {% empty %}<tr><td colspan="4" class="text-muted small p-3">Chưa có dữ liệu.</td></tr>{% endfor %}</tbody>
                     </table>

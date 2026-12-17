@@ -61,9 +61,11 @@ Nạp thẳng vào CSDL đang chạy thì số liệu sẽ cộng thêm dữ li�
   đợt II 2026-2027 (sắp thi).
 - 25 chứng chỉ ngoại ngữ đã công nhận, 4 lớp bồi dưỡng, 1 đợt đăng ký nhóm TATC đang mở (3 nhóm),
   4 thông báo, 25 cảnh báo khóa 68, 4 yêu cầu hỗ trợ, 6 ý kiến tư vấn.
-- Đợt rà soát "xét giao đồ án / khóa luận – khóa 68" (ngày xét 15/01/2027, đang rà soát, chưa chốt) và một danh sách
-  "xét công nhận tốt nghiệp – khóa 67" đã chốt gửi Phòng Đào tạo (để demo tài khoản `demo_phongdt`).
+- CĐR Ngoại ngữ và CĐR Tin học xét riêng, nên mỗi mốc có **hai danh sách**: rà soát "xét giao đồ án / khóa luận, khóa 68"
+  (ngày xét 15/01/2027, đang rà soát, chưa chốt) – một danh sách Ngoại ngữ, một Tin học; và hai danh sách
+  "xét công nhận tốt nghiệp khóa 67" đã chốt gửi Phòng Đào tạo (để demo tài khoản `demo_phongdt`).
   Danh sách đã chốt thì không xoá được (giữ lịch sử): `--xoa` để lại, lần nạp sau dùng lại.
+  Ai đã nạp bản cũ (danh sách gộp hai chuẩn) thì chạy `chay_demo.ps1 -LamMoi` để làm lại dữ liệu sạch.
 - 5 tin tức có ảnh bìa, 3 ảnh trang chủ (ảnh trong `scripts/demo/anh/`, tự vẽ), 3 văn bản ở trang Văn bản.
 
 ## 4. Phần "nhập trực tiếp" khi demo
@@ -74,8 +76,8 @@ File `scripts/demo/file_mau/0_NHAP_TRUC_TIEP_KQ_CDR_NN_Dot_I_2026-2027.xlsx` (t�
 1. Đăng nhập `2391040012` (Huy) ở một cửa sổ ẩn danh: Ngoại ngữ **Chưa đạt**, lịch thi "Đã thi · chờ kết quả".
 2. Đăng nhập `demo_canbo` ở cửa sổ khác → Đợt thi → Đợt I năm học 2026-2027 – CĐR Ngoại ngữ → Nhập kết quả →
    chọn file trên → **Xem trước** → **Xác nhận import**.
-3. Tải lại trang của Huy: Ngoại ngữ **Đạt** (93 điểm), hiện "Bạn đã hoàn thành chuẩn đầu ra".
-4. Đợt rà soát khóa 68: số "Đủ điều kiện" tăng ngay.
+3. Tải lại trang của Huy: Ngoại ngữ **Đạt** (93 điểm).
+4. Danh sách "CĐR Ngoại ngữ – rà soát … khóa 68": số "Đạt" tăng ngay (danh sách Tin học không đổi).
 
 Các file Excel khác trong `file_mau/` (tên bắt đầu `da_nap_`) là file đã nạp, để xem mẫu.
 `file_mau/` không đưa lên git.

@@ -698,26 +698,32 @@ class Command(BaseCommand):
 
     # ------------------------------------------------------------------ đợt xét
     def dot_xet(self):
+        """CĐR Ngoại ngữ và CĐR Tin học xét riêng -> mỗi mốc lập HAI danh sách (một chuẩn / danh sách)."""
         # lập và chốt bằng tài khoản demo_canbo -> lịch sử ghi đúng người lập, người chốt
         h = {'Authorization': f"Bearer {_mint_user_token(User.objects.get(username='demo_canbo')).access_token}"}
         co = {d['ten']: d for d in self.get(STUDENT_SERVICE + 'cdr/dot-xet/')}
-        ten = 'Rà soát chuẩn đầu ra xét giao đồ án / khóa luận – khóa 68'
-        d = co.get(ten) or self._req('POST', STUDENT_SERVICE + 'cdr/dot-xet/', headers=h, json={
-            'ten': ten, 'loai_moc': 'DA_KL', 'ngay_xet': '2027-01-15', 'khoa_hoc': 'K68',
-            'can_cu': 'Kế hoạch đào tạo năm học 2026-2027'})
-        self.ghi('dot_xet', d.get('id'))
-        self.ok('Đợt rà soát khóa 68, xét ngày 15/01/2027 (đang rà soát, chưa chốt)')
+        TEN = {'NN': 'CĐR Ngoại ngữ', 'TH': 'CĐR Tin học'}
+        for mon in ('NN', 'TH'):
+            ten = f'{TEN[mon]} – rà soát xét giao đồ án / khóa luận, khóa 68'
+            d = co.get(ten) or self._req('POST', STUDENT_SERVICE + 'cdr/dot-xet/', headers=h, json={
+                'ten': ten, 'mon': mon, 'loai_moc': 'DA_KL', 'ngay_xet': '2027-01-15', 'khoa_hoc': 'K68',
+                'can_cu': 'Kế hoạch đào tạo năm học 2026-2027'})
+            self.ghi('dot_xet', d.get('id'))
+        self.ok('Đợt rà soát khóa 68, xét ngày 15/01/2027: 2 danh sách (CĐR Ngoại ngữ, CĐR Tin học) đang rà soát, chưa chốt')
         # Danh sách đã chốt gửi Phòng Đào tạo: đã chốt thì không xoá được (giữ lịch sử) -> lần nạp sau dùng lại
-        ten = 'Danh sách chuẩn đầu ra xét công nhận tốt nghiệp – khóa 67, tháng 12/2026'
-        d = co.get(ten)
-        if not d:
-            d = self._req('POST', STUDENT_SERVICE + 'cdr/dot-xet/', headers=h, json={
-                'ten': ten, 'loai_moc': 'TOT_NGHIEP', 'ngay_xet': '2026-12-10', 'khoa_hoc': 'K67',
-                'can_cu': 'Kế hoạch xét công nhận tốt nghiệp tháng 12/2026'})
-            d = self._req('POST', STUDENT_SERVICE + f"cdr/dot-xet/{d['id']}/chot/", headers=h, json={})
-        self.mf['dot_xet_da_chot'] = d.get('id')
+        chot = []
+        for mon in ('NN', 'TH'):
+            ten = f'{TEN[mon]} – danh sách xét công nhận tốt nghiệp khóa 67, tháng 12/2026'
+            d = co.get(ten)
+            if not d:
+                d = self._req('POST', STUDENT_SERVICE + 'cdr/dot-xet/', headers=h, json={
+                    'ten': ten, 'mon': mon, 'loai_moc': 'TOT_NGHIEP', 'ngay_xet': '2026-12-10', 'khoa_hoc': 'K67',
+                    'can_cu': 'Kế hoạch xét công nhận tốt nghiệp tháng 12/2026'})
+                d = self._req('POST', STUDENT_SERVICE + f"cdr/dot-xet/{d['id']}/chot/", headers=h, json={})
+            chot.append(d.get('id'))
+            self.ok(f"Đã chốt gửi Phòng ĐT – {TEN[mon]} khóa 67: {d.get('so_dat')}/{d.get('so_sv')} sinh viên đạt")
+        self.mf['dot_xet_da_chot'] = chot
         self.luu_manifest()
-        self.ok(f"Danh sách đã chốt gửi Phòng ĐT – khóa 67: {d.get('so_sv')} sinh viên, {d.get('so_dat')} đạt chuẩn")
 
     # ------------------------------------------------------------------ CMS
     def _anh(self, ten):

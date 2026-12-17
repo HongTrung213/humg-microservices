@@ -1,4 +1,5 @@
 {% extends "admin/base.html" %}
+{% load l10n %}
 {% block title %}Quản trị tệp trên máy chủ{% endblock %}
 {% block page_title %}<i class="fa-solid fa-hard-drive"></i>Dữ liệu tệp trên máy chủ{% endblock %}
 {% block breadcrumb_items %}<li class="breadcrumb-item">Hệ thống</li><li class="breadcrumb-item active" aria-current="page">Quản trị tệp</li>{% endblock %}
@@ -15,7 +16,7 @@
     <div class="cms-kpi"><span class="cms-kpi-ic"><i class="fa-solid fa-hard-drive"></i></span>
         <div>{% if o_dia %}<strong>{{ o_dia.free|dung_luong }}</strong><span>Ổ đĩa còn trống</span>
             <small>đã dùng {{ o_dia_pct }}% của {{ o_dia.total|dung_luong }}</small>
-            <div class="cms-meter {% if o_dia_pct >= 90 %}is-danger{% elif o_dia_pct >= 75 %}is-warning{% endif %}" role="meter" aria-valuenow="{{ o_dia_pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Mức dùng ổ đĩa"><i style="width:{{ o_dia_pct }}%"></i></div>
+            <div class="cms-meter {% if o_dia_pct >= 90 %}is-danger{% elif o_dia_pct >= 75 %}is-warning{% endif %}" role="meter" aria-valuenow="{{ o_dia_pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Mức dùng ổ đĩa"><i style="width:{{ o_dia_pct|unlocalize }}%"></i></div>
             {% else %}<strong>—</strong><span>Ổ đĩa</span>{% endif %}</div></div>
     <div class="cms-kpi"><span class="cms-kpi-ic"><i class="fa-solid fa-link-slash"></i></span>
         <div><strong>{% if du_lieu_day_du %}{{ mo_coi_so }}{% else %}?{% endif %}</strong><span>Tệp mồ côi</span>
@@ -35,7 +36,7 @@
                     <thead><tr><th>Nguồn</th><th class="text-end">Số tệp</th><th style="width:40%">Dung lượng</th><th class="text-end">Mồ côi</th></tr></thead>
                     <tbody>{% for r in theo_nguon %}
                     <tr><td><a href="?nguon={{ r.ten|urlencode }}#ds-tep">{{ r.ten }}</a></td><td class="text-end tabular">{{ r.so }}</td>
-                        <td><div class="cms-inline-bar"><i style="width:{{ r.ti_le }}%"></i><b class="tabular">{{ r.kich_thuoc|dung_luong }}</b></div></td>
+                        <td><div class="cms-inline-bar"><i style="width:{{ r.ti_le|unlocalize }}%"></i><b class="tabular">{{ r.kich_thuoc|dung_luong }}</b></div></td>
                         <td class="text-end tabular">{% if du_lieu_day_du %}{% if r.mo_coi %}<a href="?nguon={{ r.ten|urlencode }}&tt=mo_coi#ds-tep" class="text-danger">{{ r.mo_coi }}</a>{% else %}0{% endif %}{% else %}—{% endif %}</td></tr>
                     {% empty %}<tr><td colspan="4" class="text-muted small p-3">Thư mục lưu trữ đang trống.</td></tr>{% endfor %}</tbody>
                 </table>
@@ -50,7 +51,7 @@
                     <thead><tr><th>Loại</th><th class="text-end">Số tệp</th><th style="width:48%">Dung lượng</th></tr></thead>
                     <tbody>{% for r in theo_loai %}
                     <tr><td><a href="?nhom={{ r.ma }}#ds-tep">{{ r.ten }}</a></td><td class="text-end tabular">{{ r.so }}</td>
-                        <td><div class="cms-inline-bar"><i style="width:{{ r.ti_le }}%"></i><b class="tabular">{{ r.kich_thuoc|dung_luong }}</b></div></td></tr>
+                        <td><div class="cms-inline-bar"><i style="width:{{ r.ti_le|unlocalize }}%"></i><b class="tabular">{{ r.kich_thuoc|dung_luong }}</b></div></td></tr>
                     {% empty %}<tr><td colspan="3" class="text-muted small p-3">—</td></tr>{% endfor %}</tbody>
                 </table>
             </div></div>

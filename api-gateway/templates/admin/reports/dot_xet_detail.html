@@ -6,7 +6,7 @@
 <a href="{% url 'dot_xet_export' dot.id %}" class="btn btn-outline-primary"><i class="fa-solid fa-file-excel"></i> Xuất Excel</a>
 {% if not da_chot and co_quyen_xet_cdr %}
 <button class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#suaDotModal"><i class="feather-edit"></i> Sửa</button>
-<form method="post" action="{% url 'dot_xet_chot' dot.id %}" class="d-inline" onsubmit="return confirm('Chốt và gửi danh sách {{ tong }} sinh viên cho Phòng Đào tạo? Sau khi chốt, danh sách chỉ xem, không tính lại.')">{% csrf_token %}
+<form method="post" action="{% url 'dot_xet_chot' dot.id %}" class="d-inline" onsubmit="return confirm('Chốt và gửi danh sách {{ dot.ten_mon }} ({{ tong }} sinh viên) cho Phòng Đào tạo? Sau khi chốt, danh sách chỉ xem, không tính lại.')">{% csrf_token %}
     <button class="btn btn-primary" type="submit" {% if not tong or canh_bao_nguon %}disabled title="Thiếu dữ liệu – chưa chốt được"{% endif %}><i class="fas fa-paper-plane"></i> Chốt &amp; gửi Phòng ĐT</button></form>
 {% endif %}
 {% if da_chot and co_quyen_mo_khoa %}
@@ -17,6 +17,7 @@
 <div class="dx-info card">
     <div class="card-body">
         <div class="dx-info-grid">
+            <div><span>Chuẩn xét</span><strong>{% if dot.mon == 'NN' %}<span class="mon-chip is-nn">CĐR Ngoại ngữ</span>{% elif dot.mon == 'TH' %}<span class="mon-chip is-th">CĐR Tin học</span>{% else %}{{ dot.ten_mon }}{% endif %}</strong></div>
             <div><span>Mốc xét</span><strong>{{ dot.ten_loai_moc }}</strong></div>
             <div><span>Ngày xét</span><strong>{{ dot.ngay_xet|date:"d/m/Y" }}</strong></div>
             <div><span>Đối tượng</span><strong>{{ dot.khoa_hoc|default:"Mọi khóa" }}{% if dot.ten_khoa %} · {{ dot.ten_khoa }}{% endif %}{% if dot.ten_nganh %} · {{ dot.ten_nganh }}{% endif %}{% if dot.chuong_trinh %} · {% for c, l in chuong_trinh_choices %}{% if c == dot.chuong_trinh %}{{ l }}{% endif %}{% endfor %}{% endif %}{% if dot.lop %} · Lớp {{ dot.lop }}{% endif %}</strong></div>
@@ -29,15 +30,15 @@
 </div>
 {% if canh_bao_nguon %}<div class="alert alert-danger d-flex gap-2 align-items-start" role="alert"><i class="fas fa-triangle-exclamation mt-1"></i><div><strong>Thiếu dữ liệu:</strong> không lấy được dữ liệu từ {{ canh_bao_nguon|join:", " }}. Số liệu dưới đây chưa đầy đủ (SV đã đạt có thể hiện "Chưa thi") – không dùng để chốt danh sách hay gửi cảnh báo.</div></div>{% endif %}
 {% if da_chot %}
-<div class="alert alert-success d-flex gap-2 align-items-start" role="status"><i class="fas fa-lock mt-1"></i><div><strong>Bản đã gửi Phòng Đào tạo.</strong> Danh sách không tính lại khi dữ liệu thi, chứng chỉ thay đổi; Phòng Đào tạo quyết định giao ĐA/KL / công nhận tốt nghiệp.{% if dot.loai_moc == 'DA_KL' %} Sinh viên đủ điều kiện được giữ kết quả CĐR đến khi công nhận tốt nghiệp (CLC xét thêm bậc 4 ở mốc tốt nghiệp).{% endif %}</div></div>
+<div class="alert alert-success d-flex gap-2 align-items-start" role="status"><i class="fas fa-lock mt-1"></i><div><strong>Bản đã gửi Phòng Đào tạo.</strong> Danh sách không tính lại khi dữ liệu thi, chứng chỉ thay đổi; Phòng Đào tạo quyết định giao ĐA/KL / công nhận tốt nghiệp.{% if dot.loai_moc == 'DA_KL' %} Sinh viên đạt được giữ kết quả {{ dot.ten_mon }} đến khi công nhận tốt nghiệp (CLC xét thêm bậc 4 ở mốc tốt nghiệp).{% endif %}</div></div>
 {% else %}
 <div class="alert alert-warning d-flex gap-2 align-items-start" role="status"><i class="fas fa-rotate mt-1"></i><div><strong>Đang lập – chỉ Trung tâm thấy.</strong> Số liệu tính trực tiếp, thay đổi khi có điểm thi, chứng chỉ mới cho tới khi bấm <b>Chốt &amp; gửi Phòng ĐT</b>.</div></div>
 {% endif %}
 
 <div class="hu-mini-stats">
     <a class="text-decoration-none" href="?{{ qs_loc }}"><div {% if not trang_thai %}class="is-active"{% endif %}><strong>{{ tong }}</strong><span>Sinh viên</span></div></a>
-    <a class="text-decoration-none" href="?{{ qs_loc }}&trang_thai=du"><div class="is-green {% if trang_thai == 'du' %}is-active{% endif %}"><strong>{{ du }}</strong><span>Đủ điều kiện CĐR</span></div></a>
-    <a class="text-decoration-none" href="?{{ qs_loc }}&trang_thai=chua"><div class="is-red {% if trang_thai == 'chua' %}is-active{% endif %}"><strong>{{ chua }}</strong><span>Chưa đủ điều kiện</span></div></a>
+    <a class="text-decoration-none" href="?{{ qs_loc }}&trang_thai=du"><div class="is-green {% if trang_thai == 'du' %}is-active{% endif %}"><strong>{{ du }}</strong><span>Đạt {% if mon_dot %}{{ dot.ten_mon }}{% else %}CĐR{% endif %}</span></div></a>
+    <a class="text-decoration-none" href="?{{ qs_loc }}&trang_thai=chua"><div class="is-red {% if trang_thai == 'chua' %}is-active{% endif %}"><strong>{{ chua }}</strong><span>Chưa đạt</span></div></a>
 </div>
 
 <div class="card">
@@ -51,30 +52,30 @@
     </div>
     <div class="card-body p-0"><div class="table-responsive">
         <table class="table table-hover mb-0 align-middle">
-            <thead><tr><th>Sinh viên</th><th>Chương trình</th><th>Ngoại ngữ</th><th>CNTT</th><th>Kết luận</th><th></th></tr></thead>
+            <thead><tr><th>Sinh viên</th><th>Chương trình</th>{% if mon_dot != 'th' %}<th>CĐR Ngoại ngữ</th>{% endif %}{% if mon_dot != 'nn' %}<th>CĐR Tin học</th>{% endif %}<th>Kết luận</th><th></th></tr></thead>
             <tbody>
             {% for r in page %}
             <tr>
                 <td class="dx-sv"><strong>{{ r.ho_ten }}</strong><div class="small text-muted">{{ r.ma_sv }} · {{ r.lop|default:"—" }} · {{ r.khoa_hoc }}</div>
                     <div class="small text-muted">{{ r.ten_nganh|default:r.ten_khoa|default:"" }}</div></td>
                 <td class="small">{{ r.ten_chuong_trinh|default:"—" }}<div class="text-muted">NN yêu cầu bậc {{ r.bac_yeu_cau_ngoai_ngu }}</div></td>
-                <td>
+                {% if mon_dot != 'th' %}<td>
                     <span class="badge-status badge-{{ r.tone_nn }}">{{ r.trang_thai_nn_label }}</span>
                     {% if r.hinh_thuc_nn %}<div class="small fw-semibold">{{ r.hinh_thuc_nn }}</div>{% endif %}
                     {% if r.nguon_nn %}<div class="small text-muted text-truncate" style="max-width:260px" title="{{ r.nguon_nn }}">{{ r.nguon_nn }}</div>{% endif %}
                     {% if r.qd_nn %}<div class="small text-muted">QĐ {{ r.qd_nn }}</div>{% endif %}
                     {% if r.han_nn %}<div class="small text-muted">Hạn {{ r.han_nn|date:"d/m/Y" }}</div>{% endif %}
                     {% if r.bao_luu_nn %}<div class="small text-info">Bảo lưu: {{ r.bao_luu_nn }}</div>{% endif %}
-                </td>
-                <td>
+                </td>{% endif %}
+                {% if mon_dot != 'nn' %}<td>
                     <span class="badge-status badge-{{ r.tone_th }}">{{ r.trang_thai_th_label }}</span>
                     {% if r.hinh_thuc_th %}<div class="small fw-semibold">{{ r.hinh_thuc_th }}</div>{% endif %}
                     {% if r.nguon_th %}<div class="small text-muted text-truncate" style="max-width:260px" title="{{ r.nguon_th }}">{{ r.nguon_th }}</div>{% endif %}
                     {% if r.qd_th %}<div class="small text-muted">QĐ {{ r.qd_th }}</div>{% endif %}
                     {% if r.han_th %}<div class="small text-muted">Hạn {{ r.han_th|date:"d/m/Y" }}</div>{% endif %}
                     {% if r.bao_luu_th %}<div class="small text-info">Bảo lưu: {{ r.bao_luu_th }}</div>{% endif %}
-                </td>
-                <td>{% if r.dat_chuan_dau_ra %}<span class="badge-status badge-success">Đủ điều kiện</span>{% else %}<span class="badge-status badge-danger">Chưa đủ</span>{% endif %}
+                </td>{% endif %}
+                <td>{% if r.dat_dot %}<span class="badge-status badge-success">Đạt</span>{% else %}<span class="badge-status badge-danger">Chưa đạt</span>{% endif %}
                     {% if r.ho_so_cho %}<div class="small text-warning-emphasis"><i class="fas fa-hourglass-half"></i> {{ r.ho_so_cho }}</div>{% endif %}</td>
                 <td class="text-end">{% if r.id %}<a href="{% url 'student_detail' r.id %}" class="btn btn-info btn-sm" aria-label="Chi tiết {{ r.ho_ten }}"><i class="feather-eye"></i></a>{% endif %}</td>
             </tr>
@@ -92,7 +93,7 @@
     <div class="card-header"><h4 class="card-title">Lịch sử danh sách</h4></div>
     <div class="card-body p-0"><div class="table-responsive">
         <table class="table mb-0 align-middle">
-            <thead><tr><th>Thời điểm</th><th>Thao tác</th><th>Người thực hiện</th><th>Lý do / người duyệt</th><th class="text-center">Đủ / tổng</th></tr></thead>
+            <thead><tr><th>Thời điểm</th><th>Thao tác</th><th>Người thực hiện</th><th>Lý do / người duyệt</th><th class="text-center">Đạt / tổng</th></tr></thead>
             <tbody>
             {% for l in lich_su %}
             <tr>

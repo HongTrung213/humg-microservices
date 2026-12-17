@@ -211,7 +211,7 @@ class TongQuanDungKqtTests(TestCase):
         # nội dung CĐR theo tiêu chí áp dụng cho sinh viên
         self.assertContains(r, 'Tiêu chí: Ngôn ngữ Anh')
         self.assertContains(r, 'không yêu cầu chuẩn CNTT')
-        self.assertContains(r, 'Hoàn thành chuẩn ngoại ngữ trước khi công nhận tốt nghiệp')
+        self.assertContains(r, 'Chuẩn ngoại ngữ cần đạt trước khi công nhận tốt nghiệp')
         self.assertContains(r, 'có giá trị 48 tháng')
         self.assertNotContains(r, 'Theo QĐ 2323/QĐ-MĐC')
         self.assertContains(r, 'href="https://kqt.cfi.humg.edu.vn" target="_blank"')

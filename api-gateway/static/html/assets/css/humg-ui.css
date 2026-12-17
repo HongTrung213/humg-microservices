@@ -3667,3 +3667,14 @@ html[data-theme="dark"] .home-welcome .sd-chip.is-ok { color: #6ee7b7; }
     body.humg-student a.home-banner-btn { font-size: 14px; padding: 10px 16px; }
     .home-welcome-card { padding: 20px 18px; }
 }
+
+/* ---- Chọn chuẩn đầu ra: CĐR Ngoại ngữ / CĐR Tin học (hai chuẩn xét riêng) ---- */
+.mon-tabs { background: #eef3fa; border-radius: 14px; display: inline-flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; padding: 4px; }
+.mon-tab { align-items: center; border-radius: 10px; color: #1e3a6b; display: inline-flex; font-weight: 700; gap: 8px; padding: 9px 18px; text-decoration: none; }
+.mon-tab:hover { background: #fff; color: #0b2a5b; }
+.mon-tab.is-active { background: #0b2a5b; box-shadow: 0 4px 12px rgba(11, 42, 91, .18); color: #fff; }
+.mon-tab .mon-count { background: rgba(255, 255, 255, .2); border-radius: 999px; font-size: 12px; padding: 1px 8px; }
+.mon-tab:not(.is-active) .mon-count { background: #fff; }
+.mon-chip { border-radius: 999px; display: inline-block; white-space: nowrap; font-size: 12px; font-weight: 700; padding: 2px 10px; }
+.mon-chip.is-nn { background: #e3ecfb; color: #0b2a5b; }
+.mon-chip.is-th { background: #fdf0dc; color: #92400e; }

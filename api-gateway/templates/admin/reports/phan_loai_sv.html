@@ -3,15 +3,16 @@
 {% block page_title %}<i class="fas fa-layer-group"></i>Phân loại sinh viên theo chuẩn đầu ra{% endblock %}
 {% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Phân loại sinh viên</li>{% endblock %}
 {% block page_actions %}
-<a href="{% url 'export_bao_cao' 'chua-dat' %}?{{ qs }}" class="btn btn-outline-primary"><i class="fa-solid fa-file-excel"></i> Xuất DS chưa đạt</a>
+<a href="{% url 'export_bao_cao' 'chua-dat' %}?{{ qs }}&amp;loai={{ mon }}" class="btn btn-outline-primary"><i class="fa-solid fa-file-excel"></i> Xuất DS chưa đạt {{ ten_mon }}</a>
 {% endblock %}
 {% block content %}
+{% include "admin/reports/_mon_tabs.html" %}
 <div class="hu-mini-stats">
-    <a href="?{{ qs }}&nhom=" class="text-decoration-none"><div><strong>{{ tong }}</strong><span>Sinh viên (theo bộ lọc)</span></div></a>
-    <div class="is-green"><strong>{{ tk.DAT }}</strong><span>Đã đạt CĐR</span></div>
-    <div class="is-red"><strong>{{ tk.CHUA_DAT }}</strong><span>Đã thi, chưa đạt</span></div>
-    <div class="is-orange"><strong>{{ tk.CHUA_THI }}</strong><span>Chưa thi / chưa có kết quả</span></div>
-    <div class="is-red"><strong>{{ tk.nguy_co }}</strong><span>Có nguy cơ chậm tiến độ</span></div>
+    <a href="?{{ qs_nhom }}" class="text-decoration-none"><div><strong>{{ tong }}</strong><span>Sinh viên (theo bộ lọc)</span></div></a>
+    <a href="?{{ qs_nhom }}&amp;nhom=DAT" class="text-decoration-none"><div class="is-green"><strong>{{ tk.DAT }}</strong><span>Đã đạt {{ ten_mon }}</span></div></a>
+    <a href="?{{ qs_nhom }}&amp;nhom=CHUA_DAT" class="text-decoration-none"><div class="is-red"><strong>{{ tk.CHUA_DAT }}</strong><span>Đã thi, chưa đạt</span></div></a>
+    <a href="?{{ qs_nhom }}&amp;nhom=CHUA_THI" class="text-decoration-none"><div class="is-orange"><strong>{{ tk.CHUA_THI }}</strong><span>Chưa thi / chưa có kết quả</span></div></a>
+    <a href="{% url 'danh_sach_canh_bao' %}?mon={{ mon }}" class="text-decoration-none"><div class="is-red"><strong>{{ tk.nguy_co }}</strong><span>Có nguy cơ chậm tiến độ</span></div></a>
 </div>
 
 <div class="card">
@@ -19,27 +20,27 @@
         {% include "admin/reports/_bo_loc.html" %}
         <div class="cdr-tabs mt-2" role="tablist" aria-label="Nhóm">
             {% for code, lbl in nhom_label.items %}
-            <a href="?{{ qs }}&nhom={{ code }}" class="hu-pill {% if loc.nhom == code %}is-active{% endif %}">{{ lbl.0 }}</a>
+            <a href="?{{ qs_nhom }}&amp;nhom={{ code }}" class="hu-pill {% if loc.nhom == code %}is-active{% endif %}">{{ lbl.0 }}</a>
             {% endfor %}
-            <a href="?{{ qs }}&nhom=" class="hu-pill {% if not loc.nhom %}is-active{% endif %}">Tất cả</a>
+            <a href="?{{ qs_nhom }}" class="hu-pill {% if not loc.nhom %}is-active{% endif %}">Tất cả</a>
         </div>
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover mb-0 align-middle">
-                <thead><tr><th>Sinh viên</th><th>Lớp / Khóa</th><th>Ngoại ngữ (bậc YC)</th><th>CNTT</th><th>Nhóm</th><th>Nguy cơ</th><th></th></tr></thead>
+                <thead><tr><th>Sinh viên</th><th>Lớp / Khóa</th><th>{{ ten_mon }}</th><th>Nhóm</th><th>Nguy cơ</th><th></th></tr></thead>
                 <tbody>
                 {% for r in page %}
                 <tr>
                     <td><strong>{{ r.ho_ten }}</strong><div class="small text-muted">{{ r.ma_sv }} · {{ r.ten_khoa|default:"—" }}</div></td>
                     <td>{{ r.lop|default:"—" }}<div class="small text-muted">{{ r.khoa_hoc }}{% if r.nam_thu %} · năm {{ r.nam_thu }}{% endif %}</div></td>
-                    {% include "admin/reports/_cdr_cells.html" %}
+                    {% include "admin/reports/_cdr_cell_mon.html" %}
                     <td><span class="badge-status badge-{{ r.nhom_tone }}">{{ r.nhom_label }}</span></td>
-                    <td>{% if r.nguy_co %}<span class="badge-status badge-{{ r.muc_do_tone }}" title="{{ r.ly_do_nguy_co|join:'; ' }}">{{ r.muc_do_label }}</span>{% else %}—{% endif %}</td>
+                    <td>{% if r.nguy_co_mon %}<span class="badge-status badge-{{ r.muc_do_tone }}" title="{{ r.ly_do_mon|join:'; ' }}">{{ r.muc_do_label }}</span>{% else %}—{% endif %}</td>
                     <td class="text-end"><a href="{% url 'student_detail' r.id %}" class="btn btn-info btn-sm" aria-label="Chi tiết {{ r.ho_ten }}"><i class="feather-eye"></i></a></td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="7"><div class="empty-state"><i class="feather-users"></i><strong>Không có sinh viên phù hợp</strong>Thử bỏ bớt điều kiện lọc.</div></td></tr>
+                <tr><td colspan="6"><div class="empty-state"><i class="feather-users"></i><strong>Không có sinh viên phù hợp</strong>Thử bỏ bớt điều kiện lọc.</div></td></tr>
                 {% endfor %}
                 </tbody>
             </table>
@@ -47,5 +48,5 @@
         {% include "admin/reports/_phan_trang.html" %}
     </div>
 </div>
-<p class="small text-muted mt-2">Bậc ngoại ngữ yêu cầu, thời hạn hiệu lực lấy theo <a href="{% url 'tieu_chi_list' %}">tiêu chí chuẩn đầu ra</a> (QĐ 2323/QĐ-MĐC). Kết quả kiểm tra và chứng chỉ có hiệu lực 60 tháng; thi thử, thi TĐNN không tính chuẩn đầu ra.</p>
+<p class="small text-muted mt-2">CĐR Ngoại ngữ và CĐR Tin học là hai chuẩn xét riêng: mỗi tab chỉ tính chuẩn của tab đó. Bậc ngoại ngữ yêu cầu, thời hạn hiệu lực lấy theo <a href="{% url 'tieu_chi_list' %}">tiêu chí chuẩn đầu ra</a> (QĐ 2323/QĐ-MĐC). Kết quả kiểm tra và chứng chỉ có hiệu lực 60 tháng; thi thử, thi TĐNN không tính chuẩn đầu ra.</p>
 {% endblock %}

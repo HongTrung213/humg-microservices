@@ -190,6 +190,11 @@ class EngineTests(TestCase):
         r = evaluate(nam_cuoi, [], [], shared(), TODAY)
         self.assertEqual(r['muc_do'], 'HIGH')
         self.assertTrue(r['nam_cuoi'])
+        # nguy cơ xét riêng từng chuẩn
+        r = evaluate(nam_cuoi, [thi('CDR_NGOAI_NGU', 1, 92, True)], [], shared(), TODAY)
+        self.assertEqual((r['nhom_nn'], r['nhom_th'], r['nguy_co_nn'], r['muc_do_th']), ('DAT', 'CHUA_THI', False, 'HIGH'))
+        self.assertEqual(r['ly_do_th'][0], 'Năm cuối chưa đạt CĐR CNTT')
+        self.assertEqual(r['ly_do_nn'], [])
         nam1 = sv(khoa_hoc='K71', nam_nhap_hoc=2026)
         self.assertFalse(evaluate(nam1, [], [], shared(), TODAY)['nguy_co'])
 

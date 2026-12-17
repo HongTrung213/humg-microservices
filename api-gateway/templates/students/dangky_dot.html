@@ -1,4 +1,5 @@
 {% extends 'students/base.html' %}
+{% load l10n %}
 {% block title %}{{ c.name }} - {{ ten_viet_tat }}{% endblock %}
 {% block content %}
 <div class="container py-4">
@@ -67,7 +68,7 @@
                 </div>
                 <div class="dk-cap">
                     <div><span class="small text-muted">Sĩ số</span> <strong><span data-dem>{{ g.registered }}</span>/{{ g.capacity }}</strong>
-                        <div class="dk-bar {% if g.is_over_plan %}is-over{% endif %}"><i style="width:{{ g.percent }}%"></i></div></div>
+                        <div class="dk-bar {% if g.is_over_plan %}is-over{% endif %}"><i style="width:{{ g.percent|unlocalize }}%"></i></div></div>
                     {% if is_open and g.id != sv.group_id %}
                     <form method="post" action="{% url 'students:dk_chon' c.id %}" onsubmit="return confirm('Đổi sang Nhóm {{ g.group_code }}?')">{% csrf_token %}
                         <input type="hidden" name="group_id" value="{{ g.id }}"><button class="btn btn-outline-humg-blue btn-sm">Chọn nhóm này</button></form>

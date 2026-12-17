@@ -5,9 +5,10 @@
 {% block page_actions %}
 <a href="{% url 'canh_bao_cau_hinh' %}" class="btn btn-outline-secondary"><i class="feather-sliders"></i> Tiêu chí nguy cơ</a>
 <a href="{% url 'canh_bao_lich_su' %}" class="btn btn-outline-secondary"><i class="feather-clock"></i> Lịch sử gửi</a>
-{% if co_the_gui %}<a href="{% url 'gui_canh_bao' %}?{{ qs }}" class="btn btn-danger"><i class="feather-send"></i> Gửi cảnh báo</a>{% endif %}
+{% if co_the_gui %}<a href="{% url 'gui_canh_bao' %}?{{ qs }}&amp;mon={{ mon }}" class="btn btn-danger"><i class="feather-send"></i> Gửi cảnh báo {{ ten_mon }}</a>{% endif %}
 {% endblock %}
 {% block content %}
+{% include "admin/reports/_mon_tabs.html" %}
 <div class="cdr-rule">
     <strong>Tiêu chí đang áp dụng:</strong>
     {% if cfg.canh_bao_nam_cuoi %}<span class="hu-pill is-red">Năm cuối chưa đạt → Cao</span>{% endif %}
@@ -19,7 +20,7 @@
 </div>
 
 <div class="hu-mini-stats">
-    <div><strong>{{ tong }}</strong><span>SV có nguy cơ</span></div>
+    <div><strong>{{ tong }}</strong><span>SV có nguy cơ – {{ ten_mon }}</span></div>
     <a class="text-decoration-none" href="?{{ qs }}&muc_do=HIGH"><div class="is-red"><strong>{{ tk.HIGH }}</strong><span>Mức cao</span></div></a>
     <a class="text-decoration-none" href="?{{ qs }}&muc_do=MEDIUM"><div class="is-orange"><strong>{{ tk.MEDIUM }}</strong><span>Mức trung bình</span></div></a>
     <a class="text-decoration-none" href="?{{ qs }}&muc_do=LOW"><div class="is-blue"><strong>{{ tk.LOW }}</strong><span>Mức thấp</span></div></a>
@@ -42,7 +43,7 @@
             <table class="table table-hover mb-0 align-middle">
                 <thead><tr>
                     {% if co_the_gui %}<th style="width:36px"><input type="checkbox" class="form-check-input" id="chonTatCa" aria-label="Chọn tất cả trên trang"></th>{% endif %}
-                    <th>Sinh viên</th><th>Lớp / Khóa</th><th>Mức</th><th>Lý do</th><th>Ngoại ngữ</th><th>CNTT</th><th></th>
+                    <th>Sinh viên</th><th>Lớp / Khóa</th><th>Mức</th><th>Lý do</th><th>{{ ten_mon }}</th><th></th>
                 </tr></thead>
                 <tbody>
                 {% for r in page %}
@@ -51,13 +52,12 @@
                     <td><strong>{{ r.ho_ten }}</strong><div class="small text-muted">{{ r.ma_sv }} · {{ r.email_truong|default:"chưa có email" }}</div></td>
                     <td>{{ r.lop|default:"—" }}<div class="small text-muted">{{ r.khoa_hoc }}{% if r.nam_thu %} · năm {{ r.nam_thu }}{% endif %}</div></td>
                     <td><span class="badge-status badge-{{ r.muc_do_tone }}">{{ r.muc_do_label }}</span></td>
-                    <td><ul class="cdr-reasons">{% for x in r.ly_do_nguy_co %}<li>{{ x }}</li>{% endfor %}</ul></td>
-                    <td><span class="badge-status badge-{{ r.tone_nn }}">{{ r.trang_thai_nn_label }}</span></td>
-                    <td><span class="badge-status badge-{{ r.tone_th }}">{{ r.trang_thai_th_label }}</span></td>
+                    <td><ul class="cdr-reasons">{% for x in r.ly_do_mon %}<li>{{ x }}</li>{% endfor %}</ul></td>
+                    {% include "admin/reports/_cdr_cell_mon.html" %}
                     <td class="text-end"><a href="{% url 'student_detail' r.id %}" class="btn btn-info btn-sm" aria-label="Chi tiết {{ r.ho_ten }}"><i class="feather-eye"></i></a></td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="8"><div class="empty-state"><i class="feather-check-circle"></i><strong>Không có sinh viên có nguy cơ</strong>theo bộ lọc hiện tại.</div></td></tr>
+                <tr><td colspan="7"><div class="empty-state"><i class="feather-check-circle"></i><strong>Không có sinh viên có nguy cơ</strong>theo bộ lọc hiện tại.</div></td></tr>
                 {% endfor %}
                 </tbody>
             </table>
@@ -81,7 +81,7 @@
     function sync() { var n = ids().length; btn.disabled = !n; lbl.textContent = n ? ('Đã chọn ' + n + ' sinh viên') : 'Chưa chọn sinh viên'; }
     document.querySelectorAll('.chon-sv').forEach(function (c) { c.addEventListener('change', sync); });
     if (all) all.addEventListener('change', function () { document.querySelectorAll('.chon-sv').forEach(function (c) { c.checked = all.checked; }); sync(); });
-    btn.addEventListener('click', function () { window.location = '{% url "gui_canh_bao" %}?ids=' + ids().join(','); });
+    btn.addEventListener('click', function () { window.location = '{% url "gui_canh_bao" %}?mon={{ mon }}&ids=' + ids().join(','); });
 })();
 </script>
 {% endblock %}

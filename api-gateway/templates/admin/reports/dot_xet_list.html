@@ -9,14 +9,19 @@
 {% block content %}
 <div class="cdr-rule d-block">
     <strong>Phòng Đào tạo quyết định</strong> giao ĐA/KL và công nhận tốt nghiệp; <strong>Trung tâm cung cấp danh sách</strong> tình trạng chuẩn đầu ra.
-    Quy trình: Phòng ĐT đề nghị → Trung tâm lập danh sách (mốc, ngày xét, khóa / khoa / ngành) → kiểm tra (tính trực tiếp, chỉ Trung tâm thấy) →
+    <b>Mỗi danh sách xét một chuẩn</b> (CĐR Ngoại ngữ hoặc CĐR Tin học) – hai chuẩn lập và chốt riêng.
+    Quy trình: Phòng ĐT đề nghị → Trung tâm lập danh sách (chuẩn, mốc, ngày xét, khóa / khoa / ngành) → kiểm tra (tính trực tiếp, chỉ Trung tâm thấy) →
     <b>Chốt &amp; gửi Phòng ĐT</b>: lưu đúng bản đã gửi, sau đó <b>chỉ xem</b>; Phòng ĐT xem, tải trên hệ thống.
-    SV đủ điều kiện trong danh sách mốc nhận ĐA/KL đã gửi được giữ kết quả đến khi tốt nghiệp (CLC xét thêm bậc 4 ở mốc tốt nghiệp).
+    SV đạt trong danh sách mốc nhận ĐA/KL đã gửi được giữ kết quả chuẩn đó đến khi tốt nghiệp (CLC xét thêm bậc 4 ở mốc tốt nghiệp).
     Mở khóa danh sách đã gửi: chỉ Quản trị hệ thống, bắt buộc lý do và người duyệt. <i>File theo mẫu phần mềm của Phòng ĐT: bổ sung khi có mẫu.</i>
 </div>
 <div class="card">
     <div class="card-header d-block">
         <form method="get" class="cdr-filter" role="search" aria-label="Lọc danh sách">
+            <select name="mon" class="form-select form-select-sm" aria-label="Chuẩn xét">
+                <option value="">Mọi chuẩn</option>
+                {% for c, l in mon_dot_choices %}<option value="{{ c }}" {% if loc_mon == c %}selected{% endif %}>{{ l }}</option>{% endfor %}
+            </select>
             <select name="loai_moc" class="form-select form-select-sm" aria-label="Mốc xét">
                 <option value="">Mọi mốc xét</option>
                 {% for c, l in moc_choices %}<option value="{{ c }}" {% if loc_moc == c %}selected{% endif %}>{{ l }}</option>{% endfor %}
@@ -32,13 +37,14 @@
     </div>
     <div class="card-body p-0"><div class="table-responsive">
         <table class="table table-hover mb-0 align-middle">
-            <thead><tr><th>Danh sách</th><th>Mốc / ngày xét</th><th>Đối tượng</th><th>Trạng thái</th><th class="text-center">Đủ / tổng</th><th></th></tr></thead>
+            <thead><tr><th>Danh sách</th><th>Chuẩn xét</th><th>Mốc / ngày xét</th><th>Đối tượng</th><th>Trạng thái</th><th class="text-center">Đạt / tổng</th><th></th></tr></thead>
             <tbody>
             {% for d in dots %}
             <tr>
                 <td><a href="{% url 'dot_xet_detail' d.id %}" class="fw-bold">{{ d.ten }}</a>
                     {% if d.can_cu %}<div class="small text-muted">{{ d.can_cu }}</div>{% endif %}
                     <div class="small text-muted">Tạo bởi {{ d.nguoi_tao|default:"—" }} · {{ d.tao_luc|date:"d/m/Y" }}</div></td>
+                <td>{% if d.mon == 'NN' %}<span class="mon-chip is-nn">CĐR Ngoại ngữ</span>{% elif d.mon == 'TH' %}<span class="mon-chip is-th">CĐR Tin học</span>{% else %}<span class="hu-pill is-gray">{{ d.ten_mon }}</span>{% endif %}</td>
                 <td>{{ d.ten_loai_moc }}<div class="small text-muted">Ngày xét {{ d.ngay_xet|date:"d/m/Y" }}</div></td>
                 <td class="small">
                     <span class="hu-pill">{{ d.khoa_hoc|default:"Mọi khóa" }}</span>
@@ -54,7 +60,7 @@
                 <td class="text-end"><a href="{% url 'dot_xet_detail' d.id %}" class="btn btn-info btn-sm" aria-label="Xem {{ d.ten }}"><i class="feather-eye"></i></a></td>
             </tr>
             {% empty %}
-            <tr><td colspan="6"><div class="empty-state"><i class="feather-clipboard"></i><strong>Chưa có danh sách</strong>{% if co_quyen_xet_cdr %}Bấm "Lập danh sách" khi Phòng Đào tạo đề nghị.{% else %}Trung tâm chưa chốt gửi danh sách nào.{% endif %}</div></td></tr>
+            <tr><td colspan="7"><div class="empty-state"><i class="feather-clipboard"></i><strong>Chưa có danh sách</strong>{% if co_quyen_xet_cdr %}Bấm "Lập danh sách" khi Phòng Đào tạo đề nghị.{% else %}Trung tâm chưa chốt gửi danh sách nào.{% endif %}</div></td></tr>
             {% endfor %}
             </tbody>
         </table>

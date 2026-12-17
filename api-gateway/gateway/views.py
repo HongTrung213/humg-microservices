@@ -442,12 +442,13 @@ def admin_mofi_dashboard(request):
     """Admin dashboard - parallel + cache."""
     urls = [
         REPORT_SERVICE + 'dashboard/',
-        REPORT_SERVICE + 'chua-dat-chuan/?loai=all&limit=10',
+        REPORT_SERVICE + 'chua-dat-chuan/?loai=nn',
         REPORT_SERVICE + 'thong-ke-theo-khoa/',
         TRAINING_SERVICE + 'dangky/',
         TRAINING_SERVICE + 'lop/',
         CERT_SERVICE + 'chungchi/',
         EXAM_SERVICE + 'dotthi/',
+        REPORT_SERVICE + 'chua-dat-chuan/?loai=th',
     ]
     res = parallel_api_get(request, urls, ttl=60)
 
@@ -459,13 +460,12 @@ def admin_mofi_dashboard(request):
     dash_data = res.get(urls[0]) or {}
     total_students = dash_data.get('tong_sinh_vien', 0) if isinstance(dash_data, dict) else 0
 
-    canh_bao_data = res.get(urls[1]) or {}
-    if isinstance(canh_bao_data, dict):
-        top_canh_bao = canh_bao_data.get('results', [])[:10]
-        so_luong_canh_bao = canh_bao_data.get('count', 0)
-    else:
-        top_canh_bao = []
-        so_luong_canh_bao = 0
+    # CĐR Ngoại ngữ và CĐR Tin học xét riêng: hai danh sách chưa đạt, hai tỷ lệ (không có chỉ số "đạt cả hai")
+    chua_dat = {}
+    for mon, url in (('nn', urls[1]), ('th', urls[7])):
+        data = res.get(url) or {}
+        data = data if isinstance(data, dict) else {}
+        chua_dat[mon] = {'ds': data.get('results', [])[:7], 'so': data.get('count', 0)}
 
     thong_ke_khoa = res.get(urls[2]) or []
     if not isinstance(thong_ke_khoa, list):
@@ -517,17 +517,18 @@ def admin_mofi_dashboard(request):
     dot_gan_day.sort(key=lambda d: d.get('ngay_bat_dau') or '', reverse=True)
 
     tong_khoa = len(thong_ke_khoa)
-    tong_dat = sum(int(k.get('dat_chuan_dau_ra') or 0) for k in thong_ke_khoa)
-    tong_sv_khoa = sum(int(k.get('tong_sv') or 0) for k in thong_ke_khoa)
-    ti_le_dat_chung = round(tong_dat * 100 / tong_sv_khoa, 1) if tong_sv_khoa else 0
+    dash = dash_data if isinstance(dash_data, dict) else {}
+    ti_le = {'nn': dash.get('ti_le_nn', 0), 'th': dash.get('ti_le_th', 0)}
+    so_dat = {'nn': dash.get('dat_ngoai_ngu', 0), 'th': dash.get('dat_tin_hoc', 0)}
 
     context = {
         'total_students': total_students,
         'active_classes': active_classes,
         'pending_registrations': len(pending),
         'certificates_issued': len(chung_chi),
-        'top_canh_bao': top_canh_bao,
-        'so_luong_canh_bao': so_luong_canh_bao,
+        'chua_dat': chua_dat,
+        'ti_le': ti_le,
+        'so_dat': so_dat,
         'recent_activities': recent_activities,
         'pending_registrations_list': pending_registrations_list,
         'thong_ke_khoa': thong_ke_khoa,
@@ -538,8 +539,6 @@ def admin_mofi_dashboard(request):
         'so_dot_gan_day': len(dot_gan_day),
         'dot_dang_dien_ra': dot_dang_dien_ra,
         'tong_khoa': tong_khoa,
-        'ti_le_dat_chung': ti_le_dat_chung,
-        'tong_dat_cdr': tong_dat,
     }
     return render(request, 'admin/admin_dashboard.html', context)
 
@@ -561,9 +560,11 @@ def report_dashboard(request):
     tong_sinh_vien = dashboard_data.get('tong_sinh_vien', 0)
     dat_ngoai_ngu = dashboard_data.get('dat_ngoai_ngu', 0)
     dat_tin_hoc = dashboard_data.get('dat_tin_hoc', 0)
-    dat_chuan_dau_ra = dashboard_data.get('dat_chuan_dau_ra', 0)
-    ti_le_dat_cdr = dashboard_data.get('ti_le_dat_cdr', 0)
-    chua_dat_cdr = tong_sinh_vien - dat_chuan_dau_ra
+    # CĐR Ngoại ngữ và CĐR Tin học xét riêng – không có chỉ số "đạt cả hai"
+    ti_le_nn = dashboard_data.get('ti_le_nn', 0)
+    ti_le_th = dashboard_data.get('ti_le_th', 0)
+    nguy_co_nn = dashboard_data.get('so_luong_canh_bao_nn', 0)
+    nguy_co_th = dashboard_data.get('so_luong_canh_bao_th', 0)
 
     # 2. Students
     students = []
@@ -600,8 +601,8 @@ def report_dashboard(request):
             'tong_sv': x.get('tong_sv', 0),
             'da_dat_nn': x.get('dat_ngoai_ngu', 0),
             'da_dat_th': x.get('dat_tin_hoc', 0),
-            'da_dat_ca_2': x.get('dat_chuan_dau_ra', 0),
-            'ty_le': x.get('ti_le_dat_cdr', 0),
+            'ti_le_nn': x.get('ti_le_nn', 0),
+            'ti_le_th': x.get('ti_le_th', 0),
         })
 
     # 4. Theo nganh
@@ -640,7 +641,8 @@ def report_dashboard(request):
     if thong_ke_khoa:
         tien_do_khoa_chart = {
             'labels': [str(x.get('ten_khoa', ''))[:20] for x in thong_ke_khoa[:15]],
-            'values': [x.get('ty_le', 0) for x in thong_ke_khoa[:15]]
+            'nn': [x.get('ti_le_nn', 0) for x in thong_ke_khoa[:15]],
+            'th': [x.get('ti_le_th', 0) for x in thong_ke_khoa[:15]]
         }
 
     so_sanh_khoa_chart = None
@@ -683,11 +685,10 @@ def report_dashboard(request):
         'tong_sinh_vien': tong_sinh_vien,
         'dat_ngoai_ngu': dat_ngoai_ngu,
         'dat_tin_hoc': dat_tin_hoc,
-        'dat_chuan_dau_ra': dat_chuan_dau_ra,
-        'da_dat_cdr': dat_chuan_dau_ra,
-        'chua_dat_cdr': chua_dat_cdr,
-        'ti_le_dat_cdr': ti_le_dat_cdr,
-        'ty_le_tot_nghiep': ti_le_dat_cdr,
+        'ti_le_nn': ti_le_nn,
+        'ti_le_th': ti_le_th,
+        'nguy_co_nn': nguy_co_nn,
+        'nguy_co_th': nguy_co_th,
         'co_email': co_email,
         'khong_email': khong_email,
         'co_nganh': co_nganh,
@@ -2133,8 +2134,7 @@ def student_dashboard(request):
             'lich_su_thi': [], 'ket_qua_thi': [], 'chung_chi': [], 'cc_cho_duyet': [],
             'dang_ky_lop': [], 'lop_dang_hoc': [], 'lop_cho_duyet': [],
             'thong_bao_moi': [], 'lich_thi_sap_toi': [], 'danh_muc_cc': [],
-            'check_dat_ngoai_ngu': False, 'check_dat_tin_hoc': False,
-            'dat_chuan_dau_ra': False, 'bac_yeu_cau_nn': 3,
+            'check_dat_ngoai_ngu': False, 'check_dat_tin_hoc': False, 'bac_yeu_cau_nn': 3,
         })
 
     sinh_vien_id = sinh_vien.get('id')
@@ -2176,7 +2176,6 @@ def student_dashboard(request):
     cdr = d['cdr'] or {}
     check_nn  = cdr.get('check_dat_ngoai_ngu', False)
     check_th  = cdr.get('check_dat_tin_hoc', False)
-    check_cdr = cdr.get('dat_chuan_dau_ra', False)
 
     lich_su_thi = _as_list_of(d['lichsuthi'], sinh_vien_id)
 
@@ -2279,7 +2278,6 @@ def student_dashboard(request):
         'danh_muc_cc': danh_muc_cc,
         'check_dat_ngoai_ngu': check_nn,
         'check_dat_tin_hoc': check_th,
-        'dat_chuan_dau_ra': check_cdr,
         'da_mien_cdr': cdr.get('da_mien_cdr', False),
         'bac_yeu_cau_nn': cdr.get('bac_yeu_cau_ngoai_ngu') or 3,
         'cdr': cdr,
@@ -2402,7 +2400,6 @@ def _tra_cuu_noi_bo(request):
             'has_valid_cert_tin_hoc': any((c.get('danh_muc') or {}).get('loai') == 'TIN_HOC' for c in cc_hop_le),
             'check_dat_ngoai_ngu': cdr.get('check_dat_ngoai_ngu', False),
             'check_dat_tin_hoc': cdr.get('check_dat_tin_hoc', False),
-            'dat_chuan_dau_ra': cdr.get('dat_chuan_dau_ra', False),
         })
 
     context = {
@@ -2635,6 +2632,21 @@ def student_list(request):
     except EmptyPage:
         page_obj = paginator.page(paginator.num_pages)
 
+    # Trạng thái CĐR Ngoại ngữ / CĐR Tin học (hai chuẩn riêng) của SV trên trang – tính bởi engine CĐR
+    ids = [str(sv['id']) for sv in page_obj.object_list if sv.get('id')]
+    if ids:
+        r = call_api(request, 'GET', STUDENT_SERVICE + 'sinhvien/bulk-cdr-status/', params={'ids': ','.join(ids)})
+        try:
+            cdr_map = {x['id']: x for x in (r.json().get('results', []) if r is not None and r.status_code == 200 else [])}
+        except (ValueError, AttributeError):
+            cdr_map = {}
+        for sv in page_obj.object_list:
+            c = cdr_map.get(sv.get('id')) or {}
+            sv['cdr_nn'] = c.get('trang_thai_nn_label') or ''
+            sv['cdr_th'] = c.get('trang_thai_th_label') or ''
+            sv['dat_nn'] = bool(c.get('dat_nn'))
+            sv['dat_th'] = bool(c.get('dat_th'))
+
     return render(request, 'admin/students/student_list.html', {
         'sinhviens': page_obj,
         'students': page_obj,
@@ -2676,7 +2688,6 @@ def student_detail(request, student_id):
         'lop': {'ten_lop': student.get('lop') or ''},
         'dat_ngoai_ngu': cdr.get('check_dat_ngoai_ngu', student.get('dat_ngoai_ngu', False)),
         'dat_tin_hoc': cdr.get('check_dat_tin_hoc', student.get('dat_tin_hoc', False)),
-        'dat_chuan_dau_ra': cdr.get('dat_chuan_dau_ra', student.get('dat_chuan_dau_ra', False)),
     })
 
     dot_resp = parallel_api_get(request, [EXAM_SERVICE + 'dotthi/'], ttl=120)

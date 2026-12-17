@@ -163,7 +163,7 @@ class _ApiBase(TestCase):
         return c
 
     def tao_dot(self, role='staff', **kw):
-        data = {'ten': 'Giao ĐA/KL HK2 2026-2027', 'loai_moc': 'DA_KL', 'ngay_xet': '2026-11-30', 'khoa_hoc': 'k69'}
+        data = {'ten': 'Giao ĐA/KL HK2 2026-2027', 'mon': 'NN', 'loai_moc': 'DA_KL', 'ngay_xet': '2026-11-30', 'khoa_hoc': 'k69'}
         data.update(kw)
         return self.api(role).post('/api/cdr/dot-xet/', data, format='json')
 
@@ -240,18 +240,21 @@ class DotXetApiTests(_ApiBase):
     def test_ket_qua_da_chot_duoc_giu_khi_xet_tot_nghiep(self):
         dot = self.tao_dot().json()
         self.api('staff').post(f"/api/cdr/dot-xet/{dot['id']}/chot/")
+        dot_th = self.tao_dot(mon='TH', ten='Giao ĐA/KL – CĐR Tin học').json()
+        self.api('staff').post(f"/api/cdr/dot-xet/{dot_th['id']}/chot/")
         self.exams = {self.a.id: [thi('CDR_NGOAI_NGU', 2, 95, True), thi('CDR_TIN_HOC', 2, 70, True)]}   # nay đã hết hạn
         r = self.api('admin').get('/api/sinhvien/bulk-cdr-status/?khoa_hoc=K69').json()
         a = next(x for x in r['results'] if x['ma_sv'] == self.a.ma_sv)
         self.assertEqual(a['moc'], 'TOT_NGHIEP')                         # đã qua mốc ĐA/KL
-        self.assertTrue(a['dat_chuan_dau_ra'] and a['giu_ket_qua_moc_nn'])
+        self.assertTrue(a['dat_nn'] and a['dat_th'] and a['giu_ket_qua_moc_nn'] and a['giu_ket_qua_moc_th'])
         b = next(x for x in r['results'] if x['ma_sv'] == self.b.ma_sv)
         self.assertEqual(b['moc'], 'DA_KL')                              # chưa đạt tại mốc -> vẫn mốc ĐA/KL
         # mở khóa -> không còn giữ
         self.api('admin').post(f"/api/cdr/dot-xet/{dot['id']}/mo-khoa/", {'ly_do': 'x', 'nguoi_duyet': 'y'}, format='json')
         r = self.api('admin').get('/api/sinhvien/bulk-cdr-status/?khoa_hoc=K69&moc=TOT_NGHIEP').json()
         a = next(x for x in r['results'] if x['ma_sv'] == self.a.ma_sv)
-        self.assertFalse(a['dat_chuan_dau_ra'])
+        self.assertFalse(a['dat_nn'])                                     # đợt NN mở lại -> không giữ NN
+        self.assertTrue(a['dat_th'])                                      # đợt TH vẫn chốt -> vẫn giữ TH
 
     def test_bulk_status_nhan_moc_va_ngay_xet(self):
         r = self.api('admin').get('/api/sinhvien/bulk-cdr-status/?khoa_hoc=K69&moc=TOT_NGHIEP&ngay_xet=2031-01-01').json()
@@ -320,3 +323,47 @@ class LamMoiCacheTests(TestCase):
         c = APIClient()
         c.credentials(HTTP_AUTHORIZATION=token('student', username='2391050001'))
         self.assertIn(c.post('/api/cdr/lam-moi/').status_code, (401, 403))
+
+
+class TachChuanApiTests(_ApiBase):
+    """CĐR Ngoại ngữ và CĐR Tin học xét riêng: đợt rà soát theo môn, lọc và tổng hợp theo môn."""
+
+    def test_tao_dot_phai_chon_mon(self):
+        r = self.tao_dot(mon='')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('mon', r.json())
+        self.assertEqual(self.tao_dot(mon='TH').json()['ten_mon'], 'CĐR Tin học')
+
+    def test_dot_theo_mon_chi_xet_chuan_cua_dot(self):
+        self.exams = {self.a.id: [thi('CDR_TIN_HOC', 4, 70, True)], self.b.id: [thi('CDR_NGOAI_NGU', 1, 92, True)]}
+        nn = self.tao_dot(mon='NN').json()
+        th = self.tao_dot(mon='TH').json()
+        r = self.api('staff').get(f"/api/cdr/dot-xet/{nn['id']}/ket-qua/?trang_thai=du").json()
+        self.assertEqual(([x['ma_sv'] for x in r['results']], r['du']), ([self.b.ma_sv], 1))
+        r = self.api('staff').get(f"/api/cdr/dot-xet/{th['id']}/ket-qua/?trang_thai=du").json()
+        self.assertEqual(([x['ma_sv'] for x in r['results']], r['du']), ([self.a.ma_sv], 1))
+        r = self.api('staff').post(f"/api/cdr/dot-xet/{th['id']}/chot/").json()
+        self.assertEqual((r['so_sv'], r['so_dat']), (2, 1))
+        self.assertEqual(self.api('staff').get('/api/cdr/dot-xet/?mon=th').json()['count'], 1)
+
+    def test_chot_dot_nn_chi_giu_ket_qua_nn(self):
+        nn = self.tao_dot(mon='NN').json()
+        self.api('staff').post(f"/api/cdr/dot-xet/{nn['id']}/chot/")
+        self.exams = {}                                                   # sau chốt: dữ liệu thi không còn
+        r = self.api('admin').get('/api/sinhvien/bulk-cdr-status/?khoa_hoc=K69').json()
+        a = next(x for x in r['results'] if x['ma_sv'] == self.a.ma_sv)
+        self.assertEqual((a['moc'], a['moc_th']), ('TOT_NGHIEP', 'DA_KL'))
+        self.assertTrue(a['giu_ket_qua_moc_nn'] and a['dat_nn'])
+        self.assertFalse(a['giu_ket_qua_moc_th'] or a['dat_th'])
+
+    def test_loc_va_tong_hop_theo_mon(self):
+        self.exams = {self.a.id: [thi('CDR_NGOAI_NGU', 1, 92, True), thi('CDR_TIN_HOC', 4, 30, False)]}
+        r = self.api('admin').get('/api/sinhvien/bulk-cdr-status/?khoa_hoc=K69&mon=nn&nhom=DAT').json()
+        self.assertEqual([x['ma_sv'] for x in r['results']], [self.a.ma_sv])
+        r = self.api('admin').get('/api/sinhvien/bulk-cdr-status/?khoa_hoc=K69&mon=th&nhom=CHUA_DAT').json()
+        self.assertEqual([x['ma_sv'] for x in r['results']], [self.a.ma_sv])
+        r = self.api('admin').get('/api/sinhvien/bulk-cdr-status/?khoa_hoc=K69&mon=th&nhom=CHUA_THI').json()
+        self.assertEqual([x['ma_sv'] for x in r['results']], [self.b.ma_sv])
+        t = self.api('admin').get('/api/cdr/thong-ke/?khoa_hoc=K69').json()['tong']
+        self.assertEqual((t['tong'], t['dat_nn'], t['dat_th'], t['chua_dat_th'], t['chua_thi_th'], t['chua_thi_nn']),
+                         (2, 1, 0, 1, 1, 1))

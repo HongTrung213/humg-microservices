@@ -3,20 +3,22 @@
 {% block page_title %}<i class="fas fa-paper-plane"></i>Gửi cảnh báo / nhắc việc chuẩn đầu ra{% endblock %}
 {% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'danh_sach_canh_bao' %}">Cảnh báo sớm</a></li><li class="breadcrumb-item active" aria-current="page">Gửi cảnh báo</li>{% endblock %}
 {% block content %}
+{% include "admin/reports/_mon_tabs.html" %}
 <div class="row g-4">
     <div class="col-lg-7">
         <form method="post" class="card">
             {% csrf_token %}
-            <div class="card-header"><h4 class="card-title">Soạn cảnh báo</h4></div>
+            <div class="card-header"><h4 class="card-title">Soạn cảnh báo – {{ ten_mon }}</h4></div>
             <div class="card-body">
+                <input type="hidden" name="mon" value="{{ mon }}">
                 {% if ids %}
                 {% for i in ids_list %}<input type="hidden" name="ids" value="{{ i }}">{% endfor %}
                 <div class="alert alert-info py-2"><i class="fa-solid fa-user-check"></i> Gửi cho <strong>{{ so_luong }}</strong> sinh viên đã chọn ở trang cảnh báo.</div>
                 {% else %}
                 <div class="mb-3">
                     <label class="form-label fw-semibold" for="doiTuong">Đối tượng</label>
-                    <select id="doiTuong" name="doi_tuong" class="form-select" onchange="location='?doi_tuong='+this.value+'&khoa_id={{ pham_vi.khoa_id }}&khoa_hoc={{ pham_vi.khoa_hoc }}&lop={{ pham_vi.lop }}'">
-                        {% for code, lbl in doi_tuong_choices %}<option value="{{ code }}" {% if doi_tuong == code %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+                    <select id="doiTuong" name="doi_tuong" class="form-select" onchange="location='?mon={{ mon }}&doi_tuong='+this.value+'&khoa_id={{ pham_vi.khoa_id }}&khoa_hoc={{ pham_vi.khoa_hoc }}&lop={{ pham_vi.lop }}'">
+                        {% for code, lbl in doi_tuong_choices %}<option value="{{ code }}" {% if doi_tuong == code %}selected{% endif %}>{{ lbl }} – {{ ten_mon }}</option>{% endfor %}
                     </select>
                     <input type="hidden" name="khoa_id" value="{{ pham_vi.khoa_id }}"><input type="hidden" name="khoa_hoc" value="{{ pham_vi.khoa_hoc }}"><input type="hidden" name="lop" value="{{ pham_vi.lop }}">
                     <div class="form-text">Số sinh viên sẽ nhận: <strong>{{ so_luong }}</strong>{% if pham_vi.khoa_hoc or pham_vi.lop or pham_vi.khoa_id %} (đã lọc theo {{ pham_vi.khoa_hoc }} {{ pham_vi.lop }}){% endif %}</div>
@@ -24,12 +26,12 @@
                 {% endif %}
                 <div class="mb-3">
                     <label class="form-label fw-semibold" for="tieuDe">Tiêu đề</label>
-                    <input id="tieuDe" name="tieu_de" class="form-control" value="{{ cfg.tieu_de_email }}" required>
+                    <input id="tieuDe" name="tieu_de" class="form-control" value="{{ cfg.tieu_de_email }} – {{ ten_mon }}" required>
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-semibold" for="noiDung">Nội dung</label>
                     <textarea id="noiDung" name="noi_dung" rows="10" class="form-control" required>{{ cfg.noi_dung_email }}</textarea>
-                    <div class="form-text">Biến tự thay theo từng sinh viên: {% for b in bien %}<code>{{ b }}</code> {% endfor %}</div>
+                    <div class="form-text">Biến tự thay theo từng sinh viên: {% for b in bien %}<code>{{ b }}</code> {% endfor %}. <code>{ly_do}</code> là lý do của riêng {{ ten_mon }}.</div>
                 </div>
                 <div class="row g-3">
                     <div class="col-sm-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="guiEmail" name="gui_email" checked><label class="form-check-label" for="guiEmail">Gửi email (email trường)</label></div></div>
@@ -38,7 +40,7 @@
                 <p class="small text-muted mt-3 mb-0">Cảnh báo luôn hiển thị trên cổng sinh viên; email được gửi nền, xem kết quả ở “Lịch sử gửi”.</p>
             </div>
             <div class="card-footer text-end">
-                <a href="{% url 'danh_sach_canh_bao' %}" class="btn btn-outline-secondary">Hủy</a>
+                <a href="{% url 'danh_sach_canh_bao' %}?mon={{ mon }}" class="btn btn-outline-secondary">Hủy</a>
                 <button class="btn btn-danger" type="submit" {% if not so_luong %}disabled{% endif %}><i class="feather-send"></i> Gửi cho {{ so_luong }} sinh viên</button>
             </div>
         </form>
@@ -50,7 +52,7 @@
                 <ul class="list-group list-group-flush">
                 {% for r in preview %}
                     <li class="list-group-item"><strong>{{ r.ho_ten }}</strong> <span class="text-muted small">{{ r.ma_sv }} · {{ r.lop|default:r.khoa_hoc }}</span>
-                        <div class="small text-muted">{{ r.ly_do_nguy_co|join:"; "|default:"Chưa đạt chuẩn đầu ra" }}</div></li>
+                        <div class="small text-muted">{{ r.ly_do_nguy_co|join:"; " }}</div></li>
                 {% empty %}
                     <li class="list-group-item text-muted">Không có sinh viên phù hợp.</li>
                 {% endfor %}

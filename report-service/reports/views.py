@@ -87,7 +87,17 @@ def _excel_response(sheets, filename):
     return response
 
 
-def _row_excel(i, r):
+MUC_DO_TEN = {'HIGH': 'Cao', 'MEDIUM': 'Trung bình', 'LOW': 'Thấp'}
+TEN_MON = {'nn': 'CĐR Ngoại ngữ', 'th': 'CĐR Tin học'}
+
+
+def _mon(request):
+    m = (request.GET.get('mon') or request.GET.get('loai') or '').lower()
+    return m if m in TEN_MON else ''
+
+
+def _row_excel(i, r, mon=''):
+    hau_to = f'_{mon}' if mon else ''
     return {
         'STT': i,
         'MSSV': r.get('ma_sv', ''),
@@ -118,10 +128,9 @@ def _row_excel(i, r):
         'Hạn CNTT': _vn_date(r.get('han_th')),
         'Bảo lưu CNTT': r.get('bao_luu_th') or '',
         'Trạng thái hồ sơ': r.get('ho_so_cho') or '',
-        'Đạt CĐR': 'Đạt' if r.get('dat_chuan_dau_ra') else 'Chưa đạt',
         'Năm thứ': r.get('nam_thu'),
-        'Mức nguy cơ': {'HIGH': 'Cao', 'MEDIUM': 'Trung bình', 'LOW': 'Thấp'}.get(r.get('muc_do'), ''),
-        'Nội dung cần chăm sóc': '; '.join(r.get('ly_do_nguy_co') or []),
+        'Mức nguy cơ': MUC_DO_TEN.get(r.get(f'muc_do{hau_to}'), ''),
+        'Nội dung cần chăm sóc': '; '.join(r.get(f'ly_do{hau_to}') or r.get('ly_do_nguy_co' if not mon else '') or []),
     }
 
 
@@ -129,94 +138,86 @@ def _row_excel(i, r):
 @api_view(['GET'])
 @permission_classes([HumgAccessPolicy])
 def dashboard_stats(request):
+    """Số liệu tổng quan – CĐR Ngoại ngữ (*_nn) và CĐR Tin học (*_th) tính RIÊNG, không có chỉ số "đạt cả hai"."""
     rows = cdr_rows(request)
     tong = len(rows)
-    dat_nn = sum(r['dat_nn'] for r in rows)
-    dat_th = sum(r['dat_th'] for r in rows)
-    dat_cdr = sum(r['dat_chuan_dau_ra'] for r in rows)
     theo_khoa, theo_khoa_hoc = {}, {}
     for r in rows:
         k = r.get('ten_khoa') or 'Không xác định'
         theo_khoa[k] = theo_khoa.get(k, 0) + 1
         kh = r.get('khoa_hoc') or 'Không xác định'
         theo_khoa_hoc[kh] = theo_khoa_hoc.get(kh, 0) + 1
-    canh_bao = [r for r in rows if r['nguy_co']]
-    canh_bao.sort(key=lambda r: ({'HIGH': 0, 'MEDIUM': 1, 'LOW': 2}.get(r['muc_do'], 3), r.get('khoa_hoc') or ''))
-    return Response({
-        'tong_sinh_vien': tong,
-        'dat_ngoai_ngu': dat_nn,
-        'dat_tin_hoc': dat_th,
-        'dat_chuan_dau_ra': dat_cdr,
-        'ti_le_dat_cdr': round(dat_cdr / tong * 100, 2) if tong else 0,
-        'nhom': {n: sum(r['nhom'] == n for r in rows) for n in ('DAT', 'CHUA_DAT', 'CHUA_THI')},
-        'muc_do': {m: sum(r['muc_do'] == m for r in rows) for m in ('HIGH', 'MEDIUM', 'LOW')},
-        'theo_khoa': [{'ten_khoa': k, 'so_luong': v} for k, v in sorted(theo_khoa.items())],
-        'theo_khoa_hoc': [{'khoa_hoc': k, 'so_luong': v} for k, v in sorted(theo_khoa_hoc.items())],
-        'canh_bao': [{
-            'id': r['id'], 'ma_sv': r['ma_sv'], 'ho_ten': r['ho_ten'], 'khoa_hoc': r.get('khoa_hoc'),
-            'lop': r.get('lop'), 'dat_nn': r['dat_nn'], 'dat_th': r['dat_th'], 'muc_do': r['muc_do'],
-            'ly_do': r['ly_do_nguy_co'],
-        } for r in canh_bao[:20]],
-        'so_luong_canh_bao': len(canh_bao),
-        'updated_at': datetime.now().isoformat(),
-    })
+    out = {'tong_sinh_vien': tong, 'updated_at': datetime.now().isoformat(),
+           'theo_khoa': [{'ten_khoa': k, 'so_luong': v} for k, v in sorted(theo_khoa.items())],
+           'theo_khoa_hoc': [{'khoa_hoc': k, 'so_luong': v} for k, v in sorted(theo_khoa_hoc.items())]}
+    for m, ten in (('nn', 'ngoai_ngu'), ('th', 'tin_hoc')):
+        dat = sum(r[f'dat_{m}'] for r in rows)
+        canh_bao = sorted((r for r in rows if r[f'nguy_co_{m}']),
+                          key=lambda r: ({'HIGH': 0, 'MEDIUM': 1, 'LOW': 2}.get(r[f'muc_do_{m}'], 3), r.get('khoa_hoc') or ''))
+        out.update({
+            f'dat_{ten}': dat,
+            f'chua_dat_{ten}': tong - dat,
+            f'ti_le_{m}': round(dat / tong * 100, 1) if tong else 0,
+            f'nhom_{m}': {n: sum(r[f'nhom_{m}'] == n for r in rows) for n in ('DAT', 'CHUA_DAT', 'CHUA_THI')},
+            f'muc_do_{m}': {x: sum(r[f'muc_do_{m}'] == x for r in rows) for x in ('HIGH', 'MEDIUM', 'LOW')},
+            f'so_luong_canh_bao_{m}': len(canh_bao),
+            f'canh_bao_{m}': [{'id': r['id'], 'ma_sv': r['ma_sv'], 'ho_ten': r['ho_ten'], 'khoa_hoc': r.get('khoa_hoc'),
+                               'lop': r.get('lop'), 'muc_do': r[f'muc_do_{m}'], 'ly_do': r[f'ly_do_{m}']}
+                              for r in canh_bao[:20]],
+        })
+    return Response(out)
 
 
 # ---------- DANH SÁCH CHƯA ĐẠT ----------
-def _chua_dat(request):
-    loai = request.GET.get('loai', 'all')       # all | nn | th
-    rows = cdr_rows(request)
-    if loai == 'nn':
-        rows = [r for r in rows if not r['dat_nn']]
-    elif loai == 'th':
-        rows = [r for r in rows if not r['dat_th']]
-    else:
-        rows = [r for r in rows if not r['dat_chuan_dau_ra']]
-    return rows
+def _chua_dat(request, mon=None):
+    """Chưa đạt MỘT chuẩn: ?loai=nn (CĐR Ngoại ngữ) | th (CĐR Tin học). Không ghi loai: mặc định Ngoại ngữ."""
+    mon = mon or _mon(request) or 'nn'
+    return [r for r in cdr_rows(request) if not r[f'dat_{mon}']]
 
 
 @api_view(['GET'])
 @permission_classes([HumgAccessPolicy])
 def chua_dat_chuan(request):
+    mon = _mon(request) or 'nn'
     result = []
-    for r in _chua_dat(request):
-        ly_do = []
-        if not r['dat_nn']:
-            ly_do.append(f"Ngoại ngữ: {r['trang_thai_nn_label']}")
-        if not r['dat_th']:
-            ly_do.append(f"CNTT: {r['trang_thai_th_label']}")
+    for r in _chua_dat(request, mon):
         result.append({
             'id': r['id'], 'ma_sv': r['ma_sv'], 'ho_ten': r['ho_ten'],
             'email': r.get('email_truong') or r.get('email_ca_nhan'),
             'email_truong': r.get('email_truong'), 'so_dien_thoai': r.get('so_dien_thoai'),
             'khoa': r.get('ten_khoa') or '', 'khoa_id': r.get('khoa_id'), 'lop': r.get('lop'),
             'nganh': r.get('ten_nganh') or '', 'khoa_hoc': r.get('khoa_hoc'),
-            'dat_ngoai_ngu': r['dat_nn'], 'dat_tin_hoc': r['dat_th'], 'dat_chuan_dau_ra': r['dat_chuan_dau_ra'],
+            'dat_ngoai_ngu': r['dat_nn'], 'dat_tin_hoc': r['dat_th'],
             'trang_thai_nn': r['trang_thai_nn'], 'trang_thai_th': r['trang_thai_th'],
-            'nhom': r['nhom'], 'muc_do': r['muc_do'], 'nam_thu': r['nam_thu'],
-            'ly_do': '; '.join(ly_do), 'ly_do_nguy_co': r['ly_do_nguy_co'],
+            'trang_thai': r[f'trang_thai_{mon}'], 'trang_thai_label': r[f'trang_thai_{mon}_label'],
+            'nhom': r[f'nhom_{mon}'], 'muc_do': r[f'muc_do_{mon}'], 'nam_thu': r['nam_thu'],
+            'ly_do': f"{TEN_MON[mon]}: {r[f'trang_thai_{mon}_label']}", 'ly_do_nguy_co': r[f'ly_do_{mon}'],
         })
-    return Response({'count': len(result), 'results': result})
+    return Response({'mon': mon, 'ten_mon': TEN_MON[mon], 'count': len(result), 'results': result})
 
 
 @api_view(['GET'])
 @permission_classes([HumgAccessPolicy])
 def export_chua_dat_chuan(request):
-    rows = _chua_dat(request)
-    df = pd.DataFrame([_row_excel(i, r) for i, r in enumerate(rows, 1)])
-    if df.empty:
-        df = pd.DataFrame(columns=list(_row_excel(1, {}).keys()))
-    return _excel_response([('Chua dat CDR', df)], 'danh_sach_chua_dat_chuan')
+    """Excel chưa đạt: ?loai=nn | th -> một sheet; không ghi loai -> hai sheet riêng NN, Tin học."""
+    sheets = []
+    for mon in ([_mon(request)] if _mon(request) else ['nn', 'th']):
+        rows = _chua_dat(request, mon)
+        df = pd.DataFrame([_row_excel(i, r, mon) for i, r in enumerate(rows, 1)])
+        if df.empty:
+            df = pd.DataFrame(columns=list(_row_excel(1, {}, mon).keys()))
+        sheets.append((f"Chua dat CDR {'NN' if mon == 'nn' else 'Tin hoc'}", df))
+    return _excel_response(sheets, 'danh_sach_chua_dat_chuan')
 
 
 # ---------- THỐNG KÊ THEO KHOA / NGÀNH / LỚP / KHÓA ----------
 def _format_nhom(g, ten_key):
-    return {
-        ten_key: g['nhom'], 'tong_sv': g['tong'], 'dat_ngoai_ngu': g['dat_nn'], 'dat_tin_hoc': g['dat_th'],
-        'dat_chuan_dau_ra': g['dat_cdr'], 'chua_dat': g['chua_dat'], 'chua_thi': g['chua_thi'],
-        'nguy_co': g['nguy_co'], 'nam_cuoi_chua_dat': g['nam_cuoi_chua_dat'],
-        'ti_le_nn': g['ti_le_nn'], 'ti_le_th': g['ti_le_th'], 'ti_le_dat_cdr': g['ti_le_cdr'],
-    }
+    out = {ten_key: g['nhom'], 'tong_sv': g['tong'], 'dat_ngoai_ngu': g['dat_nn'], 'dat_tin_hoc': g['dat_th'],
+           'ti_le_nn': g['ti_le_nn'], 'ti_le_th': g['ti_le_th']}
+    for m in ('nn', 'th'):
+        for k in ('chua_dat', 'chua_thi', 'nguy_co', 'nam_cuoi_chua_dat'):
+            out[f'{k}_{m}'] = g.get(f'{k}_{m}', 0)
+    return out
 
 
 @api_view(['GET'])
@@ -248,10 +249,12 @@ def export_thong_ke(request):
     for key in ('khoa', 'nganh', 'khoa_hoc', 'lop'):
         data = cdr_thong_ke_api(request, key)
         rows = [{
-            labels[key]: g['nhom'], 'Tổng SV': g['tong'], 'Đạt NN': g['dat_nn'], 'Tỉ lệ NN (%)': g['ti_le_nn'],
-            'Đạt CNTT': g['dat_th'], 'Tỉ lệ CNTT (%)': g['ti_le_th'], 'Đạt CĐR': g['dat_cdr'],
-            'Tỉ lệ CĐR (%)': g['ti_le_cdr'], 'Chưa đạt': g['chua_dat'], 'Chưa thi': g['chua_thi'],
-            'Nguy cơ': g['nguy_co'], 'Năm cuối chưa đạt': g['nam_cuoi_chua_dat'],
+            labels[key]: g['nhom'], 'Tổng SV': g['tong'],
+            'Đạt CĐR NN': g['dat_nn'], 'Tỉ lệ NN (%)': g['ti_le_nn'], 'NN – đã thi chưa đạt': g.get('chua_dat_nn', 0),
+            'NN – chưa thi': g.get('chua_thi_nn', 0), 'NN – năm cuối chưa đạt': g.get('nam_cuoi_chua_dat_nn', 0),
+            'Đạt CĐR Tin học': g['dat_th'], 'Tỉ lệ Tin học (%)': g['ti_le_th'],
+            'Tin học – đã thi chưa đạt': g.get('chua_dat_th', 0), 'Tin học – chưa thi': g.get('chua_thi_th', 0),
+            'Tin học – năm cuối chưa đạt': g.get('nam_cuoi_chua_dat_th', 0),
         } for g in data.get('nhom', [])]
         sheets.append((f'Theo {labels[key].lower()}', pd.DataFrame(rows)))
     return _excel_response(sheets, 'thong_ke_chuan_dau_ra')
@@ -263,12 +266,16 @@ COT_XET = ['STT', 'MSSV', 'Họ và tên', 'Lớp', 'Khóa', 'Khoa', 'Ngành', '
            'Quy định áp dụng', 'Mốc xét', 'Ngày xét', 'Bậc NN yêu cầu',
            'Ngoại ngữ', 'Hình thức đạt NN', 'Nguồn NN', 'Số, ngày QĐ công nhận NN', 'Hạn NN', 'Bảo lưu NN',
            'CNTT', 'Hình thức đạt CNTT', 'Nguồn CNTT', 'Số, ngày QĐ công nhận CNTT', 'Hạn CNTT', 'Bảo lưu CNTT',
-           'Trạng thái hồ sơ', 'Đạt CĐR', 'Nội dung cần chăm sóc']
+           'Trạng thái hồ sơ', 'Nội dung cần chăm sóc']
+COT_NN = [c for c in COT_XET if 'CNTT' not in c]            # danh sách CĐR Ngoại ngữ: chỉ cột ngoại ngữ
+COT_TH = [c for c in COT_XET if c not in ('Bậc NN yêu cầu',) and not c.endswith('NN') and c != 'Ngoại ngữ'
+          and 'NN' not in c.split()]
 
 
-def _df_xet(rows):
-    return pd.DataFrame([{k: v for k, v in _row_excel(i, r).items() if k in COT_XET} for i, r in enumerate(rows, 1)],
-                        columns=COT_XET)
+def _df_xet(rows, mon=''):
+    cot = COT_NN if mon == 'nn' else COT_TH if mon == 'th' else COT_XET
+    return pd.DataFrame([{k: v for k, v in _row_excel(i, r, mon).items() if k in cot} for i, r in enumerate(rows, 1)],
+                        columns=cot)
 
 
 @api_view(['GET'])
@@ -279,10 +286,13 @@ def xet_cdr_dot(request, dot_id):
     if not isinstance(data, dict) or 'dot' not in data:
         return Response({'error': 'Không lấy được dữ liệu đợt xét'}, status=404)
     dot, rows = data['dot'], data.get('results') or []
-    du = [r for r in rows if r.get('dat_chuan_dau_ra')]
-    chua = [r for r in rows if not r.get('dat_chuan_dau_ra')]
+    mon = (dot.get('mon') or '').lower()                       # đợt CĐR Ngoại ngữ / CĐR Tin học: chỉ cột của chuẩn đó
+    du = [r for r in rows if r.get('dat_dot')]
+    chua = [r for r in rows if not r.get('dat_dot')]
+    ten_mon = TEN_MON.get(mon, 'CĐR')
     thong_tin = [
-        ('Tên đợt', dot.get('ten')), ('Mốc xét', dot.get('ten_loai_moc')), ('Ngày xét', _vn_date(dot.get('ngay_xet'))),
+        ('Tên đợt', dot.get('ten')), ('Chuẩn xét', dot.get('ten_mon') or ten_mon),
+        ('Mốc xét', dot.get('ten_loai_moc')), ('Ngày xét', _vn_date(dot.get('ngay_xet'))),
         ('Khóa', dot.get('khoa_hoc') or 'Mọi khóa'), ('Khoa', dot.get('ten_khoa') or 'Toàn trường'),
         ('Ngành', dot.get('ten_nganh') or ''), ('Chương trình', CHUONG_TRINH.get(dot.get('chuong_trinh'), '')),
         ('Lớp', dot.get('lop') or ''), ('Căn cứ', dot.get('can_cu') or ''), ('Trạng thái', dot.get('ten_trang_thai')),
@@ -290,10 +300,10 @@ def xet_cdr_dot(request, dot_id):
         ('Thời điểm chốt', (dot.get('chot_luc') or '')[:16].replace('T', ' ')),
         ('Dữ liệu', 'Bản chụp lúc chốt (không tính lại)' if data.get('nguon') == 'chot'
          else 'Tính trực tiếp – đợt CHƯA chốt, số liệu còn thay đổi'),
-        ('Tổng sinh viên', len(rows)), ('Đủ điều kiện CĐR', len(du)), ('Chưa đủ điều kiện', len(chua)),
+        ('Tổng sinh viên', len(rows)), (f'Đạt {ten_mon}', len(du)), (f'Chưa đạt {ten_mon}', len(chua)),
     ]
     sheets = [('Thong tin dot', pd.DataFrame(thong_tin, columns=['Mục', 'Nội dung'])),
-              ('Du dieu kien CDR', _df_xet(du)), ('Chua du dieu kien', _df_xet(chua))]
+              ('Dat', _df_xet(du, mon)), ('Chua dat', _df_xet(chua, mon))]
     return _excel_response(sheets, f'dot_xet_cdr_{dot_id}')
 @api_view(['GET'])
 @permission_classes([HumgAccessPolicy])
@@ -303,14 +313,16 @@ def xet_tot_nghiep(request):
     Lọc: khoa_hoc, lop, khoa_id, nganh_id; ?chi_nam_cuoi=1 (mặc định) chỉ lấy SV năm cuối trở lên.
     ?export=1 trả Excel (2 sheet: đủ điều kiện / chưa đủ).
     """
+    mon = _mon(request) or 'nn'                                  # ?mon=nn | th – mỗi chuẩn xét riêng
     rows = cdr_rows(request)
     if request.GET.get('chi_nam_cuoi', '1') in ('1', 'true') and not (request.GET.get('lop') or request.GET.get('khoa_hoc')):
         rows = [r for r in rows if r['nam_cuoi']]
-    du = [r for r in rows if r['dat_chuan_dau_ra']]
-    chua = [r for r in rows if not r['dat_chuan_dau_ra']]
+    du = [r for r in rows if r[f'dat_{mon}']]
+    chua = [r for r in rows if not r[f'dat_{mon}']]
     if request.GET.get('export'):
-        return _excel_response([('Du dieu kien CDR', _df_xet(du)), ('Chua du dieu kien', _df_xet(chua))], 'xet_dieu_kien_cdr')
+        return _excel_response([('Dat', _df_xet(du, mon)), ('Chua dat', _df_xet(chua, mon))], f'xet_cdr_{mon}')
     return Response({
+        'mon': mon, 'ten_mon': TEN_MON[mon],
         'tong': len(rows), 'du_dieu_kien': len(du), 'chua_du_dieu_kien': len(chua),
         'results': rows,
     })

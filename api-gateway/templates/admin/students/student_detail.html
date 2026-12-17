@@ -38,12 +38,10 @@
                         </div>
                         <h5>{{ student.full_name }}</h5>
                         <p class="text-muted">{{ student.ma_sinh_vien }}</p>
-                        <span class="badge-status 
-                            {% if student.dat_chuan_dau_ra %}badge-success
-                            {% else %}badge-danger{% endif %}"
-                            style="font-size:0.85rem;">
-                            {% if student.dat_chuan_dau_ra %}Đạt chuẩn đầu ra{% else %}Chưa đạt chuẩn đầu ra{% endif %}
-                        </span>
+                        <div class="d-flex flex-column gap-1 align-items-center">
+                            <span class="badge-status {% if student.dat_ngoai_ngu %}badge-success{% else %}badge-danger{% endif %}" style="font-size:0.85rem;">CĐR Ngoại ngữ: {% if student.dat_ngoai_ngu %}Đạt{% else %}Chưa đạt{% endif %}</span>
+                            <span class="badge-status {% if student.dat_tin_hoc %}badge-success{% else %}badge-danger{% endif %}" style="font-size:0.85rem;">CĐR Tin học: {% if student.dat_tin_hoc %}Đạt{% else %}Chưa đạt{% endif %}</span>
+                        </div>
                     </div>
                     <div class="col-md-9">
                         <div class="row">
@@ -134,10 +132,12 @@
                         <div class="src">Đã thi {{ cdr.so_lan_thi_th|default:0 }} lần, trượt {{ cdr.so_lan_truot_th|default:0 }}{% if cdr.cc_th_cho_duyet %} · có chứng chỉ chờ duyệt{% endif %}</div>
                     </div>
                     <div>
-                        <h6>Kết luận</h6>
-                        {% if cdr.dat_chuan_dau_ra %}<span class="badge-status badge-success">Đủ điều kiện CĐR</span>{% else %}<span class="badge-status badge-danger">Chưa đạt</span>{% endif %}
+                        <h6>Nguy cơ chậm tiến độ</h6>
                         <div class="src">Năm thứ {{ cdr.nam_thu|default:"?" }}{% if cdr.nam_cuoi %} (năm cuối){% endif %}</div>
-                        {% if cdr.ly_do_nguy_co %}<ul class="cdr-reasons mt-1">{% for x in cdr.ly_do_nguy_co %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+                        {% if cdr.ly_do_nn or cdr.ly_do_th %}
+                        {% if cdr.ly_do_nn %}<div class="src mt-1"><b>Ngoại ngữ:</b></div><ul class="cdr-reasons">{% for x in cdr.ly_do_nn %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+                        {% if cdr.ly_do_th %}<div class="src mt-1"><b>Tin học:</b></div><ul class="cdr-reasons">{% for x in cdr.ly_do_th %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+                        {% else %}<div class="src">Không có</div>{% endif %}
                         {% if student.da_mien_cdr or student.mien_ngoai_ngu or student.mien_tin_hoc %}<div class="src">Miễn: {{ student.ly_do_mien|default:"có" }} {% if student.so_qd_mien %}(QĐ {{ student.so_qd_mien }}){% endif %}</div>{% endif %}
                     </div>
                 </div>

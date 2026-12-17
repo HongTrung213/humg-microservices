@@ -226,16 +226,21 @@ def _loc_sinh_vien(request):
 
 
 def _loc_ket_qua(rows, p):
+    """?mon=nn|th: nhom, dat_chuan, nguy_co, muc_do xét theo MỘT chuẩn (CĐR Ngoại ngữ / CĐR Tin học xét riêng).
+    Không có mon: giữ cách lọc cũ (tương thích)."""
     def truthy(v):
         return str(v).lower() in ('1', 'true', 'yes')
+    mon = (p.get('mon') or '').lower()
+    hau_to = f'_{mon}' if mon in cdr_engine.MON else ''
+    dat_key = f'dat{hau_to}' if hau_to else 'dat_chuan_dau_ra'
     if p.get('dat_chuan') not in (None, ''):
-        rows = [r for r in rows if r['dat_chuan_dau_ra'] == truthy(p['dat_chuan'])]
+        rows = [r for r in rows if r[dat_key] == truthy(p['dat_chuan'])]
     if p.get('nhom'):
-        rows = [r for r in rows if r['nhom'] == p['nhom']]
+        rows = [r for r in rows if r[f'nhom{hau_to}'] == p['nhom']]
     if p.get('nguy_co') not in (None, ''):
-        rows = [r for r in rows if r['nguy_co'] == truthy(p['nguy_co'])]
+        rows = [r for r in rows if r[f'nguy_co{hau_to}'] == truthy(p['nguy_co'])]
     if p.get('muc_do'):
-        rows = [r for r in rows if r['muc_do'] == p['muc_do']]
+        rows = [r for r in rows if r[f'muc_do{hau_to}'] == p['muc_do']]
     if p.get('trang_thai_nn'):
         rows = [r for r in rows if r['trang_thai_nn'] == p['trang_thai_nn']]
     if p.get('trang_thai_th'):
@@ -284,11 +289,14 @@ def bulk_cdr_status(request):
 
 
 def _tong_hop(rows, key_fn):
+    """Tổng hợp RIÊNG từng chuẩn: *_nn = CĐR Ngoại ngữ, *_th = CĐR Tin học (các trường gộp cũ giữ để tương thích)."""
     groups = {}
     for r in rows:
         k = key_fn(r) or 'Chưa xác định'
         g = groups.setdefault(k, {'nhom': k, 'tong': 0, 'dat_nn': 0, 'dat_th': 0, 'dat_cdr': 0,
-                                  'chua_dat': 0, 'chua_thi': 0, 'nguy_co': 0, 'nam_cuoi_chua_dat': 0})
+                                  'chua_dat': 0, 'chua_thi': 0, 'nguy_co': 0, 'nam_cuoi_chua_dat': 0,
+                                  'chua_dat_nn': 0, 'chua_thi_nn': 0, 'nguy_co_nn': 0, 'nam_cuoi_chua_dat_nn': 0,
+                                  'chua_dat_th': 0, 'chua_thi_th': 0, 'nguy_co_th': 0, 'nam_cuoi_chua_dat_th': 0})
         g['tong'] += 1
         g['dat_nn'] += r['dat_nn']
         g['dat_th'] += r['dat_th']
@@ -297,6 +305,11 @@ def _tong_hop(rows, key_fn):
         g['chua_thi'] += r['nhom'] == 'CHUA_THI'
         g['nguy_co'] += r['nguy_co']
         g['nam_cuoi_chua_dat'] += r['nam_cuoi'] and not r['dat_chuan_dau_ra']
+        for m in cdr_engine.MON:
+            g[f'chua_dat_{m}'] += r[f'nhom_{m}'] == 'CHUA_DAT'
+            g[f'chua_thi_{m}'] += r[f'nhom_{m}'] == 'CHUA_THI'
+            g[f'nguy_co_{m}'] += r[f'nguy_co_{m}']
+            g[f'nam_cuoi_chua_dat_{m}'] += r['nam_cuoi'] and not r[f'dat_{m}']
     out = []
     for g in groups.values():
         t = g['tong'] or 1

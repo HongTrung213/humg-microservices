@@ -22,7 +22,7 @@ Ngành thông thường: chứng chỉ tiếng Nhật, Hàn, Trung… đạt b�
   (QĐ 2323 Điều 2; QĐ 1164 Đ2.2). Rà soát thường ngày dùng **mốc kế tiếp** của từng SV: K69 chưa được công nhận đạt
   tại mốc ĐA/KL → mốc ĐA/KL; đã công nhận → mốc tốt nghiệp. Màn *Rà soát nhanh* và *Danh sách gửi Phòng ĐT* chọn được mốc + ngày xét.
 - **Hiệu lực xét tại ngày xét** của mốc (không phải hôm nay) – kết quả, chứng chỉ phải còn hạn tại ngày đó.
-- **Giữ kết quả tại mốc**: SV đủ điều kiện trong một *danh sách mốc nhận ĐA/KL* **đã chốt gửi** Phòng ĐT được giữ kết quả đến khi công nhận
+- **Giữ kết quả tại mốc**: SV đạt trong một *danh sách mốc nhận ĐA/KL* **đã chốt gửi** (giữ riêng chuẩn của danh sách đó) Phòng ĐT được giữ kết quả đến khi công nhận
   tốt nghiệp, kể cả khi đã quá 60 tháng (hình thức đạt ghi "Giữ kết quả tại mốc ĐA/KL"). Ngoại ngữ chỉ giữ khi mốc tốt
   nghiệp không đòi bậc cao hơn – CLC phải có bậc 4 còn hiệu lực khi xét tốt nghiệp. Mở khóa danh sách thì tạm thôi giữ.
 - **Danh sách gửi Phòng ĐT** (Phòng ĐT quyết định giao ĐA/KL, tốt nghiệp; Trung tâm cung cấp danh sách): cán bộ Trung tâm lập
@@ -80,13 +80,25 @@ Ngành thông thường: chứng chỉ tiếng Nhật, Hàn, Trung… đạt b�
 - Quy định cho khóa tuyển sinh 2026 trở đi (TT 56/2026, Khung năng lực số TT 02/2025) – hiện áp dụng như K69–K70.
 - Xét theo khóa tuyển sinh gốc, trạng thái học (thôi học / xóa tên) – khảo sát A5, A6.
 
-## Nhóm sinh viên
-Đã đạt (cả hai) · Đã thi, chưa đạt (có lượt trượt hoặc hết hạn) · Chưa thi.
+## Hai chuẩn xét riêng
+**CĐR Ngoại ngữ** và **CĐR Tin học** là hai chuẩn độc lập: phần mềm không có chỉ số "đạt cả hai" / "đạt CĐR chung".
+- Engine trả kết quả riêng cho từng chuẩn: `dat_nn` / `dat_th`, `nhom_nn` / `nhom_th`, `nguy_co_nn` / `nguy_co_th`,
+  `muc_do_nn` / `muc_do_th`, `ly_do_nn` / `ly_do_th` (các trường gộp cũ chỉ giữ cho tương thích API, không hiển thị).
+- Mọi màn hình chọn một chuẩn (tab *CĐR Ngoại ngữ* / *CĐR Tin học*, tham số `?mon=nn|th`): Tổng quan, Báo cáo CĐR,
+  Phân loại SV, Cảnh báo sớm, Gửi cảnh báo, Rà soát nhanh. Danh sách SV và hồ sơ SV hiện hai cột / hai nhãn.
+- **Danh sách gửi Phòng ĐT**: mỗi danh sách xét **một chuẩn** (`mon` = NN hoặc TH, chọn khi lập, không đổi). Cần cả hai thì
+  lập hai danh sách. Kết luận "Đạt" của danh sách chỉ theo chuẩn đó; giữ kết quả tại mốc ĐA/KL tính riêng từng chuẩn.
+  Danh sách cũ lập trước khi tách (không có chuẩn) hiện "Cả hai chuẩn (đợt cũ)".
+- Cảnh báo gửi theo chuẩn đang chọn: biến `{ly_do}` chỉ chứa lý do của chuẩn đó, tiêu đề thêm tên chuẩn.
+- Xuất Excel: danh sách chưa đạt tách hai sheet (Ngoại ngữ, Tin học); thống kê có cột riêng từng chuẩn.
+
+## Nhóm sinh viên (theo từng chuẩn)
+Đã đạt · Đã thi, chưa đạt (có lượt trượt hoặc hết hạn) · Chưa thi / chưa có kết quả.
 
 ## Nguy cơ chậm tiến độ (trang *Cảnh báo sớm → Tiêu chí*, sửa được)
 | Mức | Điều kiện mặc định |
 |---|---|
-| Cao | Năm cuối (theo thời gian đào tạo của ngành, mặc định 4 năm) chưa đạt; kết quả đã hết hạn |
+| Cao | Năm cuối (theo thời gian đào tạo của ngành, mặc định 4 năm) chưa đạt chuẩn đó; kết quả đã hết hạn |
 | Trung bình | Trượt ≥ 2 lần một môn; kết quả sắp hết hạn trong ≤ 6 tháng |
 | Thấp | Từ năm thứ 3 chưa thi môn nào |
 

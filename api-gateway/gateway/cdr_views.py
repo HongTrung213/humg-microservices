@@ -24,7 +24,26 @@ TT_TONE = {'DAT': 'success', 'MIEN': 'info', 'KHONG_YEU_CAU': 'secondary', 'HET_
 CHUONG_TRINH = [('DAI_TRA', 'Đại trà'), ('CLC', 'Chất lượng cao'), ('TIEN_TIEN', 'Tiên tiến')]
 LOAI_NGANH = [('THUONG', 'Ngành thông thường'), ('NGON_NGU_ANH', 'Ngôn ngữ Anh'), ('NGON_NGU_TRUNG', 'Ngôn ngữ Trung Quốc')]
 LOC_SV = ('khoa_id', 'nganh_id', 'khoa_hoc', 'lop', 'chuong_trinh', 'search', 'nhom', 'muc_do',
-          'trang_thai_nn', 'trang_thai_th', 'nam_cuoi', 'nguy_co', 'dat_chuan', 'moc', 'ngay_xet')
+          'trang_thai_nn', 'trang_thai_th', 'nam_cuoi', 'nguy_co', 'dat_chuan', 'moc', 'ngay_xet', 'mon')
+# CĐR Ngoại ngữ và CĐR Tin học là HAI chuẩn xét riêng: mọi màn hình chọn một chuẩn (?mon=nn|th), không gộp "đạt cả hai"
+MON_CHOICES = [('nn', 'CĐR Ngoại ngữ'), ('th', 'CĐR Tin học')]
+TEN_MON = dict(MON_CHOICES)
+
+
+def _mon(request):
+    m = (request.POST.get('mon') or request.GET.get('mon') or '').lower()
+    return m if m in TEN_MON else 'nn'
+
+
+def _qs_bo(request, *bo):
+    q = request.GET.copy()
+    for k in ('page',) + bo:
+        q.pop(k, None)
+    return q.urlencode()
+
+
+def _ctx_mon(request, mon):
+    return {'mon': mon, 'ten_mon': TEN_MON[mon], 'mon_choices': MON_CHOICES, 'qs_mon': _qs_bo(request, 'mon', 'nhom', 'loai')}
 MOC_CHOICES = [('DA_KL', 'Xét nhận đồ án / khóa luận'), ('TOT_NGHIEP', 'Xét công nhận tốt nghiệp')]
 
 
@@ -38,21 +57,33 @@ def _json(request, url, params=None, default=None):
     return default
 
 
-def _rows(request, **extra):
+def _rows(request, mon=None, **extra):
     params = {k: request.GET.get(k) for k in LOC_SV if request.GET.get(k)}
-    params.update({k: v for k, v in extra.items() if v not in (None, '')})
+    for k, v in extra.items():                   # giá trị rỗng = bỏ điều kiện đó
+        if v in (None, ''):
+            params.pop(k, None)
+        else:
+            params[k] = v
+    if mon:
+        params['mon'] = mon
     data = _json(request, STUDENT_SERVICE + 'sinhvien/bulk-cdr-status/', params, {}) or {}
     request._canh_bao_nguon = data.get('canh_bao_nguon') if isinstance(data, dict) else None
-    return _trang_tri(data.get('results', []) if isinstance(data, dict) else [])
+    return _trang_tri(data.get('results', []) if isinstance(data, dict) else [], mon or 'nn')
 
 
-def _trang_tri(rows):
+def _trang_tri(rows, mon='nn'):
+    """Nhãn của dòng theo CHUẨN đang xem (mon): nhóm, nguy cơ, lý do, trạng thái của riêng chuẩn đó."""
     for r in rows:
-        r['muc_do_label'], r['muc_do_tone'] = MUC_DO_LABEL.get(r.get('muc_do'), ('', 'secondary'))
-        r['nhom_label'], r['nhom_tone'] = NHOM_LABEL.get(r.get('nhom'), ('', 'secondary'))
         r['tone_nn'] = TT_TONE.get(r.get('trang_thai_nn'), 'secondary')
         r['tone_th'] = TT_TONE.get(r.get('trang_thai_th'), 'secondary')
         r['ten_chuong_trinh'] = dict(CHUONG_TRINH).get(r.get('chuong_trinh'), '')
+        r['nhom_mon'] = r.get(f'nhom_{mon}') or r.get('nhom')
+        r['nguy_co_mon'] = r.get(f'nguy_co_{mon}', r.get('nguy_co'))
+        r['muc_do_mon'] = r.get(f'muc_do_{mon}', r.get('muc_do'))
+        r['ly_do_mon'] = r.get(f'ly_do_{mon}', r.get('ly_do_nguy_co')) or []
+        r['dat_mon'] = r.get(f'dat_{mon}')
+        r['muc_do_label'], r['muc_do_tone'] = MUC_DO_LABEL.get(r['muc_do_mon'], ('', 'secondary'))
+        r['nhom_label'], r['nhom_tone'] = NHOM_LABEL.get(r['nhom_mon'], ('', 'secondary'))
     return rows
 
 
@@ -133,12 +164,20 @@ def tieu_chi_list(request):
 # ====================================================================== PHÂN LOẠI
 @backoffice_required
 def phan_loai_sinh_vien(request):
-    rows = _rows(request)
-    tk = {n: sum(r['nhom'] == n for r in rows) for n in ('DAT', 'CHUA_DAT', 'CHUA_THI')}
-    tk['nguy_co'] = sum(r['nguy_co'] for r in rows)
+    """Phân loại theo MỘT chuẩn (tab CĐR Ngoại ngữ / CĐR Tin học): đã đạt, đã thi chưa đạt, chưa thi."""
+    mon = _mon(request)
+    nhom = request.GET.get('nhom', '')
+    rows = _rows(request, mon, nhom='')                         # đếm trên toàn bộ, lọc nhóm sau
+    tk = {n: sum(r['nhom_mon'] == n for r in rows) for n in ('DAT', 'CHUA_DAT', 'CHUA_THI')}
+    tk['nguy_co'] = sum(bool(r['nguy_co_mon']) for r in rows)
+    tong = len(rows)
+    if nhom:
+        rows = [r for r in rows if r['nhom_mon'] == nhom]
     page, qs = _page(request, rows)
-    ctx = {'page': page, 'qs': qs, 'tong': len(rows), 'tk': tk, 'nhom_label': NHOM_LABEL,
-           'giu_lai': {k: request.GET[k] for k in ('nhom',) if request.GET.get(k)}}
+    ctx = {'page': page, 'qs': qs, 'tong': tong, 'tk': tk, 'nhom_label': NHOM_LABEL,
+           'qs_nhom': _qs_bo(request, 'nhom'),
+           'giu_lai': {k: request.GET[k] for k in ('nhom', 'mon') if request.GET.get(k)}}
+    ctx.update(_ctx_mon(request, mon))
     ctx.update(_bo_loc(request))
     return render(request, 'admin/reports/phan_loai_sv.html', ctx)
 
@@ -146,65 +185,72 @@ def phan_loai_sinh_vien(request):
 # ====================================================================== CẢNH BÁO SỚM
 @backoffice_required
 def danh_sach_canh_bao(request):
-    params = {'nguy_co': 'true'}
-    rows = _rows(request, **params)
+    """Sinh viên có nguy cơ chậm tiến độ của MỘT chuẩn (CĐR Ngoại ngữ / CĐR Tin học)."""
+    mon = _mon(request)
+    rows = _rows(request, mon, nguy_co='true')
     loai = request.GET.get('loai', '')
     if loai == 'nam_cuoi':
-        rows = [r for r in rows if r['nam_cuoi'] and not r['dat_chuan_dau_ra']]
+        rows = [r for r in rows if r['nam_cuoi'] and not r['dat_mon']]
     elif loai == 'truot':
-        rows = [r for r in rows if any('Trượt' in x for x in r['ly_do_nguy_co'])]
+        rows = [r for r in rows if any('Trượt' in x for x in r['ly_do_mon'])]
     elif loai == 'chua_thi':
-        rows = [r for r in rows if any('chưa thi' in x for x in r['ly_do_nguy_co'])]
+        rows = [r for r in rows if any('chưa thi' in x for x in r['ly_do_mon'])]
     elif loai == 'het_han':
-        rows = [r for r in rows if any('hết hạn' in x for x in r['ly_do_nguy_co'])]
-    tk = {m: sum(r['muc_do'] == m for r in rows) for m in ('HIGH', 'MEDIUM', 'LOW')}
+        rows = [r for r in rows if any('hết hạn' in x for x in r['ly_do_mon'])]
+    tk = {m: sum(r['muc_do_mon'] == m for r in rows) for m in ('HIGH', 'MEDIUM', 'LOW')}
     page, qs = _page(request, rows)
     cfg = _json(request, STUDENT_SERVICE + 'cdr/canh-bao/cau-hinh/', default={}) or {}
     ctx = {'page': page, 'qs': qs, 'tong': len(rows), 'tk': tk, 'loai': loai, 'cfg': cfg,
            'co_the_gui': vai_tro(request.user) in QUAN_TRI,
-           'giu_lai': {k: request.GET[k] for k in ('loai', 'muc_do') if request.GET.get(k)}}
+           'giu_lai': {k: request.GET[k] for k in ('loai', 'muc_do', 'mon') if request.GET.get(k)}}
+    ctx.update(_ctx_mon(request, mon))
     ctx.update(_bo_loc(request))
     return render(request, 'admin/reports/danh_sach_canh_bao.html', ctx)
 
 
-DOI_TUONG = [
+DOI_TUONG = [                                   # áp cho chuẩn đang chọn (?mon=nn|th)
     ('nguy_co', 'Tất cả SV có nguy cơ', {'nguy_co': 'true'}),
     ('HIGH', 'Nguy cơ cao (năm cuối chưa đạt, kết quả hết hạn)', {'nguy_co': 'true', 'muc_do': 'HIGH'}),
     ('MEDIUM', 'Nguy cơ trung bình (trượt nhiều lần, sắp hết hạn)', {'nguy_co': 'true', 'muc_do': 'MEDIUM'}),
     ('LOW', 'Nguy cơ thấp (đến năm cần thi nhưng chưa thi)', {'nguy_co': 'true', 'muc_do': 'LOW'}),
-    ('chua_dat_nn', 'Chưa đạt CĐR ngoại ngữ', {'dat_chuan': 'false', '_nn': '1'}),
-    ('chua_dat_th', 'Chưa đạt CĐR CNTT', {'dat_chuan': 'false', '_th': '1'}),
-    ('nam_cuoi', 'Năm cuối chưa đạt CĐR', {'nam_cuoi': 'true', 'dat_chuan': 'false'}),
+    ('chua_dat', 'Tất cả SV chưa đạt', {'dat_chuan': 'false'}),
+    ('nam_cuoi', 'Năm cuối chưa đạt', {'nam_cuoi': 'true', 'dat_chuan': 'false'}),
 ]
 
 
-def _doi_tuong_rows(request, key, extra):
+def _theo_mon(rows, mon):
+    """Lý do, mức độ gửi đi là của chuẩn đang chọn (biến {ly_do} trong nội dung cảnh báo)."""
+    for r in rows:
+        r['ly_do_nguy_co'] = r.get(f'ly_do_{mon}') or [f"{TEN_MON[mon]}: {r.get(f'trang_thai_{mon}_label') or ''}"]
+        r['muc_do'] = r.get(f'muc_do_{mon}') or r.get('muc_do') or ''
+        r['mon_canh_bao'] = TEN_MON[mon]
+    return rows
+
+
+def _doi_tuong_rows(request, key, extra, mon):
     spec = next((d for d in DOI_TUONG if d[0] == key), DOI_TUONG[0])[2]
-    params = {k: v for k, v in spec.items() if not k.startswith('_')}
+    params = dict(spec, mon=mon)
     params.update({k: v for k, v in extra.items() if v})
     data = _json(request, STUDENT_SERVICE + 'sinhvien/bulk-cdr-status/', params, {}) or {}
     rows = data.get('results', []) if isinstance(data, dict) else []
     request._canh_bao_nguon = data.get('canh_bao_nguon') if isinstance(data, dict) else None
-    if spec.get('_nn'):
-        rows = [r for r in rows if not r['dat_nn']]
-    if spec.get('_th'):
-        rows = [r for r in rows if not r['dat_th']]
-    return rows
+    return _theo_mon(rows, mon)
 
 
 @admin_required
 def gui_canh_bao(request):
     cfg = _json(request, STUDENT_SERVICE + 'cdr/canh-bao/cau-hinh/', default={}) or {}
     pham_vi = {k: request.POST.get(k) or request.GET.get(k) or '' for k in ('khoa_id', 'khoa_hoc', 'lop')}
+    mon = _mon(request)
     if request.method == 'POST':
         key = request.POST.get('doi_tuong') or 'nguy_co'
         ids = [x for x in request.POST.getlist('ids') if x.strip().isdigit()]
         if ids:
             data = _json(request, STUDENT_SERVICE + 'sinhvien/bulk-cdr-status/', {'ids': ','.join(ids)}, {}) or {}
-            rows = data.get('results', [])
+            rows = _theo_mon(data.get('results', []), mon)
             request._canh_bao_nguon = data.get('canh_bao_nguon')
         else:
-            rows = _doi_tuong_rows(request, key, pham_vi)
+            rows = _doi_tuong_rows(request, key, pham_vi, mon)
         if getattr(request, '_canh_bao_nguon', None):
             messages.error(request, 'Chưa gửi cảnh báo: không lấy được dữ liệu từ ' + ', '.join(request._canh_bao_nguon)
                            + '. Thiếu dữ liệu thì SV đã đạt cũng bị coi là chưa thi – thử lại khi service hoạt động.')
@@ -214,7 +260,7 @@ def gui_canh_bao(request):
             messages.error(request, 'Không có sinh viên phù hợp hoặc chưa nhập nội dung.')
             return redirect(request.get_full_path())
         payload = {
-            'students': rows, 'tieu_de': request.POST.get('tieu_de') or cfg.get('tieu_de_email', ''),
+            'students': rows, 'tieu_de': request.POST.get('tieu_de') or f"{cfg.get('tieu_de_email', '')} – {TEN_MON[mon]}".strip(' –'),
             'noi_dung': noi_dung, 'gui_email': request.POST.get('gui_email') == 'on',
             'dedupe_days': int(request.POST.get('dedupe_days') or 0), 'nguoi_gui': request.user.username,
         }
@@ -226,20 +272,22 @@ def gui_canh_bao(request):
                              + ('. Email đang được gửi nền.' if payload['gui_email'] else '.'))
             return redirect(reverse('canh_bao_lich_su') + f"?dot_gui={r['dot_gui']}")
         messages.error(request, 'Gửi cảnh báo thất bại (Notification Service không phản hồi).')
-        return redirect('gui_canh_bao')
+        return redirect(reverse('gui_canh_bao') + f'?mon={mon}')
 
     key = request.GET.get('doi_tuong', 'nguy_co')
     ids = [x for x in request.GET.get('ids', '').split(',') if x.strip().isdigit()]
     if ids:
         data = _json(request, STUDENT_SERVICE + 'sinhvien/bulk-cdr-status/', {'ids': ','.join(ids)}, {}) or {}
-        preview = data.get('results', [])
+        preview = _theo_mon(data.get('results', []), mon)
     else:
-        preview = _doi_tuong_rows(request, key, pham_vi)
+        preview = _doi_tuong_rows(request, key, pham_vi, mon)
     ctx = {
         'cfg': cfg, 'doi_tuong_choices': [(d[0], d[1]) for d in DOI_TUONG], 'doi_tuong': key,
         'so_luong': len(preview), 'preview': preview[:10], 'ids': ','.join(ids), 'ids_list': ids, 'pham_vi': pham_vi,
         'bien': ['{ho_ten}', '{ma_sv}', '{lop}', '{khoa_hoc}', '{khoa}', '{ly_do}', '{ngoai_ngu}', '{cntt}'],
     }
+    ctx.update(_ctx_mon(request, mon))
+    ctx['qs_mon'] = _qs_bo(request, 'mon')
     ctx.update(_bo_loc(request))
     return render(request, 'admin/reports/gui_canh_bao.html', ctx)
 
@@ -292,30 +340,43 @@ def bao_cao_cdr(request):
     nhom_theo = request.GET.get('nhom_theo', 'khoa')
     params = {k: request.GET.get(k) for k in LOC_SV if request.GET.get(k)}
     params['nhom_theo'] = nhom_theo
+    mon = _mon(request)
+    params.pop('mon', None)
     data = _json(request, STUDENT_SERVICE + 'cdr/thong-ke/', params, {}) or {}
-    ctx = {'tong': data.get('tong') or {}, 'nhom': data.get('nhom') or [], 'nhom_theo': nhom_theo,
-           'nhom_theo_choices': NHOM_THEO, 'nhom_theo_label': dict(NHOM_THEO).get(nhom_theo, '')}
+
+    def theo_mon(g):                              # số liệu của riêng chuẩn đang xem
+        g = dict(g or {})
+        g['v'] = {k: g.get(f'{k}_{mon}', 0) for k in ('dat', 'ti_le', 'chua_dat', 'chua_thi', 'nguy_co', 'nam_cuoi_chua_dat')}
+        return g
+    ctx = {'tong': theo_mon(data.get('tong')), 'nhom': [theo_mon(g) for g in data.get('nhom') or []],
+           'nhom_theo': nhom_theo, 'nhom_theo_choices': NHOM_THEO, 'nhom_theo_label': dict(NHOM_THEO).get(nhom_theo, '')}
+    ctx.update(_ctx_mon(request, mon))
     ctx.update(_bo_loc(request))
-    q = request.GET.copy()
-    ctx['qs'] = q.urlencode()
+    ctx['qs'] = _qs_bo(request, 'nhom_theo')
+    ctx['qs_xuat'] = _qs_bo(request, 'mon')
+    ctx['giu_lai'] = {'mon': mon, 'nhom_theo': nhom_theo}
     return render(request, 'admin/reports/bao_cao_cdr.html', ctx)
 
 
 @backoffice_required
 def xet_tot_nghiep(request):
-    rows = _rows(request)
+    """Rà soát nhanh (chưa lập danh sách) theo MỘT chuẩn."""
+    mon = _mon(request)
+    rows = _rows(request, mon)
     if not (request.GET.get('lop') or request.GET.get('khoa_hoc') or request.GET.get('moc')):
         rows = [r for r in rows if r['nam_cuoi']]
     trang_thai = request.GET.get('trang_thai', '')
-    du = sum(r['dat_chuan_dau_ra'] for r in rows)
+    du = sum(bool(r['dat_mon']) for r in rows)
     tong_all = len(rows)
     if trang_thai == 'du':
-        rows = [r for r in rows if r['dat_chuan_dau_ra']]
+        rows = [r for r in rows if r['dat_mon']]
     elif trang_thai == 'chua':
-        rows = [r for r in rows if not r['dat_chuan_dau_ra']]
+        rows = [r for r in rows if not r['dat_mon']]
     page, qs = _page(request, rows)
     ctx = {'page': page, 'qs': qs, 'tong': tong_all, 'du': du, 'chua': tong_all - du, 'trang_thai': trang_thai,
-           'giu_lai': {'trang_thai': trang_thai} if trang_thai else {}, 'moc_choices': MOC_CHOICES}
+           'giu_lai': {k: v for k, v in (('trang_thai', trang_thai), ('mon', mon)) if v}, 'moc_choices': MOC_CHOICES}
+    ctx.update(_ctx_mon(request, mon))
+    ctx['qs_mon'] = _qs_bo(request, 'mon', 'trang_thai')
     ctx.update(_bo_loc(request))
     return render(request, 'admin/reports/xet_tot_nghiep.html', ctx)
 
@@ -335,8 +396,8 @@ def _loi(resp, mac_dinh):
     return mac_dinh
 
 
-def _dot_form(request):
-    return {
+def _dot_form(request, tao_moi=False):
+    data = {
         'ten': (request.POST.get('ten') or '').strip(),
         'loai_moc': request.POST.get('loai_moc') or 'DA_KL',
         'ngay_xet': request.POST.get('ngay_xet') or None,
@@ -348,11 +409,15 @@ def _dot_form(request):
         'can_cu': (request.POST.get('can_cu') or '').strip(),
         'ghi_chu': (request.POST.get('ghi_chu') or '').strip(),
     }
+    if tao_moi:                                  # chuẩn xét chọn khi lập, không đổi sau đó
+        data['mon'] = (request.POST.get('mon') or '').upper()
+    return data
 
 
 def _dot_ctx(request):
     ctx = _bo_loc(request)
     ctx['moc_choices'] = MOC_CHOICES
+    ctx['mon_dot_choices'] = [('NN', 'CĐR Ngoại ngữ'), ('TH', 'CĐR Tin học')]
     return ctx
 
 
@@ -362,16 +427,17 @@ def dot_xet_list(request):
         if vai_tro(request.user) not in XET_CDR:
             messages.error(request, 'Chỉ cán bộ Trung tâm được lập danh sách.')
             return redirect('dot_xet_list')
-        resp = call_api(request, 'POST', STUDENT_SERVICE + 'cdr/dot-xet/', data=_dot_form(request))
+        resp = call_api(request, 'POST', STUDENT_SERVICE + 'cdr/dot-xet/', data=_dot_form(request, tao_moi=True))
         if resp is not None and resp.status_code == 201:
             messages.success(request, 'Đã lập danh sách. Kiểm tra rồi bấm "Chốt & gửi Phòng ĐT" – Phòng Đào tạo chỉ thấy danh sách sau khi chốt.')
             return redirect('dot_xet_detail', resp.json()['id'])
         messages.error(request, _loi(resp, 'Không lập được danh sách.'))
         return redirect('dot_xet_list')
-    data = _json(request, STUDENT_SERVICE + 'cdr/dot-xet/', {k: request.GET.get(k) for k in ('loai_moc', 'trang_thai') if request.GET.get(k)}, {}) or {}
+    data = _json(request, STUDENT_SERVICE + 'cdr/dot-xet/', {k: request.GET.get(k) for k in ('loai_moc', 'trang_thai', 'mon') if request.GET.get(k)}, {}) or {}
     ctx = _dot_ctx(request)
     ctx.update({'dots': data.get('results', []) if isinstance(data, dict) else [],
-                'loc_moc': request.GET.get('loai_moc', ''), 'loc_trang_thai': request.GET.get('trang_thai', '')})
+                'loc_moc': request.GET.get('loai_moc', ''), 'loc_trang_thai': request.GET.get('trang_thai', ''),
+                'loc_mon': request.GET.get('mon', '')})
     return render(request, 'admin/reports/dot_xet_list.html', ctx)
 
 
@@ -393,7 +459,8 @@ def dot_xet_detail(request, pk):
     trang_thai = request.GET.get('trang_thai', '')
     params = {k: request.GET.get(k) for k in ('trang_thai', 'search') if request.GET.get(k)}
     kq = _json(request, STUDENT_SERVICE + f'cdr/dot-xet/{pk}/ket-qua/', params, {}) or {}
-    rows = _trang_tri(kq.get('results', []) if isinstance(kq, dict) else [])
+    mon_dot = (dot.get('mon') or '').lower()
+    rows = _trang_tri(kq.get('results', []) if isinstance(kq, dict) else [], mon_dot or 'nn')
     page, qs = _page(request, rows)
     q = request.GET.copy()
     for k in ('page', 'trang_thai'):
@@ -404,7 +471,7 @@ def dot_xet_detail(request, pk):
         'nguon': kq.get('nguon'), 'tong': kq.get('tong', 0), 'du': kq.get('du', 0), 'chua': kq.get('chua', 0),
         'canh_bao_nguon': kq.get('canh_bao_nguon') or [],
         'trang_thai': trang_thai, 'search': request.GET.get('search', ''),
-        'da_chot': dot.get('trang_thai') == 'DA_CHOT',
+        'da_chot': dot.get('trang_thai') == 'DA_CHOT', 'mon_dot': mon_dot,
         'da_tung_chot': any(x.get('hanh_dong') == 'CHOT' for x in dot.get('lich_su', [])),
     })
     return render(request, 'admin/reports/dot_xet_detail.html', ctx)
@@ -419,7 +486,7 @@ def dot_xet_chot(request, pk):
     resp = call_api(request, 'POST', STUDENT_SERVICE + f'cdr/dot-xet/{pk}/chot/')
     if resp is not None and resp.status_code == 200:
         d = resp.json()
-        messages.success(request, f"Đã chốt danh sách gửi Phòng Đào tạo: {d.get('so_dat', 0)}/{d.get('so_sv', 0)} sinh viên đủ điều kiện CĐR. "
+        messages.success(request, f"Đã chốt danh sách {d.get('ten_mon', 'CĐR')} gửi Phòng Đào tạo: {d.get('so_dat', 0)}/{d.get('so_sv', 0)} sinh viên đạt. "
                                   'Phòng ĐT xem được trên hệ thống; danh sách chỉ xem, không tính lại.')
     else:
         messages.error(request, _loi(resp, 'Không chốt được danh sách.'))

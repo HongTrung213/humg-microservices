@@ -149,7 +149,11 @@ class DotXetCDR(models.Model):
     DANG_MO, DA_CHOT = 'DANG_MO', 'DA_CHOT'
     TRANG_THAI_CHOICES = [(DANG_MO, 'Đang rà soát'), (DA_CHOT, 'Đã chốt')]
 
+    MON_CHOICES = [('NN', 'CĐR Ngoại ngữ'), ('TH', 'CĐR Tin học')]
+
     ten = models.CharField('Tên đợt', max_length=200)
+    mon = models.CharField('Chuẩn xét', max_length=2, choices=MON_CHOICES, blank=True, default='',
+                           help_text='CĐR Ngoại ngữ và CĐR Tin học lập, chốt, gửi riêng. Để trống: đợt cũ (trước khi tách)')
     loai_moc = models.CharField('Mốc xét', max_length=20, choices=MOC_CHOICES)
     ngay_xet = models.DateField('Ngày xét (tính hiệu lực kết quả, chứng chỉ)')
     khoa_hoc = models.CharField('Khóa', max_length=100, blank=True, default='',
