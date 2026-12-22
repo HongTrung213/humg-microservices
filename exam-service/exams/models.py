@@ -4,11 +4,15 @@ from django.db import models
 
 # Điểm đạt (thang 100) theo quy định của Trung tâm:
 #   Thi đánh giá năng lực TA đầu vào (TĐNN) >= 50, CĐR Ngoại ngữ >= 90, CĐR Tin học >= 50
+#   Kết quả học Tiếng Anh tăng cường (TATC): chuyên cần Đạt VÀ điểm kiểm tra >= 50
+#   -> đủ điều kiện học tiếng Anh chính khóa (giống TĐNN đạt). TATC không tính chuẩn đầu ra.
 DIEM_DAT = {
     'TA_DAU_VAO': 50.0,
     'CDR_NGOAI_NGU': 90.0,
     'CDR_TIN_HOC': 50.0,
+    'TATC': 50.0,
 }
+KET_LUAN_TATC = ('Đủ điều kiện học tiếng Anh chính khóa', 'Không đủ điều kiện học tiếng Anh chính khóa')
 
 
 def _bo_dau(text):
@@ -16,15 +20,29 @@ def _bo_dau(text):
     return ''.join(c for c in unicodedata.normalize('NFD', text) if unicodedata.category(c) != 'Mn')
 
 
-def tinh_ket_qua_dat(mon_thi, diem_tong, xep_loai='', ghi_chu=''):
-    """Đạt khi có điểm, không vắng thi / huỷ kết quả và điểm tổng >= điểm đạt của môn."""
+def chuyen_can_dat(chuyen_can):
+    """'Đạt' -> True; 'Không đạt' / 'Không Đạt' / 'không Đạt' -> False; bỏ trống -> None (không xét)."""
+    v = _bo_dau(chuyen_can).replace(' ', '')
+    if not v:
+        return None
+    return v == 'dat'
+
+
+def tinh_ket_qua_dat(mon_thi, diem_tong, xep_loai='', ghi_chu='', diem_dat=None, chuyen_can=''):
+    """Đạt khi có điểm, không vắng thi / huỷ kết quả và điểm tổng >= điểm đạt.
+    diem_dat: điểm đạt riêng của đợt (Hội đồng kiểm tra quyết định – QĐ 1164 Điều 6, sửa đổi QĐ 2323);
+    bỏ trống thì dùng mức mặc định của môn.
+    TATC: thêm điều kiện chuyên cần Đạt (cột "Chuyên cần" của file kết quả học)."""
     if diem_tong is None:
+        return False
+    if mon_thi == 'TATC' and chuyen_can_dat(chuyen_can) is False:
         return False
     xl = _bo_dau(xep_loai)
     gc = _bo_dau(ghi_chu)
     if 'vang thi' in xl or 'vang thi' in gc or 'huy' in xl or 'huy kq' in gc or 'vpqc' in gc:
         return False
-    return float(diem_tong) >= DIEM_DAT.get(mon_thi, 50.0)
+    nguong = float(diem_dat) if diem_dat is not None else DIEM_DAT.get(mon_thi, 50.0)
+    return float(diem_tong) >= nguong
 
 class DotThi(models.Model):
     """Mỗi đợt thi là MỘT môn: tạo đợt (đợt số, năm học, môn) rồi import lịch thi / điểm vào đợt."""
@@ -32,6 +50,7 @@ class DotThi(models.Model):
         ('CDR_TH', 'Chuẩn đầu ra Công nghệ thông tin'),
         ('CDR_NN', 'Chuẩn đầu ra Ngoại ngữ'),
         ('TDNN', 'Trình độ ngoại ngữ'),
+        ('TATC', 'Kết quả học Tiếng Anh tăng cường (TATC)'),
     ]
     # Môn thi (LichSuThi.mon_thi) tương ứng với loại đợt. 'TIN_CHI' là mã cũ của TĐNN.
     MON_THEO_LOAI = {
@@ -39,6 +58,7 @@ class DotThi(models.Model):
         'CDR_NN': 'CDR_NGOAI_NGU',
         'TDNN': 'TA_DAU_VAO',
         'TIN_CHI': 'TA_DAU_VAO',
+        'TATC': 'TATC',
     }
     ma_dot = models.CharField(max_length=20, unique=True)
     ten_dot = models.CharField(max_length=200)
@@ -48,6 +68,11 @@ class DotThi(models.Model):
     so_dot = models.PositiveSmallIntegerField('Đợt số', null=True, blank=True)
     nam_hoc = models.CharField('Năm học', max_length=9, blank=True, default='')
     thi_thu = models.BooleanField('Thi thử', default=False)
+    diem_dat = models.FloatField('Điểm đạt của đợt (Hội đồng quyết định)', null=True, blank=True,
+                                 help_text='Bỏ trống: CĐR NN 90, CĐR CNTT 50, TĐNN 50, TATC 50')
+    so_qd_cong_nhan = models.CharField('Số QĐ công nhận kết quả', max_length=100, blank=True, default='')
+    ngay_qd_cong_nhan = models.DateField('Ngày QĐ công nhận kết quả', null=True, blank=True,
+                                         help_text='Kết quả có hiệu lực 60 tháng kể từ ngày này (QĐ 2323)')
 
     # Điểm chuẩn (giữ để tương thích; điểm đạt thực tế lấy theo DIEM_DAT)
     diem_chuan_ngoai_ngu = models.FloatField(default=90.0)
@@ -74,6 +99,7 @@ class LichSuThi(models.Model):
         ('TA_DAU_VAO', 'Trình độ ngoại ngữ (TĐNN)'),
         ('CDR_NGOAI_NGU', 'Chuẩn đầu ra Ngoại ngữ'),
         ('CDR_TIN_HOC', 'Chuẩn đầu ra CNTT'),
+        ('TATC', 'Tiếng Anh tăng cường (TATC)'),
     ]
     sinh_vien_id = models.IntegerField()
     dot_thi = models.ForeignKey(DotThi, on_delete=models.CASCADE, related_name='lich_su_thi')
@@ -97,6 +123,11 @@ class LichSuThi(models.Model):
     xep_loai = models.CharField(max_length=100, null=True, blank=True)
     ghi_chu = models.TextField(null=True, blank=True)
     
+    # Riêng kết quả học TATC (để trống với các môn thi khác)
+    chuyen_can = models.CharField('Chuyên cần', max_length=20, blank=True, default='')
+    nhom = models.CharField('Nhóm lớp', max_length=50, blank=True, default='')
+    giang_vien = models.CharField('Giảng viên', max_length=100, blank=True, default='')
+
     ket_qua_dat = models.BooleanField(default=False)
     co_bao_luu = models.BooleanField(default=False)
     so_lan_thi = models.IntegerField(default=1)
@@ -111,7 +142,9 @@ class LichSuThi(models.Model):
 
     def save(self, *args, **kwargs):
         # Kết quả luôn tính theo điểm đạt của môn -> import, sửa tay hay API đều nhất quán
-        self.ket_qua_dat = tinh_ket_qua_dat(self.mon_thi, self.diem_tong, self.xep_loai, self.ghi_chu)
+        dot = self.dot_thi if self.dot_thi_id else None
+        self.ket_qua_dat = tinh_ket_qua_dat(self.mon_thi, self.diem_tong, self.xep_loai, self.ghi_chu,
+                                            getattr(dot, 'diem_dat', None), self.chuyen_can)
         update_fields = kwargs.get('update_fields')
         if update_fields is not None and 'ket_qua_dat' not in update_fields:
             kwargs['update_fields'] = list(update_fields) + ['ket_qua_dat']

@@ -1,0 +1,11 @@
+{# Hai ô trạng thái NN / CNTT cho một dòng r (bản ghi bulk-cdr-status) #}
+<td>
+    <span class="badge-status badge-{{ r.tone_nn }}">{{ r.trang_thai_nn_label }}</span>
+    {% if r.nguon_nn %}<div class="small text-muted text-truncate" style="max-width:220px" title="{{ r.nguon_nn }}">{{ r.nguon_nn }}</div>{% endif %}
+    {% if r.han_nn %}<div class="small text-muted">Hạn {{ r.han_nn|date:"d/m/Y" }}</div>{% endif %}
+</td>
+<td>
+    <span class="badge-status badge-{{ r.tone_th }}">{{ r.trang_thai_th_label }}</span>
+    {% if r.nguon_th %}<div class="small text-muted text-truncate" style="max-width:220px" title="{{ r.nguon_th }}">{{ r.nguon_th }}</div>{% endif %}
+    {% if r.han_th %}<div class="small text-muted">Hạn {{ r.han_th|date:"d/m/Y" }}</div>{% endif %}
+</td>

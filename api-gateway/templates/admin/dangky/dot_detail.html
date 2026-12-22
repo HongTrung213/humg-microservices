@@ -1,0 +1,530 @@
+{% extends "admin/base.html" %}
+{% load l10n %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block page_title %}<i class="fa-solid fa-people-group"></i>{{ c.name }}{% endblock %}
+{% block breadcrumb_items %}{% if c.loai %}<li class="breadcrumb-item"><a href="{% url 'bd_dang_ky' %}?loai={{ c.loai }}">Đăng ký lớp bồi dưỡng</a></li>{% else %}<li class="breadcrumb-item"><a href="{% url 'dk_dot_list' %}">Đăng ký lớp theo đợt</a></li>{% endif %}<li class="breadcrumb-item active" aria-current="page">{{ c.name|truncatechars:40 }}</li>{% endblock %}
+{% block page_actions %}
+<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#suaDotModal" {% if not editable %}disabled title="Đóng đăng ký trước khi sửa"{% endif %}><i class="feather-edit-2"></i> Sửa đợt</button>
+<a class="btn btn-outline-primary btn-sm" href="{% url 'dk_xuat' c.id %}"><i class="fa-solid fa-file-excel"></i> Xuất Excel cả đợt</a>
+{% if not xong %}
+<form method="post" action="{% url 'dk_mo_dong' c.id %}" class="d-inline">{% csrf_token %}
+    {% if c.status == 'OPEN' or c.status == 'SCHEDULED' %}<button class="btn btn-danger btn-sm" onclick="return confirm('Đóng đăng ký? Sinh viên sẽ không chọn / đổi nhóm được nữa.')"><i class="fa-solid fa-lock"></i> Đóng đăng ký</button>
+    {% else %}<button class="btn btn-success btn-sm"><i class="fa-solid fa-lock-open"></i> Mở đăng ký</button>{% endif %}
+</form>
+{% if c.loai and c.status != 'OPEN' and c.status != 'SCHEDULED' %}
+<button type="button" class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#ketThucModal"><i class="fa-solid fa-flag-checkered"></i> Kết thúc phân lớp</button>
+{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="dk-head-meta">
+    <span class="badge-status badge-{{ c.tone }}">{{ c.status_label }}</span>
+    {% if c.loai %}<span class="badge-status badge-primary">Lớp bồi dưỡng {{ c.loai_label }}</span>{% endif %}
+    {% if mode_based %}<span class="badge-status badge-info">Phân hình thức học</span>{% endif %}
+    <span>{{ c.semester|default:"—" }} · {{ c.academic_year|default:"—" }}</span>
+    <span><i class="fa-regular fa-clock"></i> {% if c.start_at %}{{ c.start_at|date:"H:i d/m/Y" }}{% else %}mở khi bấm{% endif %} → {% if c.end_at %}{{ c.end_at|date:"H:i d/m/Y" }}{% else %}đóng khi bấm{% endif %}</span>
+    <span class="dk-live" id="dkLive">Sĩ số tự cập nhật</span>
+</div>
+
+<div class="hu-mini-stats">
+    <div class="is-blue"><strong id="stSv">{{ stats.student_total }}</strong><span>Sinh viên của đợt</span></div>
+    <div class="is-green"><strong id="stDk">{{ stats.registered_total }}</strong><span>Đã có nhóm ({{ stats.percent }}%)</span></div>
+    <div class="is-orange"><strong id="stChua">{{ stats.unregistered_total }}</strong><span>Chưa có nhóm</span></div>
+    <div><strong>{{ stats.total_capacity }}</strong><span>Tổng sĩ số</span></div>
+    <div class="is-gray"><strong>{{ stats.group_total }}</strong><span>Nhóm</span></div>
+</div>
+
+{% if xong %}
+<div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <span>Đợt đã <b>kết thúc phân lớp</b>: sinh viên có nhóm đã được xếp lớp; người chưa có nhóm đã chuyển sang Bảo lưu học phí. Danh sách chỉ còn để xem và xuất Excel.</span></div>
+{% elif c.loai and c.status == 'DRAFT' %}
+<div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> <span>Đợt phân lớp mới tạo từ danh sách đã đối soát. Các nhóm đang ở trạng thái <b>Dự phòng</b>: mở <b>Sửa nhóm và lịch</b> của từng nhóm, thêm buổi học, chọn <b>Hoạt động</b>, rồi bấm <b>Mở đăng ký</b> để sinh viên tự chọn nhóm. Sau khi đóng, cán bộ xếp nhóm cho người chưa chọn rồi bấm <b>Kết thúc phân lớp</b>.</span></div>
+{% elif c.status == 'DRAFT' and not stats.student_total %}
+<div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation"></i> <span>Đợt chưa có sinh viên. <a href="{% url 'dk_buoc_2' c.id %}" class="alert-link">Sang bước 2: tải danh sách đã đóng tiền</a>.</span></div>
+{% endif %}
+{% if stats.capacity_warning %}
+<div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation"></i> <span>Số sinh viên nhiều hơn tổng sĩ số {% if mode_based %}các nhóm hoạt động{% else %}kế hoạch{% endif %} <b>{{ stats.capacity_warning }}</b> người.</span></div>
+{% endif %}
+
+{% if mode_based and modes %}
+<div class="table-responsive mb-3"><table class="table table-sm align-middle dk-mode-table">
+    <caption class="small text-muted">Theo hình thức học (chỉ tính nhóm đang hoạt động)</caption>
+    <thead><tr><th>Hình thức</th><th class="text-end">Nhóm hoạt động</th><th class="text-end">Sinh viên</th><th class="text-end">Đã chọn nhóm</th><th class="text-end">Chưa chọn</th><th class="text-end">Còn chỗ</th><th class="text-end">Thiếu chỗ</th><th class="text-end">Thiếu SĐT</th></tr></thead>
+    <tbody>{% for m in modes %}<tr><td><b>{{ m.label }}</b></td><td class="text-end">{{ m.groups }}</td><td class="text-end">{{ m.total }}</td><td class="text-end">{{ m.registered }}</td><td class="text-end">{{ m.waiting }}</td><td class="text-end">{{ m.free }}</td><td class="text-end {% if m.shortage %}text-danger fw-bold{% endif %}">{{ m.shortage }}</td><td class="text-end">{{ m.missing_phone }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+
+{% if not c.loai and not xong %}
+<div class="dk-reimport">
+    <form method="post" enctype="multipart/form-data" action="{% url 'dk_import_sv' c.id %}">{% csrf_token %}
+        <div><b>Danh sách sinh viên</b><small>{{ stats.student_total }} SV · {% if mode_based %}mẫu một sheet "Danh sách" (MSSV, Họ và tên, SĐT, Hình thức học; Khóa, Học phí, Bảo lưu, Ghi chú tùy chọn) hoặc hai sheet Học trực tiếp / Học trực tuyến – nạp lại theo MSSV, giữ hồ sơ ngoài file{% else %}import lại: cập nhật hồ sơ, giữ nguyên nguyện vọng đã chọn{% endif %}</small></div>
+        <input type="file" name="tep" class="form-control form-control-sm" accept=".xls,.xlsx" required aria-label="File danh sách sinh viên" {% if not editable %}disabled{% endif %}>
+        <button class="btn btn-outline-primary btn-sm" {% if not editable %}disabled title="Đóng đăng ký trước khi import lại"{% endif %}>Import</button>
+    </form>
+    <form method="post" enctype="multipart/form-data" action="{% url 'dk_import_tkb' c.id %}">{% csrf_token %}
+        <div><b>Thời khoá biểu</b><small>{{ stats.group_total }} nhóm · nạp lại theo mã nhóm: cập nhật lịch, môn, sĩ số; giữ sinh viên{% if mode_based %} và trạng thái Hoạt động / Dự phòng{% endif %}; xóa nhóm trống không còn trong file</small></div>
+        <input type="file" name="tep" class="form-control form-control-sm" accept=".xls,.xlsx" required aria-label="File thời khoá biểu" {% if not editable %}disabled{% endif %}>
+        <button class="btn btn-outline-primary btn-sm" {% if not editable %}disabled title="Đóng đăng ký trước khi import lại"{% endif %}>Import</button>
+    </form>
+</div>
+{% endif %}
+
+<div class="dk-tabs" role="tablist">
+    <button type="button" role="tab" id="tab-nhom" aria-controls="nhom" aria-selected="true" data-dk-tab="nhom">Theo nhóm <span>{{ groups|length }}</span></button>
+    <button type="button" role="tab" id="tab-tuan" aria-controls="tuan" aria-selected="false" data-dk-tab="tuan">Theo tuần</button>
+    <button type="button" role="tab" id="tab-sv" aria-controls="sinh-vien" aria-selected="false" data-dk-tab="sinh-vien">Danh sách sinh viên <span>{{ students|length }}</span></button>
+</div>
+
+<section id="nhom" class="dk-pane" role="tabpanel" aria-labelledby="tab-nhom">
+    {% if not xong %}<div class="d-flex justify-content-end mb-2"><button type="button" class="btn btn-outline-primary btn-sm" data-editor="{% url 'dk_nhom_moi' c.id %}" data-new="1"><i class="fa-solid fa-plus"></i> Thêm nhóm</button></div>{% endif %}
+    <div class="dk-groups">
+    {% for g in groups %}
+        <article class="dk-group {% if not g.active %}is-reserve{% endif %}" data-group="{{ g.id }}" data-cap="{{ g.capacity }}">
+            <div class="dk-group-head">
+                <div class="dk-group-code"><span>NHÓM</span><strong>{{ g.group_code }}</strong></div>
+                <div class="dk-group-tags">
+                    {% if g.learning_mode_label %}<span class="badge-status badge-info">{{ g.learning_mode_label }}</span>{% endif %}
+                    {% if not g.active %}<span class="badge-status badge-secondary">Dự phòng</span>{% else %}<span class="badge-status badge-{{ g.tone }}">{{ g.study_status_label }}</span>{% endif %}
+                    <span class="dk-plan {% if g.is_over_plan %}is-over{% elif g.is_at_plan %}is-full{% else %}is-ok{% endif %}" data-plan>{% if g.is_over_plan %}Vượt kế hoạch +{{ g.over_plan_count }}{% elif g.is_at_plan %}{% if mode_based %}Đã đầy{% else %}Đủ kế hoạch{% endif %}{% else %}Còn {{ g.remaining }} chỗ{% endif %}</span>
+                </div>
+            </div>
+            {% if g.subject_name %}<div class="dk-subject">{{ g.subject_name }}{% if g.subject_code %}<small>{{ g.subject_code }}</small>{% endif %}</div>{% endif %}
+            <div class="dk-window"><span>THỜI GIAN HỌC</span>{% if g.study_start %}{{ g.study_start|date:"d/m/Y" }} → {{ g.study_end|date:"d/m/Y" }}{% else %}Chưa xác định{% endif %} · {{ g.session_count }} buổi/tuần</div>
+            <div class="dk-sched">
+                {% for s in g.schedules %}
+                <div class="dk-sched-row"><div class="dk-day"><small>{% if s.day_of_week == 8 %}CN{% else %}THỨ{% endif %}</small>{% if s.day_of_week != 8 %}{{ s.day_of_week }}{% endif %}</div>
+                    <div><b>Tiết {{ s.start_period }}–{{ s.end_period }}{% if s.time_label %} · {{ s.time_label }}{% endif %}</b><span class="small text-muted">{{ s.room|default:"Chưa xếp phòng" }}</span></div>
+                    <div class="dk-dates">{{ s.start_date|date:"d/m/Y"|default:"—" }}<br>{{ s.end_date|date:"d/m/Y"|default:"—" }}</div></div>
+                {% empty %}<div class="small text-muted">Chưa có lịch cho nhóm này.</div>{% endfor %}
+            </div>
+            <div class="dk-cap">
+                <div><span class="small text-muted">Đã đăng ký</span> <strong><span data-dem>{{ g.registered }}</span>/{{ g.capacity }}</strong>
+                    <div class="dk-bar {% if g.is_over_plan %}is-over{% endif %}"><i style="width:{{ g.percent|unlocalize }}%"></i></div></div>
+                <div class="d-flex gap-1 flex-wrap justify-content-end">
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#nhomModal{{ g.id }}">Danh sách SV</button>
+                    {% if not xong %}<button type="button" class="btn btn-outline-secondary btn-sm" data-editor="{% url 'dk_nhom_editor' c.id g.id %}"><i class="feather-edit-2"></i> Sửa nhóm và lịch</button>{% endif %}
+                </div>
+            </div>
+        </article>
+    {% empty %}
+        <div class="empty-state"><i class="fa-regular fa-calendar"></i><strong>Chưa có nhóm</strong>Import thời khoá biểu hoặc bấm Thêm nhóm.</div>
+    {% endfor %}
+    </div>
+</section>
+
+<section id="tuan" class="dk-pane" role="tabpanel" aria-labelledby="tab-tuan" hidden>
+    {% include "dangky/_lich_tuan.html" %}
+</section>
+
+<section id="sinh-vien" class="dk-pane" role="tabpanel" aria-labelledby="tab-sv" hidden>
+    <div class="card">
+        <div class="card-header d-block">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+                <p class="small text-muted mb-0">Chỉ sinh viên có trong danh sách của đợt mới thấy đợt trên Cổng và chọn được nhóm{% if mode_based %} cùng hình thức học{% endif %}.
+                    {% if mode_based %}Cán bộ xếp được sinh viên vào nhóm cả khi đợt đã đóng.{% endif %}</p>
+                {% if not xong %}<button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#themSvModal"><i class="fa-solid fa-user-plus"></i> Thêm sinh viên</button>{% endif %}
+            </div>
+            <form method="get" class="dk-roster-filter" action="#sinh-vien">
+                <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Lọc trạng thái">
+                    {% for v, t in loc %}<input type="radio" class="btn-check" name="status" id="st-{{ v }}" value="{{ v }}" {% if loc_status == v %}checked{% endif %} onchange="this.form.submit()"><label class="btn btn-outline-primary" for="st-{{ v }}">{{ t }}</label>{% endfor %}
+                </div>
+                {% if mode_based %}<select name="mode" class="form-select form-select-sm" aria-label="Hình thức học" onchange="this.form.submit()"><option value="">Mọi hình thức</option><option value="OFFLINE" {% if loc_mode == 'OFFLINE' %}selected{% endif %}>Trực tiếp</option><option value="ONLINE" {% if loc_mode == 'ONLINE' %}selected{% endif %}>Trực tuyến</option></select>{% endif %}
+                <select name="group" class="form-select form-select-sm" aria-label="Nhóm" onchange="this.form.submit()"><option value="">Mọi nhóm</option>{% for g in groups %}<option value="{{ g.id }}" {% if loc_group == g.id|stringformat:"s" %}selected{% endif %}>Nhóm {{ g.group_code }}{% if g.learning_mode_label %} · {{ g.learning_mode_label }}{% endif %}</option>{% endfor %}</select>
+                <input type="search" name="q" value="{{ loc_q }}" class="form-control form-control-sm" placeholder="Tìm tên, MSSV, khóa, mã lớp, SĐT" aria-label="Tìm sinh viên">
+                <select name="size" class="form-select form-select-sm dk-size" aria-label="Số dòng mỗi trang" onchange="this.form.submit()">{% for n in co_trang %}<option value="{{ n }}" {% if size == n %}selected{% endif %}>{{ n }} dòng</option>{% endfor %}</select>
+                <button class="btn btn-outline-primary btn-sm">Tìm kiếm</button>
+                {% if giu %}<a class="btn btn-link btn-sm" href="{% url 'dk_dot_detail' c.id %}#sinh-vien">Xóa bộ lọc</a>{% endif %}
+            </form>
+        </div>
+        <div class="card-body p-0"><div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>#</th><th>Sinh viên</th>{% if mode_based %}<th>SĐT</th><th>Khóa</th><th>Hình thức</th>{% else %}<th>Ngày sinh</th><th>Phái</th>{% endif %}<th>Mã lớp</th><th>Nhóm</th>{% if mode_based %}<th>Học phí / Bảo lưu</th>{% endif %}<th class="text-end">Thao tác</th></tr></thead>
+                <tbody>
+                {% for s in trang %}
+                <tr>
+                    <td class="text-muted">{{ trang.start_index|add:forloop.counter0 }}</td>
+                    <td><strong>{{ s.full_name }}</strong><div class="small text-muted">MSSV {{ s.student_code }}</div>{% if s.note %}<div class="small text-muted">{{ s.note }}</div>{% endif %}</td>
+                    {% if mode_based %}<td class="text-nowrap">{{ s.phone|default:"—" }}</td><td>{{ s.cohort|default:"—" }}</td><td>{{ s.learning_mode_label|default:"—" }}</td>
+                    {% else %}<td class="text-nowrap">{{ s.date_of_birth|date:"d/m/Y" }}</td><td>{{ s.gender|default:"—" }}</td>{% endif %}
+                    <td>{{ s.administrative_class|default:"—" }}{% if s.hl %}<div class="small text-muted">HL: {{ s.hl }}</div>{% endif %}</td>
+                    <td>{% if s.group_code %}<span class="badge-status badge-primary">Nhóm {{ s.group_code }}</span>{% else %}<span class="badge-status badge-warning">Chưa có</span>{% endif %}</td>
+                    {% if mode_based %}<td class="small">{{ s.tuition|default:"—" }}{% if s.deferral %}<div class="text-muted">{{ s.deferral }}</div>{% endif %}</td>{% endif %}
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+                        {% if not xong %}
+                        {% if mode_based or is_open %}
+                        <form method="post" action="{% url 'dk_doi_nhom' c.id s.id %}" class="d-inline-flex gap-1">{% csrf_token %}{% include "admin/dangky/_giu_loc.html" %}<input type="hidden" name="tu" value="sinh-vien">
+                            <select name="group_id" class="form-select form-select-sm dk-pick" aria-label="Nhóm cho {{ s.full_name }}" required data-mode="{{ s.learning_mode }}" data-current="{{ s.group_id|default:'' }}"></select>
+                            <button class="btn btn-outline-primary btn-sm">{% if s.group_code %}Đổi{% else %}Xếp{% endif %}</button></form>
+                        {% endif %}
+                        {% if s.group_id %}
+                        <form method="post" action="{% url 'dk_go_nhom' c.id s.id %}" class="d-inline" onsubmit="return confirm('Gỡ {{ s.full_name|escapejs }} ({{ s.student_code }}) khỏi Nhóm {{ s.group_code|escapejs }}? Chỗ được trả lại, hồ sơ vẫn thuộc đợt.')">{% csrf_token %}{% include "admin/dangky/_giu_loc.html" %}
+                            <input type="hidden" name="group_id" value="{{ s.group_id }}"><input type="hidden" name="confirm" value="yes">
+                            <button class="btn btn-outline-warning btn-sm" aria-label="Gỡ {{ s.full_name }} khỏi nhóm"><i class="fa-solid fa-user-minus"></i></button></form>
+                        {% endif %}
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#suaSvModal"
+                                data-url="{% url 'dk_sv_edit' c.id s.id %}" data-ma="{{ s.student_code }}" data-ten="{{ s.full_name }}" data-ns="{{ s.date_of_birth|default:'' }}"
+                                data-phai="{{ s.gender }}" data-lop="{{ s.administrative_class }}" data-hl="{{ s.hl }}" data-gc="{{ s.note }}"
+                                data-sdt="{{ s.phone }}" data-ht="{{ s.learning_mode }}" data-khoa="{{ s.cohort }}" data-hp="{{ s.tuition }}" data-bl="{{ s.deferral }}" data-conhom="{% if s.group_id %}1{% endif %}" aria-label="Sửa {{ s.full_name }}"><i class="feather-edit-2"></i></button>
+                        <form method="post" action="{% url 'dk_sv_delete' c.id s.id %}" class="d-inline" onsubmit="return confirm('Xoá {{ s.full_name|escapejs }} ({{ s.student_code }}) khỏi đợt?{% if s.group_code %} Nguyện vọng hiện tại cũng bị xoá.{% endif %}{% if s.dang_ky_id %} Đăng ký lớp bồi dưỡng trở lại danh sách chờ.{% endif %}')">{% csrf_token %}{% include "admin/dangky/_giu_loc.html" %}
+                            <button class="btn btn-outline-danger btn-sm" aria-label="Xoá {{ s.full_name }}"><i class="feather-trash-2"></i></button></form>
+                        {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="10"><div class="empty-state"><i class="fa-solid fa-users"></i><strong>Không có sinh viên phù hợp</strong>{% if giu %}Thử xóa bộ lọc.{% else %}Import file danh sách hoặc bấm Thêm sinh viên.{% endif %}</div></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div></div>
+        {% if trang.paginator.num_pages > 1 %}
+        <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="small text-muted">{{ trang.start_index }}–{{ trang.end_index }} / {{ tong_loc }} sinh viên</span>
+            <nav aria-label="Trang danh sách sinh viên"><ul class="pagination pagination-sm mb-0">
+                {% for n in trang.links %}{% if n == trang.paginator.ELLIPSIS %}<li class="page-item disabled"><span class="page-link">…</span></li>{% else %}<li class="page-item {% if n == trang.number %}active{% endif %}"><a class="page-link" href="?{{ giu_qs }}{% if giu_qs %}&{% endif %}page={{ n }}#sinh-vien">{{ n }}</a></li>{% endif %}{% endfor %}
+            </ul></nav>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<div class="mt-4 pt-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span class="small text-muted">Tạo lúc {{ c.created_at|date:"H:i d/m/Y" }} · cập nhật {{ c.updated_at|date:"H:i d/m/Y" }}</span>
+    <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#xoaDotModal" {% if not editable %}disabled title="Đóng đăng ký trước khi xoá"{% endif %}><i class="feather-trash-2"></i> Xoá đợt</button>
+</div>
+
+{# ----------------------------------------------------------- modal từng nhóm #}
+{% for g in groups %}
+<div class="modal fade" id="nhomModal{{ g.id }}" tabindex="-1" aria-labelledby="nhomTitle{{ g.id }}" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title" id="nhomTitle{{ g.id }}">Nhóm {{ g.group_code }}{% if g.learning_mode_label %} · {{ g.learning_mode_label }}{% endif %} · <span data-modal-dem="{{ g.id }}">{{ g.registered }}</span>/{{ g.capacity }} sinh viên</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body">
+            <div class="row g-3">
+                <div class="col-lg-4">
+                    <h6 class="fw-bold">Lịch học {% if g.study_start %}<span class="small text-muted fw-normal">({{ g.study_start|date:"d/m/Y" }} → {{ g.study_end|date:"d/m/Y" }})</span>{% endif %}</h6>
+                    {% for s in g.schedules %}
+                    <div class="border rounded-3 p-2 mb-2"><b>{{ s.day_label }} · tiết {{ s.start_period }}–{{ s.end_period }}{% if s.time_label %} ({{ s.time_label }}){% endif %} · {{ s.room|default:"—" }}</b>
+                        <div class="small text-muted">{{ s.start_date|date:"d/m/Y" }} → {{ s.end_date|date:"d/m/Y" }}</div></div>
+                    {% empty %}<p class="small text-muted">Chưa có lịch.</p>{% endfor %}
+                    {% if not xong %}<button type="button" class="btn btn-outline-secondary btn-sm mt-2" data-editor="{% url 'dk_nhom_editor' c.id g.id %}" data-bs-dismiss="modal"><i class="feather-edit-2"></i> Sửa nhóm và lịch</button>{% endif %}
+                </div>
+                <div class="col-lg-8">
+                    <h6 class="fw-bold">Sinh viên của nhóm</h6>
+                    {% if not mode_based and not is_open %}<p class="small text-muted">Đợt cũ: đổi lớp hộ sinh viên chỉ thực hiện được khi đợt đang mở.</p>{% endif %}
+                    <div class="table-responsive"><table class="table table-sm align-middle">
+                        <thead><tr><th>#</th><th>Sinh viên</th><th>{% if mode_based %}SĐT{% else %}Ngày sinh{% endif %}</th><th>Mã lớp</th>{% if not xong %}<th>Đổi sang</th><th></th>{% endif %}</tr></thead>
+                        <tbody>{% for s in g.students %}
+                        <tr><td class="text-muted">{{ forloop.counter }}</td><td><strong>{{ s.full_name }}</strong><div class="small text-muted">{{ s.student_code }}</div></td>
+                            <td class="text-nowrap small">{% if mode_based %}{{ s.phone|default:"—" }}{% else %}{{ s.date_of_birth|date:"d/m/Y" }}{% endif %}</td><td class="small">{{ s.administrative_class|default:"—" }}</td>
+                            {% if not xong %}
+                            <td>{% if mode_based or is_open %}<form method="post" action="{% url 'dk_doi_nhom' c.id s.id %}" class="d-flex gap-1" onsubmit="return confirm('Chuyển {{ s.full_name|escapejs }} sang nhóm đã chọn?')">{% csrf_token %}
+                                <select name="group_id" class="form-select form-select-sm" aria-label="Nhóm mới cho {{ s.full_name }}">{% for t in g.targets %}<option value="{{ t.id }}" {% if t.id == g.id %}selected{% endif %} {% if t.is_full and t.id != g.id %}disabled{% endif %}>Nhóm {{ t.group_code }} · {{ t.registered }}/{{ t.capacity }}{% if t.is_full and t.id != g.id %} · đầy{% endif %}</option>{% endfor %}</select>
+                                <button class="btn btn-outline-primary btn-sm">Đổi</button></form>{% endif %}</td>
+                            <td><form method="post" action="{% url 'dk_go_nhom' c.id s.id %}" onsubmit="return confirm('Gỡ {{ s.full_name|escapejs }} khỏi Nhóm {{ g.group_code|escapejs }}?')">{% csrf_token %}<input type="hidden" name="group_id" value="{{ g.id }}"><input type="hidden" name="confirm" value="yes"><input type="hidden" name="tu" value="nhom">
+                                <button class="btn btn-outline-warning btn-sm">Gỡ khỏi nhóm</button></form></td>
+                            {% endif %}</tr>
+                        {% empty %}<tr><td colspan="6" class="text-muted small">Chưa có sinh viên.</td></tr>{% endfor %}</tbody>
+                    </table></div>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer"><a class="btn btn-primary" href="{% url 'dk_xuat_nhom' c.id g.id %}"><i class="fa-solid fa-file-excel"></i> Xuất danh sách lớp</a></div>
+    </div></div>
+</div>
+{% endfor %}
+
+{# ----------------------------------------------------------- sửa nhóm và lịch (V15) #}
+<div class="modal fade" id="editorModal" tabindex="-1" aria-labelledby="editorTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable"><form class="modal-content" id="editorForm" novalidate>{% csrf_token %}
+        <div class="modal-header"><h5 class="modal-title" id="editorTitle">Sửa nhóm và lịch</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body">
+            <div class="alert alert-danger d-none" id="edLoi" role="alert"></div>
+            <div class="row g-2">
+                <div class="col-6 col-md-2"><label class="form-label small fw-semibold" for="edCode">Mã nhóm</label><input id="edCode" name="group_code" class="form-control form-control-sm" required maxlength="50"></div>
+                <div class="col-6 col-md-2"><label class="form-label small fw-semibold" for="edCap">Sĩ số tối đa</label><input id="edCap" name="capacity" type="number" min="1" class="form-control form-control-sm" required></div>
+                <div class="col-12 col-md-4"><label class="form-label small fw-semibold" for="edMon">Tên môn</label><input id="edMon" name="subject_name" class="form-control form-control-sm" maxlength="255"></div>
+                <div class="col-6 col-md-2"><label class="form-label small fw-semibold" for="edMa">Mã môn</label><input id="edMa" name="subject_code" class="form-control form-control-sm" maxlength="50"></div>
+                <div class="col-6 col-md-2"><label class="form-label small fw-semibold" for="edActive">Trạng thái</label><select id="edActive" name="active" class="form-select form-select-sm"><option value="1">Hoạt động</option><option value="0">Dự phòng</option></select></div>
+                {% if mode_based %}<div class="col-6 col-md-2"><label class="form-label small fw-semibold" for="edMode">Hình thức</label><select id="edMode" name="learning_mode" class="form-select form-select-sm"><option value="OFFLINE">Trực tiếp</option><option value="ONLINE">Trực tuyến</option></select></div>{% endif %}
+                <div class="col-12 small text-muted" id="edInfo"></div>
+            </div>
+            <h6 class="fw-bold mt-3">Buổi học</h6>
+            <div class="table-responsive"><table class="table table-sm align-middle dk-lessons">
+                <thead><tr><th>Thứ</th><th>Tiết đầu</th><th>Số tiết</th><th>Khung giờ</th><th>Phòng</th><th>Ngày bắt đầu</th><th>Ngày kết thúc</th><th></th></tr></thead>
+                <tbody id="edLessons"></tbody>
+            </table></div>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="edAdd"><i class="fa-solid fa-plus"></i> Thêm buổi</button>
+            <p class="small text-muted mt-2 mb-0">Buổi mới chép buổi cuối và chuyển sang thứ kế tiếp – kiểm tra lại trước khi lưu. Tiết đầu 11 và số tiết 3 là tiết 11–13. Khung giờ chỉ là nhãn hiển thị; phần mềm kiểm tra trùng tiết theo thứ, tiết và ngày học thực tế trong cùng nhóm, không kiểm tra trùng phòng giữa các nhóm. Nhóm hoạt động cần ít nhất một buổi; nhóm dự phòng có thể chưa có lịch.</p>
+        </div>
+        <div class="modal-footer justify-content-between">
+            <div class="d-flex gap-2"><button type="button" class="btn btn-outline-danger btn-sm" id="edDelete">Xóa nhóm</button><button type="button" class="btn btn-outline-secondary btn-sm" id="edCopy">Sao chép thành nhóm mới</button></div>
+            <div class="d-flex gap-2"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button><button type="submit" class="btn btn-primary" id="edSave">Lưu thay đổi</button></div>
+        </div>
+    </form></div>
+</div>
+
+<div class="modal fade" id="suaDotModal" tabindex="-1" aria-labelledby="suaDotTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" class="modal-content">{% csrf_token %}
+        <div class="modal-header"><h5 class="modal-title" id="suaDotTitle">Sửa thông tin đợt</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body">
+            <label class="form-label" for="eName">Tên đợt</label><input id="eName" name="name" class="form-control mb-2" value="{{ c.name }}" required>
+            <div class="row g-2"><div class="col-6"><label class="form-label" for="eHk">Học kỳ</label><input id="eHk" name="semester" class="form-control" value="{{ c.semester }}"></div>
+                <div class="col-6"><label class="form-label" for="eNh">Năm học</label><input id="eNh" name="academic_year" class="form-control" value="{{ c.academic_year }}"></div>
+                <div class="col-6"><label class="form-label" for="eMo">Mở đăng ký</label><input id="eMo" type="datetime-local" name="start_at" class="form-control" value="{{ c.start_at|date:'Y-m-d\TH:i' }}"></div>
+                <div class="col-6"><label class="form-label" for="eDong">Đóng đăng ký</label><input id="eDong" type="datetime-local" name="end_at" class="form-control" value="{{ c.end_at|date:'Y-m-d\TH:i' }}"></div></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-primary">Lưu</button></div>
+    </form></div>
+</div>
+
+<div class="modal fade" id="suaSvModal" tabindex="-1" aria-labelledby="suaSvTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" class="modal-content" id="suaSvForm">{% csrf_token %}{% include "admin/dangky/_giu_loc.html" %}
+        <div class="modal-header"><h5 class="modal-title" id="suaSvTitle">Sửa thông tin sinh viên</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body row g-2">
+            <div class="col-6"><label class="form-label" for="sMa">MSSV</label><input id="sMa" name="student_code" class="form-control" required></div>
+            {% if mode_based %}
+            <div class="col-6"><label class="form-label" for="sSdt">SĐT</label><input id="sSdt" name="phone" type="tel" class="form-control"></div>
+            {% else %}
+            <div class="col-6"><label class="form-label" for="sNs">Ngày sinh</label><input id="sNs" type="date" name="date_of_birth" class="form-control" required></div>
+            {% endif %}
+            <div class="col-12"><label class="form-label" for="sTen">Họ và tên</label><input id="sTen" name="full_name" class="form-control" required></div>
+            {% if mode_based %}
+            <div class="col-6"><label class="form-label" for="sHt">Hình thức học</label><select id="sHt" name="learning_mode" class="form-select"><option value="OFFLINE">Trực tiếp</option><option value="ONLINE">Trực tuyến</option></select></div>
+            <div class="col-6"><label class="form-label" for="sKhoa">Khóa</label><input id="sKhoa" name="cohort" class="form-control"></div>
+            <div class="col-12 d-none" id="sRelease"><div class="form-check"><input class="form-check-input" type="checkbox" name="release" value="yes" id="sReleaseCk"><label class="form-check-label small" for="sReleaseCk">Sinh viên đang có nhóm: đồng ý <b>hủy chỗ cũ</b> khi chuyển hình thức học (sinh viên chọn lại nhóm mới).</label></div></div>
+            <div class="col-6"><label class="form-label" for="sHp">Học phí</label><input id="sHp" name="tuition" class="form-control"></div>
+            <div class="col-6"><label class="form-label" for="sBl">Bảo lưu</label><input id="sBl" name="deferral" class="form-control"></div>
+            {% else %}
+            <div class="col-4"><label class="form-label" for="sPhai">Phái</label><input id="sPhai" name="gender" class="form-control"></div>
+            <div class="col-4"><label class="form-label" for="sHl">HL</label><input id="sHl" name="hl" class="form-control"></div>
+            {% endif %}
+            <div class="col-6"><label class="form-label" for="sLop">Mã lớp</label><input id="sLop" name="administrative_class" class="form-control"></div>
+            <div class="col-6"><label class="form-label" for="sGc">Ghi chú</label><input id="sGc" name="note" class="form-control"></div>
+            <p class="small text-muted mb-0">MSSV phải đúng tên đăng nhập của sinh viên trên Cổng thì sinh viên mới thấy đợt này.</p>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-primary">Lưu</button></div>
+    </form></div>
+</div>
+
+<div class="modal fade" id="themSvModal" tabindex="-1" aria-labelledby="themSvTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" action="{% url 'dk_sv_them' c.id %}" class="modal-content">{% csrf_token %}
+        <div class="modal-header"><h5 class="modal-title" id="themSvTitle">Thêm sinh viên thủ công</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body row g-2">
+            <div class="col-6"><label class="form-label" for="tMa">MSSV</label><input id="tMa" name="student_code" class="form-control" inputmode="numeric" required pattern="[0-9 ]{8,20}"></div>
+            {% if mode_based %}
+            <div class="col-6"><label class="form-label" for="tSdt">SĐT</label><input id="tSdt" name="phone" type="tel" class="form-control"></div>
+            {% else %}
+            <div class="col-6"><label class="form-label" for="tNs">Ngày sinh</label><input id="tNs" name="date_of_birth" type="date" class="form-control" required></div>
+            {% endif %}
+            <div class="col-12"><label class="form-label" for="tTen">Họ và tên</label><input id="tTen" name="full_name" class="form-control" required></div>
+            {% if mode_based %}
+            <div class="col-6"><label class="form-label" for="tHt">Hình thức học</label><select id="tHt" name="learning_mode" class="form-select" required><option value="">Chọn hình thức</option>{% if nhom_theo_mode.OFFLINE %}<option value="OFFLINE">Trực tiếp</option>{% endif %}{% if nhom_theo_mode.ONLINE %}<option value="ONLINE">Trực tuyến</option>{% endif %}</select></div>
+            <div class="col-6"><label class="form-label" for="tKhoa">Khóa</label><input id="tKhoa" name="cohort" class="form-control"></div>
+            {% else %}
+            <div class="col-6"><label class="form-label" for="tNhom">Nhóm học</label><select id="tNhom" name="group_id" class="form-select" required><option value="">Chọn nhóm</option>{% for g in groups %}{% if g.active %}<option value="{{ g.id }}">Nhóm {{ g.group_code }} · {{ g.registered }}/{{ g.capacity }}</option>{% endif %}{% endfor %}</select></div>
+            {% endif %}
+            <div class="col-6"><label class="form-label" for="tLop">Mã lớp hành chính</label><input id="tLop" name="administrative_class" class="form-control"></div>
+            <div class="col-12"><label class="form-label" for="tGc">Ghi chú</label><input id="tGc" name="note" class="form-control"></div>
+            <p class="small text-muted mb-0">{% if mode_based %}Hồ sơ mới chưa giữ chỗ: sinh viên tự chọn nhóm còn chỗ đúng hình thức khi đợt mở, hoặc cán bộ xếp nhóm sau.{% else %}Đợt cũ: sinh viên được xếp ngay vào nhóm đã chọn.{% endif %} MSSV gồm 8–15 chữ số.</p>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-primary">Thêm</button></div>
+    </form></div>
+</div>
+
+{% if c.loai and not xong %}
+<div class="modal fade" id="ketThucModal" tabindex="-1" aria-labelledby="ketThucTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" action="{% url 'dk_ket_thuc' c.id %}" class="modal-content">{% csrf_token %}
+        <div class="modal-header"><h5 class="modal-title" id="ketThucTitle">Kết thúc phân lớp?</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body"><ul class="mb-0">
+            <li><b>{{ stats.registered_total }}</b> sinh viên đã có nhóm chuyển sang <b>Đã xếp lớp</b>.</li>
+            <li><b>{{ stats.unregistered_total }}</b> sinh viên chưa có nhóm chuyển sang <b>Bảo lưu học phí</b>, rời khỏi đợt và trở lại danh sách chờ xếp lớp (không phải đóng lại tiền).</li>
+            <li>Sau bước này đợt không mở lại được; nhóm và lịch học vẫn xem, xuất Excel được.</li></ul></div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-warning">Kết thúc phân lớp</button></div>
+    </form></div>
+</div>
+{% endif %}
+
+<div class="modal fade" id="xoaDotModal" tabindex="-1" aria-labelledby="xoaDotTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" action="{% url 'dk_dot_delete' c.id %}" class="modal-content">{% csrf_token %}
+        <div class="modal-header"><h5 class="modal-title" id="xoaDotTitle">Xoá đợt “{{ c.name }}”?</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body"><p class="mb-0">Toàn bộ {{ stats.student_total }} sinh viên, {{ stats.group_total }} nhóm, lịch học và {{ stats.registered_total }} kết quả đăng ký của đợt sẽ bị xoá, <b>không khôi phục được</b>. Nên xuất Excel trước khi xoá.</p></div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-danger">Xoá vĩnh viễn</button></div>
+    </form></div>
+</div>
+{{ nhom_json|json_script:"dkNhom" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    // Tab theo hash (#nhom, #tuan, #sinh-vien)
+    var tabs = document.querySelectorAll('[data-dk-tab]');
+    function mo(ten, ghi) {
+        tabs.forEach(function (t) {
+            var on = t.getAttribute('data-dk-tab') === ten;
+            t.setAttribute('aria-selected', on ? 'true' : 'false');
+            document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+        });
+        if (ghi) history.replaceState(null, '', location.pathname + location.search + '#' + ten);
+    }
+    tabs.forEach(function (t) { t.addEventListener('click', function () { mo(t.getAttribute('data-dk-tab'), true); }); });
+    var h = location.hash.slice(1);
+    mo(['nhom', 'tuan', 'sinh-vien'].indexOf(h) >= 0 ? h : 'nhom', false);
+
+    // Ô chọn nhóm trong danh sách sinh viên: chỉ nhóm hoạt động cùng hình thức; nhóm đầy bị khoá
+    var nhom = JSON.parse(JSON.parse(document.getElementById('dkNhom').textContent) || '{}');
+    var modeBased = {{ mode_based|yesno:"true,false" }};
+    document.querySelectorAll('select.dk-pick').forEach(function (sel) {
+        var ds = nhom[sel.getAttribute('data-mode')] || [], cur = sel.getAttribute('data-current');
+        sel.innerHTML = '<option value="">Chọn nhóm</option>';
+        ds.forEach(function (g) {
+            var o = document.createElement('option'), full = modeBased && g.registered >= g.capacity && String(g.id) !== cur;
+            o.value = g.id; o.textContent = 'Nhóm ' + g.code + ' · ' + g.registered + '/' + g.capacity + (full ? ' · đầy' : '');
+            o.disabled = full; o.selected = String(g.id) === cur;
+            sel.appendChild(o);
+        });
+    });
+
+    // Sửa sinh viên
+    document.getElementById('suaSvModal').addEventListener('show.bs.modal', function (e) {
+        var b = e.relatedTarget, f = document.getElementById('suaSvForm');
+        f.action = b.getAttribute('data-url');
+        [['sMa', 'ma'], ['sTen', 'ten'], ['sNs', 'ns'], ['sPhai', 'phai'], ['sLop', 'lop'], ['sHl', 'hl'], ['sGc', 'gc'],
+         ['sSdt', 'sdt'], ['sHt', 'ht'], ['sKhoa', 'khoa'], ['sHp', 'hp'], ['sBl', 'bl']].forEach(function (p) {
+            var el = document.getElementById(p[0]);
+            if (el) el.value = b.getAttribute('data-' + p[1]) || '';
+        });
+        var ht = document.getElementById('sHt'), rel = document.getElementById('sRelease');
+        if (ht && rel) {
+            var goc = ht.value, coNhom = b.getAttribute('data-conhom') === '1';
+            document.getElementById('sReleaseCk').checked = false;
+            rel.classList.add('d-none');
+            ht.onchange = function () { rel.classList.toggle('d-none', !(coNhom && ht.value !== goc)); };
+        }
+    });
+
+    // ---------------------------------------------------------- Sửa nhóm và lịch (V15)
+    var modalEl = document.getElementById('editorModal'), form = document.getElementById('editorForm');
+    var body = document.getElementById('edLessons'), loi = document.getElementById('edLoi');
+    var csrf = form.querySelector('[name=csrfmiddlewaretoken]').value;
+    var url = '', version = '', moi = false, daDangKy = 0;
+    var modal = window.bootstrap ? new bootstrap.Modal(modalEl) : null;
+    function o(name) { return form.querySelector('[name=' + name + ']'); }
+    function hangBuoi(l) {
+        l = l || {};
+        var tr = document.createElement('tr'), thu = '';
+        for (var d = 2; d <= 8; d++) thu += '<option value="' + d + '"' + (String(l.day_of_week) === String(d) ? ' selected' : '') + '>' + (d === 8 ? 'CN' : 'Thứ ' + d) + '</option>';
+        tr.innerHTML = '<td><select class="form-select form-select-sm" data-k="day_of_week" aria-label="Thứ">' + thu + '</select></td>' +
+            '<td><input type="number" min="1" max="13" class="form-control form-control-sm" data-k="start_period" aria-label="Tiết đầu"></td>' +
+            '<td><input type="number" min="1" max="13" class="form-control form-control-sm" data-k="number_of_periods" aria-label="Số tiết"></td>' +
+            '<td><input class="form-control form-control-sm" maxlength="60" data-k="time_label" aria-label="Khung giờ" placeholder="vd 7h00-9h30"></td>' +
+            '<td><input class="form-control form-control-sm" maxlength="100" data-k="room" aria-label="Phòng"></td>' +
+            '<td><input type="date" class="form-control form-control-sm" data-k="start_date" aria-label="Ngày bắt đầu"></td>' +
+            '<td><input type="date" class="form-control form-control-sm" data-k="end_date" aria-label="Ngày kết thúc"></td>' +
+            '<td><button type="button" class="btn btn-outline-danger btn-sm" aria-label="Xóa buổi">Xóa buổi</button></td>';
+        ['start_period', 'number_of_periods', 'time_label', 'room', 'start_date', 'end_date'].forEach(function (k) {
+            tr.querySelector('[data-k=' + k + ']').value = l[k] == null ? '' : l[k];
+        });
+        tr.querySelector('button').onclick = function () { tr.remove(); };
+        body.appendChild(tr);
+    }
+    function docBuoi() {
+        return Array.prototype.map.call(body.querySelectorAll('tr'), function (tr) {
+            var r = {};
+            tr.querySelectorAll('[data-k]').forEach(function (el) {
+                var k = el.getAttribute('data-k'), v = el.value;
+                r[k] = ['day_of_week', 'start_period', 'number_of_periods'].indexOf(k) >= 0 ? (v === '' ? null : parseInt(v, 10)) : v;
+            });
+            return r;
+        });
+    }
+    function baoLoi(t) { loi.textContent = t; loi.classList.toggle('d-none', !t); if (t) loi.scrollIntoView({block: 'nearest'}); }
+    function moEditor(u, laMoi) {
+        url = u; moi = laMoi; version = ''; daDangKy = 0; baoLoi(''); body.innerHTML = ''; form.reset();
+        document.getElementById('edDelete').hidden = laMoi; document.getElementById('edCopy').hidden = laMoi;
+        document.getElementById('editorTitle').textContent = laMoi ? 'Thêm nhóm' : 'Sửa nhóm và lịch';
+        document.getElementById('edInfo').textContent = laMoi ? 'Nhóm mới. Chọn Dự phòng nếu chưa có lịch.' : 'Đang tải…';
+        if (laMoi) { o('active').value = '0'; o('capacity').value = 40; modal && modal.show(); return; }
+        fetch(u, {credentials: 'same-origin'}).then(function (r) { return r.json().then(function (d) { return [r, d]; }); }).then(function (x) {
+            var r = x[0], d = x[1];
+            if (!r.ok) { baoLoi(d.detail || 'Không tải được nhóm.'); return; }
+            ['group_code', 'subject_name', 'subject_code', 'capacity', 'active', 'learning_mode'].forEach(function (k) { if (o(k)) o(k).value = d[k] == null ? '' : d[k]; });
+            version = d.version; daDangKy = d.registered;
+            (d.lessons || []).forEach(hangBuoi);
+            document.getElementById('edInfo').textContent = 'Đang có ' + d.registered + ' sinh viên. ' + (d.registered ? 'Không thể đổi hình thức, chuyển sang dự phòng, xóa nhóm hoặc giảm sĩ số xuống dưới số đã đăng ký.' : '');
+            document.getElementById('edDelete').disabled = d.registered > 0;
+        }).catch(function () { baoLoi('Không kết nối được máy chủ.'); });
+        modal && modal.show();
+    }
+    document.querySelectorAll('[data-editor]').forEach(function (b) {
+        b.addEventListener('click', function () { moEditor(b.getAttribute('data-editor'), b.getAttribute('data-new') === '1'); });
+    });
+    document.getElementById('edAdd').onclick = function () {
+        var ds = docBuoi(), cuoi = ds[ds.length - 1];
+        if (cuoi) { cuoi = Object.assign({}, cuoi); cuoi.day_of_week = cuoi.day_of_week >= 8 ? 2 : (cuoi.day_of_week || 1) + 1; }
+        hangBuoi(cuoi || {number_of_periods: 3});
+    };
+    function gui(action, them) {
+        var fd = new FormData();
+        fd.append('csrfmiddlewaretoken', csrf); fd.append('action', action); fd.append('version', version);
+        ['group_code', 'subject_name', 'subject_code', 'capacity', 'active', 'learning_mode'].forEach(function (k) { if (o(k)) fd.append(k, o(k).value); });
+        fd.append('lessons', JSON.stringify(docBuoi()));
+        Object.keys(them || {}).forEach(function (k) { fd.append(k, them[k]); });
+        baoLoi('');
+        return fetch(url, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-CSRFToken': csrf}})
+            .then(function (r) { return r.json().then(function (d) { return [r, d]; }); })
+            .then(function (x) {
+                var r = x[0], d = x[1];
+                if (r.ok) { location.hash = 'nhom'; location.reload(); return; }
+                if (r.status === 409 && d.confirm_schedule && !(them || {}).confirm_schedule) {
+                    if (confirm(d.detail)) return gui(action, Object.assign({}, them, {confirm_schedule: 'yes'}));
+                    return;
+                }
+                baoLoi(d.detail || 'Không lưu được.');
+            }).catch(function () { baoLoi('Không kết nối được máy chủ.'); });
+    }
+    form.addEventListener('submit', function (e) { e.preventDefault(); gui(moi ? 'create' : 'edit'); });
+    document.getElementById('edCopy').onclick = function () {
+        baoLoi('');
+        var ma = prompt('Mã nhóm mới (khác mã hiện tại):', '');
+        if (!ma) return;
+        o('group_code').value = ma.trim();
+        gui('copy');
+    };
+    document.getElementById('edDelete').onclick = function () {
+        if (confirm('Xóa nhóm ' + o('group_code').value + ' và các buổi học của nhóm?')) gui('delete', {confirm_delete: 'yes'});
+    };
+
+    // Sĩ số: hỏi lại 5 giây / lần (thay WebSocket)
+    var live = document.getElementById('dkLive');
+    function capNhat() {
+        if (document.hidden) return;
+        fetch('{% url "dk_si_so" c.id %}', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+            if (!d || !d.groups) { live.textContent = 'Mất kết nối – đang thử lại'; return; }
+            live.textContent = 'Sĩ số cập nhật lúc ' + new Date().toLocaleTimeString('vi-VN');
+            d.groups.forEach(function (g) {
+                var card = document.querySelector('.dk-group[data-group="' + g.group_id + '"]');
+                if (card) {
+                    var el = card.querySelector('[data-dem]');
+                    if (el.textContent !== String(g.registered)) { el.textContent = g.registered; card.classList.remove('dk-flash'); void card.offsetWidth; card.classList.add('dk-flash'); }
+                    var bar = card.querySelector('.dk-bar');
+                    bar.querySelector('i').style.width = Math.min(100, g.capacity ? g.registered * 100 / g.capacity : 0) + '%';
+                    bar.classList.toggle('is-over', g.over_plan);
+                    var p = card.querySelector('[data-plan]');
+                    p.className = 'dk-plan ' + (g.over_plan ? 'is-over' : (g.remaining === 0 ? 'is-full' : 'is-ok'));
+                    p.textContent = g.over_plan ? 'Vượt kế hoạch +' + g.over : (g.remaining === 0 ? (modeBased ? 'Đã đầy' : 'Đủ kế hoạch') : 'Còn ' + g.remaining + ' chỗ');
+                }
+                document.querySelectorAll('[data-live-group="' + g.group_id + '"] [data-dem]').forEach(function (x) { x.textContent = g.registered; });
+                document.querySelectorAll('[data-modal-dem="' + g.group_id + '"]').forEach(function (x) { x.textContent = g.registered; });
+            });
+            document.getElementById('stDk').textContent = d.registered_total;
+            document.getElementById('stChua').textContent = d.unregistered_total;
+            document.getElementById('stSv').textContent = d.student_total;
+        }).catch(function () { live.textContent = 'Mất kết nối – đang thử lại'; });
+    }
+    setInterval(capNhat, 5000);
+})();
+</script>
+{% endblock %}

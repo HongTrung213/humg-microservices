@@ -1,0 +1,38 @@
+{% extends "admin/base.html" %}
+{% block title %}Nhật ký hệ thống{% endblock %}
+{% block page_title %}<i class="fas fa-clipboard-list"></i>Nhật ký hệ thống{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Nhật ký</li>{% endblock %}
+{% block content %}
+<div class="card">
+    <div class="card-header d-block">
+        <form method="get" class="cdr-filter">
+            <input name="user" value="{{ loc.user }}" class="form-control form-control-sm" placeholder="Tài khoản" aria-label="Tài khoản">
+            <select name="hanh_dong" class="form-select form-select-sm" aria-label="Hành động"><option value="">Mọi hành động</option>{% for h in hanh_dongs %}<option {% if loc.hanh_dong == h %}selected{% endif %}>{{ h }}</option>{% endfor %}</select>
+            <input type="date" name="tu_ngay" value="{{ loc.tu_ngay }}" class="form-control form-control-sm" aria-label="Từ ngày">
+            <input type="date" name="den_ngay" value="{{ loc.den_ngay }}" class="form-control form-control-sm" aria-label="Đến ngày">
+            <input name="q" value="{{ loc.q }}" class="form-control form-control-sm" placeholder="Đường dẫn chứa…" aria-label="Đường dẫn">
+            <button class="btn btn-primary btn-sm"><i class="feather-filter"></i> Lọc</button>
+        </form>
+    </div>
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 align-middle">
+            <thead><tr><th>Thời gian</th><th>Tài khoản</th><th>Vai trò</th><th>Hành động</th><th>Chức năng</th><th>Đường dẫn</th><th>Kết quả</th><th>IP</th></tr></thead>
+            <tbody>
+            {% for n in page %}
+            <tr>
+                <td class="text-nowrap small">{{ n.thoi_gian|date:"d/m/Y H:i:s" }}</td><td>{{ n.username|default:"—" }}</td><td class="small">{{ n.vai_tro }}</td>
+                <td><span class="badge-status badge-{% if n.hanh_dong == 'delete' or n.hanh_dong == 'denied' or n.hanh_dong == 'login_failed' %}danger{% elif n.hanh_dong == 'login' or n.hanh_dong == 'logout' %}info{% elif n.hanh_dong == 'export' %}primary{% else %}secondary{% endif %}">{{ n.hanh_dong }}</span></td>
+                <td class="small">{{ n.doi_tuong }}</td>
+                <td class="small text-truncate" style="max-width:320px" title="{{ n.chi_tiet }}">{{ n.phuong_thuc }} {{ n.duong_dan }}</td>
+                <td class="small">{{ n.ma_trang_thai|default:"" }}</td><td class="small">{{ n.ip|default:"" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8"><div class="empty-state"><i class="feather-clipboard"></i><strong>Chưa có nhật ký</strong></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include "admin/reports/_phan_trang.html" %}
+    </div>
+</div>
+{% endblock %}

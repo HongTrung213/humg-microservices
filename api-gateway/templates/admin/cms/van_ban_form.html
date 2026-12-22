@@ -1,0 +1,81 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{% block title %}{% if instance.id %}Sửa{% else %}Thêm{% endif %} văn bản{% endblock %}
+{% block page_title %}<i class="fa-regular fa-file-lines"></i>{% if instance.id %}Sửa văn bản{% else %}Thêm văn bản{% endif %}{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'van_ban_list' %}">Văn bản quy chế</a></li><li class="breadcrumb-item active" aria-current="page">{% if instance.id %}Sửa{% else %}Thêm{% endif %}</li>{% endblock %}
+{% block page_actions %}
+{% if instance.id %}<a href="{% url 'students:quy_che_detail' instance.slug %}" target="_blank" rel="noopener" class="btn btn-outline-info btn-sm"><i class="feather-external-link"></i> Xem trên cổng</a>{% endif %}
+<a href="{% url 'van_ban_list' %}" class="btn btn-outline-secondary btn-sm"><i class="feather-arrow-left"></i> Danh sách</a>
+{% endblock %}
+{% block extra_css %}<style>.cke_notification_warning{display:none!important}.cke_chrome{border:1px solid var(--humg-border)!important;border-radius:10px!important;overflow:hidden}</style>{% endblock %}
+
+{% block content %}
+<form method="post" enctype="multipart/form-data" id="vbForm" novalidate>
+    {% csrf_token %}
+    <div class="row g-3">
+        <div class="col-xl-8">
+            <div class="card"><div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="tieuDe">Tiêu đề văn bản <span class="text-danger">*</span></label>
+                    <input type="text" id="tieuDe" name="tieu_de" class="form-control form-control-lg" required maxlength="200" value="{{ instance.tieu_de|default:'' }}"
+                           placeholder="vd Quy định chuẩn đầu ra ngoại ngữ, tin học đối với sinh viên đại học chính quy">
+                </div>
+                <label class="form-label fw-semibold" for="id_noi_dung">Nội dung / trích yếu</label>
+                <textarea name="noi_dung" id="id_noi_dung" rows="14" class="form-control">{{ instance.noi_dung|default:'' }}</textarea>
+                <div class="form-text">Có thể chỉ ghi trích yếu và đính kèm toàn văn dạng PDF – nội dung PDF sẽ hiển thị ngay trên trang văn bản.</div>
+            </div></div>
+            {% include "admin/cms/_tep_dinh_kem.html" with ds_tep=instance.tep_dinh_kem %}
+        </div>
+        <div class="col-xl-4">
+            <div class="card cms-side-sticky">
+                <div class="card-header"><h2 class="card-title mb-0">Thông tin văn bản</h2></div>
+                <div class="card-body">
+                    <label class="form-label" for="loai">Loại</label>
+                    <select id="loai" name="loai" class="form-select mb-3">{% for code, label in loai_choices %}<option value="{{ code }}" {% if instance.loai == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+                    <label class="form-label" for="soHieu">Số hiệu</label>
+                    <input type="text" id="soHieu" name="so_hieu" class="form-control mb-3" maxlength="100" value="{{ instance.so_hieu|default:'' }}" placeholder="vd 1763/QĐ-MĐC">
+                    <label class="form-label" for="ngayBH">Ngày ban hành</label>
+                    <input type="date" id="ngayBH" name="ngay_ban_hanh" class="form-control mb-3" value="{{ instance.ngay_ban_hanh|date:'Y-m-d' }}">
+                    <label class="form-label" for="slug">Đường dẫn (slug)</label>
+                    <div class="input-group mb-3"><span class="input-group-text small">/quy-che/</span><input type="text" id="slug" name="slug" class="form-control" value="{{ instance.slug|default:'' }}" placeholder="tự tạo từ tiêu đề"></div>
+                    <label class="form-label" for="thuTu">Thứ tự</label>
+                    <input type="number" id="thuTu" name="thu_tu" class="form-control mb-3" value="{{ instance.thu_tu|default:0 }}">
+                    <label class="form-label" for="tenNguoiDang">Người / đơn vị đăng</label>
+                    <input type="text" id="tenNguoiDang" name="ten_nguoi_dang" class="form-control mb-3" value="{{ instance.ten_nguoi_dang|default:ten_mac_dinh }}">
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" name="is_active" id="chkActive" {% if instance.is_active or not instance %}checked{% endif %}>
+                        <label class="form-check-label fw-semibold" for="chkActive">Công khai trên cổng thông tin</label>
+                    </div>
+                    {% if instance.id %}<p class="small text-muted mb-3"><i class="fa-regular fa-eye"></i> {{ instance.luot_xem|default:0 }} lượt xem · cập nhật {{ instance.updated_at|date:"d/m/Y H:i" }}</p>{% endif %}
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Lưu</button>
+                        <button type="submit" name="_tiep_tuc" value="1" class="btn btn-outline-primary">Lưu và tiếp tục sửa</button>
+                    </div>
+                </div>
+            </div>
+            {% if instance.file_url %}
+            <div class="card">
+                <div class="card-header"><h2 class="card-title mb-0">Tệp kiểu cũ (1 tệp)</h2></div>
+                <div class="card-body">
+                    <p class="mb-2"><i class="fa-solid {{ instance.file_ten|bieu_tuong_tep }}"></i> <a href="{% url 'van_ban_file_admin' instance.id %}" target="_blank" rel="noopener">{{ instance.file_ten }}</a></p>
+                    <div class="form-check"><input class="form-check-input" type="checkbox" name="xoa_file" id="xoaFile"><label class="form-check-label small" for="xoaFile">Xoá tệp này</label></div>
+                    <div class="form-text">Văn bản mới nên dùng mục “Tệp đính kèm” (nhiều tệp, có xem PDF trực tiếp).</div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</form>
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.ckeditor.com/4.22.1/full-all/ckeditor.js"></script>
+<script src="{% static 'html/assets/js/cms-admin.js' %}"></script>
+<script>
+(function () {
+    var csrf = HumgCMS.csrfToken(document.getElementById('vbForm'));
+    var editor = HumgCMS.initEditor('id_noi_dung', '{% url "cms_anh_tai_len" %}', csrf, 380);
+    HumgCMS.initTep(csrf);
+    HumgCMS.initForm('vbForm', editor, 'tieuDe');
+})();
+</script>
+{% endblock %}

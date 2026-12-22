@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
 {% load static avatar_filters %}
 
-{% block title %}Danh sách sinh viên - HUMG Admin{% endblock %}
+{% block title %}Danh sách sinh viên{% endblock %}
 
 {% block page_title %}
     <i class="fas fa-users me-2" style="color: #2b6cb0;"></i>Danh sách sinh viên
@@ -42,10 +42,12 @@
                         </select>
                     </div>
                     <div class="col-md-3">
-                        <select class="form-select form-select-sm" id="filterStatus">
+                        <select class="form-select form-select-sm" id="filterStatus" aria-label="Lọc theo chuẩn đầu ra">
                             <option value="">Tất cả trạng thái</option>
-                            <option value="dat">Đạt CĐR</option>
-                            <option value="chua_dat">Chưa đạt</option>
+                            <option value="nn:1">Đạt CĐR Ngoại ngữ</option>
+                            <option value="nn:0">Chưa đạt CĐR Ngoại ngữ</option>
+                            <option value="th:1">Đạt CĐR Tin học</option>
+                            <option value="th:0">Chưa đạt CĐR Tin học</option>
                         </select>
                     </div>
                     <div class="col-md-3">
@@ -64,13 +66,14 @@
                                 <th>Email</th>
                                 <th>Khoa</th>
                                 <th>Ngành</th>
-                                <th>Trạng thái</th>
+                                <th>CĐR Ngoại ngữ</th>
+                                <th>CĐR Tin học</th>
                                 <th class="text-center">Hành động</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for student in students %}
-                            <tr>
+                            <tr data-nn="{% if student.dat_nn %}1{% else %}0{% endif %}" data-th="{% if student.dat_th %}1{% else %}0{% endif %}">
                                 <td><strong>{{ student.ma_sv }}</strong></td>
                                 <td>
                                     <div class="d-flex align-items-center">
@@ -83,13 +86,8 @@
                                 <td>{{ student.email_truong }}</td>
                                 <td>{{ student.khoa_info.ten_khoa|default:"-" }}</td>
                                 <td>{{ student.nganh_info.ten_nganh|default:"-" }}</td>
-                                <td>
-                                    <span class="badge-status 
-                                        {% if student.dat_chuan_dau_ra %}badge-success
-                                        {% else %}badge-danger{% endif %}">
-                                        {% if student.dat_chuan_dau_ra %}Đạt CĐR{% else %}Chưa đạt{% endif %}
-                                    </span>
-                                </td>
+                                <td><span class="badge-status {% if student.dat_nn %}badge-success{% else %}badge-danger{% endif %}">{{ student.cdr_nn|default:"Chưa có dữ liệu" }}</span></td>
+                                <td><span class="badge-status {% if student.dat_th %}badge-success{% else %}badge-danger{% endif %}">{{ student.cdr_th|default:"Chưa có dữ liệu" }}</span></td>
                                 <td class="text-center">
                                     <a href="{% url 'student_detail' student.id %}" class="btn btn-info btn-sm" title="Xem chi tiết">
                                         <i class="feather-eye"></i>
@@ -104,7 +102,7 @@
                             </tr>
                             {% empty %}
                             <tr>
-                                <td colspan="7" class="text-center py-4">
+                                <td colspan="8" class="text-center py-4">
                                     <i class="feather-users" style="font-size: 48px; color: #ccc; display: block;"></i>
                                     <p class="text-muted mt-2">Chưa có sinh viên nào</p>
                                 </td>
@@ -161,13 +159,10 @@
         rows.forEach(function(row) {
             var text = row.textContent.toLowerCase();
             var rowKhoa = row.querySelector('td:nth-child(4)').textContent.trim();
-            var rowStatus = row.querySelector('td:nth-child(6) .badge-status').textContent.trim();
-
             var matchSearch = text.includes(search);
             var matchKhoa = khoa === '' || rowKhoa === khoa;
-            var matchStatus = status === '' || 
-                (status === 'dat' && rowStatus.includes('Đạt')) ||
-                (status === 'chua_dat' && rowStatus.includes('Chưa'));
+            var parts = status.split(':');
+            var matchStatus = status === '' || row.getAttribute('data-' + parts[0]) === parts[1];
 
             row.style.display = (matchSearch && matchKhoa && matchStatus) ? '' : 'none';
         });

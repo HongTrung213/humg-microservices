@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
 {% load static %}
 
-{% block title %}Danh sách đợt thi - HUMG Admin{% endblock %}
+{% block title %}Danh sách đợt thi{% endblock %}
 
 {% block page_title %}<i class="fas fa-calendar-days"></i>Quản lý đợt thi{% endblock %}
 
@@ -102,9 +102,9 @@
                             <label class="dot-mon-item">
                                 <input type="radio" name="loai" value="{{ code }}" {% if forloop.first %}checked{% endif %} required>
                                 <span>
-                                    <i class="fa-solid {% if code == 'CDR_TH' %}fa-laptop-code{% elif code == 'CDR_NN' %}fa-language{% else %}fa-user-graduate{% endif %}"></i>
+                                    <i class="fa-solid {% if code == 'CDR_TH' %}fa-laptop-code{% elif code == 'CDR_NN' %}fa-language{% elif code == 'TATC' %}fa-book-open-reader{% else %}fa-user-graduate{% endif %}"></i>
                                     <strong>{{ label }}</strong>
-                                    <small>Đạt từ {% if code == 'CDR_NN' %}90{% else %}50{% endif %} điểm</small>
+                                    <small>{% if code == 'TATC' %}Chuyên cần Đạt, từ 50 điểm{% else %}Đạt từ {% if code == 'CDR_NN' %}90{% else %}50{% endif %} điểm{% endif %}</small>
                                 </span>
                             </label>
                             {% endfor %}
@@ -149,7 +149,7 @@
                         <div class="dot-rule">
                             <i class="fas fa-circle-info"></i>
                             <div>Mã đợt và tên đợt được điền tự động theo đợt, năm học, môn thi (có thể sửa).
-                            Tạo xong, hệ thống chuyển sang trang đợt thi để <strong>import file Excel lịch thi</strong>.</div>
+                            Tạo xong, hệ thống chuyển sang trang đợt thi để <strong>import file Excel lịch thi</strong> (đợt TATC: <strong>file kết quả học</strong>).</div>
                         </div>
                     </div>
                 </div>
@@ -169,7 +169,8 @@
         var form = document.getElementById('dotThiForm');
         if (!form) { return; }
         var MA = {{ ma_loai_dot|safe }};
-        var TEN = { CDR_TH: 'Chuẩn đầu ra Công nghệ thông tin', CDR_NN: 'Chuẩn đầu ra Ngoại ngữ', TDNN: 'Trình độ ngoại ngữ' };
+        var TEN = { CDR_TH: 'Chuẩn đầu ra Công nghệ thông tin', CDR_NN: 'Chuẩn đầu ra Ngoại ngữ', TDNN: 'Trình độ ngoại ngữ',
+                    TATC: 'Kết quả học Tiếng Anh tăng cường (TATC)' };
         var ma = form.querySelector('#ma_dot'), ten = form.querySelector('#ten_dot');
         var maSua = false, tenSua = false;
         ma.addEventListener('input', function () { maSua = ma.value.trim() !== ''; });
@@ -179,7 +180,10 @@
             var soSel = form.querySelector('#so_dot'), so = soSel.value;
             var roman = soSel.options[soSel.selectedIndex].getAttribute('data-roman');
             var nh = form.querySelector('#nam_hoc').value;
-            var thu = form.querySelector('#thi_thu').value === '1';
+            var thiThu = form.querySelector('#thi_thu');
+            if (loai === 'TATC') { thiThu.value = '0'; }
+            thiThu.disabled = loai === 'TATC';            // TATC là kết quả học, không có thi thử
+            var thu = thiThu.value === '1';
             if (!maSua) { ma.value = [MA[loai], thu ? 'TT' : '', 'D' + so, nh.slice(2, 4) + nh.slice(7, 9)].filter(Boolean).join('-'); }
             if (!tenSua) { ten.value = 'Đợt ' + roman + ' năm học ' + nh + ' – ' + TEN[loai] + (thu ? ' (thi thử)' : ''); }
         }
@@ -209,7 +213,8 @@
     .dot-steps small { color: var(--humg-muted); font-size: 12.5px; }
     .dot-filter { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
     .dot-filter .form-select { min-width: 150px; width: auto; }
-    .dot-mon { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .dot-mon { display: grid; gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    @media (max-width: 991.98px) { .dot-mon { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .dot-mon-item { cursor: pointer; margin: 0; }
     .dot-mon-item input { position: absolute; opacity: 0; pointer-events: none; }
     .dot-mon-item span { border: 2px solid var(--humg-border); border-radius: 14px; display: flex; flex-direction: column; gap: 2px; height: 100%; padding: 12px 14px; transition: border-color .15s, background .15s; }

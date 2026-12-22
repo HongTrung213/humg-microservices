@@ -1,7 +1,8 @@
 {% extends "admin/base.html" %}
+{% load l10n %}
 {% load static %}
 
-{% block title %}Bảng điều khiển - HUMG Admin{% endblock %}
+{% block title %}Bảng điều khiển{% endblock %}
 {% block body_class %}admin-dashboard-page{% endblock %}
 
 {# Dashboard dùng hero riêng (bố cục theo humg.edu.vn) thay cho tiêu đề mặc định #}
@@ -258,6 +259,12 @@
     .hd-khoa-row span:last-child { color: var(--hd-blue); white-space: nowrap; }
     .hd-khoa .progress { background: #eaf0f8 !important; height: 8px !important; }
     .hd-khoa .progress > .progress-bar { background: linear-gradient(90deg, var(--hd-blue), var(--hd-navy)) !important; }
+    .hd-khoa .progress.is-th > .progress-bar { background: linear-gradient(90deg, #f59e0b, #d97706) !important; }
+    .hd-ring.is-th { background: conic-gradient(#d97706 calc(var(--p) * 1%), #eaf0f8 0) !important; }
+    .hd-khoa-legend { align-items: center; color: #64748b; display: flex; font-size: 12.5px; gap: 6px; margin-bottom: 10px; }
+    .hd-khoa-legend span { border-radius: 3px; display: inline-block; height: 8px; margin-left: 6px; width: 16px; }
+    .hd-khoa-legend .is-nn { background: var(--hd-navy); margin-left: 0; }
+    .hd-khoa-legend .is-th { background: #d97706; }
     .hd-ring {
         align-items: center;
         background: conic-gradient(var(--hd-blue) calc(var(--p) * 1%), #eaf0f8 0);
@@ -341,7 +348,7 @@
 
 <!-- ===== 1. HERO ===== -->
 <section class="hd-hero">
-    <div class="hd-kicker">Trung tâm Ngoại ngữ – Tin học · HUMG</div>
+    <div class="hd-kicker">{{ ten_trung_tam }}</div>
     <h1>Xin chào, {{ request.user.get_full_name|default:request.user.username }}</h1>
     <p>Tổng quan đào tạo, thi chuẩn đầu ra và đăng ký lớp — cập nhật lúc {% now "H:i, d/m/Y" %}</p>
     <div class="hd-chips">
@@ -350,7 +357,8 @@
         {% endfor %}
         <span class="hd-chip">{{ so_dot_sap_toi }} đợt thi sắp tới</span>
         <span class="hd-chip">{{ pending_registrations }} đơn chờ duyệt</span>
-        <span class="hd-chip">Tỷ lệ đạt CĐR: {{ ti_le_dat_chung }}%</span>
+        <span class="hd-chip">CĐR Ngoại ngữ: {{ ti_le.nn }}% đạt</span>
+        <span class="hd-chip">CĐR Tin học: {{ ti_le.th }}% đạt</span>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a href="{% url 'dot_thi_list' %}" class="btn hd-btn-light"><i class="fas fa-calendar-days me-1"></i> Quản lý đợt thi</a>
@@ -398,6 +406,15 @@
     </div>
 </div>
 
+{% if canh_bao_bd and la_quan_tri %}
+<div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mb-4" role="status">
+    <i class="fa-solid fa-bell"></i>
+    <div class="flex-grow-1"><b>Đủ sĩ số mở lớp bồi dưỡng:</b>
+        {% for x in canh_bao_bd %}{{ x.loai_label }} – {% for h in x.du_ds %}{{ h.label|lower }} {{ h.tong }}/{{ x.si_so_toi_thieu }} sinh viên ({{ h.da_doi_soat }} đã đối soát){% if not forloop.last %}, {% endif %}{% endfor %}{% if not forloop.last %}; {% endif %}{% endfor %}.</div>
+    {% for x in canh_bao_bd %}<a class="btn btn-sm btn-warning" href="{% url 'bd_dang_ky' %}?loai={{ x.loai }}">Xem {{ x.loai_label }}</a>{% endfor %}
+</div>
+{% endif %}
+
 <!-- ===== 3. CẢNH BÁO + ĐỢT THI ===== -->
 <div class="row g-4 mb-4">
     <div class="col-lg-7">
@@ -405,27 +422,50 @@
             <div class="hd-panel-head">
                 <div class="hd-panel-title">
                     <span class="hd-panel-ic is-red"><i class="fas fa-triangle-exclamation"></i></span>
-                    <h2>Sinh viên chưa đạt CĐR <span class="badge bg-danger rounded-pill align-middle ms-1" style="font-size:12px">{{ so_luong_canh_bao|default:"0" }}</span></h2>
+                    <h2>Sinh viên chưa đạt chuẩn đầu ra</h2>
                 </div>
-                <a class="hd-more" href="{% url 'danh_sach_canh_bao' %}">Xem tất cả<i class="fas fa-arrow-right"></i></a>
             </div>
-            {% for sv in top_canh_bao|slice:":7" %}
-            <div class="hd-list-item">
-                <span class="hd-avatar">{{ sv.ho_ten|slice:":1" }}</span>
-                <div class="hd-list-main">
-                    <strong>{{ sv.ho_ten }} <span class="text-muted fw-normal small">· {{ sv.ma_sv }}</span></strong>
-                    <small>{{ sv.khoa }}</small>
+            <div class="hd-tabs" role="tablist">
+                <button type="button" class="active" data-hd-tab="chua-nn" role="tab" aria-selected="true">CĐR Ngoại ngữ <span class="count">{{ chua_dat.nn.so }}</span></button>
+                <button type="button" data-hd-tab="chua-th" role="tab" aria-selected="false">CĐR Tin học <span class="count">{{ chua_dat.th.so }}</span></button>
+            </div>
+            <div data-hd-pane="chua-nn" class="d-flex flex-column flex-grow-1">
+                {% for sv in chua_dat.nn.ds %}
+                <div class="hd-list-item">
+                    <span class="hd-avatar">{{ sv.ho_ten|slice:":1" }}</span>
+                    <div class="hd-list-main">
+                        <strong>{{ sv.ho_ten }} <span class="text-muted fw-normal small">· {{ sv.ma_sv }}</span></strong>
+                        <small>{{ sv.khoa }}</small>
+                    </div>
+                    <span class="badge-status {% if sv.nhom == 'CHUA_THI' %}badge-warning{% else %}badge-danger{% endif %}">{{ sv.trang_thai_label }}</span>
                 </div>
-                <span class="badge-status {% if not sv.dat_ngoai_ngu and not sv.dat_tin_hoc %}badge-danger{% else %}badge-warning{% endif %}">
-                    {% if not sv.dat_ngoai_ngu and not sv.dat_tin_hoc %}Chưa đạt cả 2{% elif not sv.dat_ngoai_ngu %}Chưa đạt NN{% else %}Chưa đạt Tin{% endif %}
-                </span>
+                {% empty %}
+                <div class="hd-empty"><i class="fas fa-circle-check"></i>Mọi sinh viên đã đạt CĐR Ngoại ngữ</div>
+                {% endfor %}
+                <div class="d-flex flex-wrap gap-2 mt-auto pt-3">
+                    <a href="{% url 'phan_loai_sinh_vien' %}?mon=nn" class="btn btn-sm btn-outline-primary"><i class="fas fa-list"></i> Xem tất cả</a>
+                    <a href="{% url 'gui_canh_bao' %}?mon=nn" class="btn btn-sm btn-outline-primary"><i class="fas fa-paper-plane"></i> Gửi cảnh báo</a>
+                    <a href="{% url 'export_chua_dat_chuan' %}?loai=nn" class="btn btn-sm btn-outline-secondary"><i class="fas fa-download"></i> Xuất danh sách</a>
+                </div>
             </div>
-            {% empty %}
-            <div class="hd-empty"><i class="fas fa-circle-check"></i>Không có sinh viên cần cảnh báo</div>
-            {% endfor %}
-            <div class="d-flex flex-wrap gap-2 mt-auto pt-3">
-                <a href="{% url 'gui_canh_bao' %}" class="btn btn-sm btn-outline-primary"><i class="fas fa-paper-plane"></i> Gửi cảnh báo</a>
-                <a href="{% url 'export_chua_dat_chuan' %}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-download"></i> Xuất danh sách</a>
+            <div data-hd-pane="chua-th" class="d-flex flex-column flex-grow-1" hidden>
+                {% for sv in chua_dat.th.ds %}
+                <div class="hd-list-item">
+                    <span class="hd-avatar">{{ sv.ho_ten|slice:":1" }}</span>
+                    <div class="hd-list-main">
+                        <strong>{{ sv.ho_ten }} <span class="text-muted fw-normal small">· {{ sv.ma_sv }}</span></strong>
+                        <small>{{ sv.khoa }}</small>
+                    </div>
+                    <span class="badge-status {% if sv.nhom == 'CHUA_THI' %}badge-warning{% else %}badge-danger{% endif %}">{{ sv.trang_thai_label }}</span>
+                </div>
+                {% empty %}
+                <div class="hd-empty"><i class="fas fa-circle-check"></i>Mọi sinh viên đã đạt CĐR Tin học</div>
+                {% endfor %}
+                <div class="d-flex flex-wrap gap-2 mt-auto pt-3">
+                    <a href="{% url 'phan_loai_sinh_vien' %}?mon=th" class="btn btn-sm btn-outline-primary"><i class="fas fa-list"></i> Xem tất cả</a>
+                    <a href="{% url 'gui_canh_bao' %}?mon=th" class="btn btn-sm btn-outline-primary"><i class="fas fa-paper-plane"></i> Gửi cảnh báo</a>
+                    <a href="{% url 'export_chua_dat_chuan' %}?loai=th" class="btn btn-sm btn-outline-secondary"><i class="fas fa-download"></i> Xuất danh sách</a>
+                </div>
             </div>
         </section>
     </div>
@@ -483,22 +523,31 @@
             <div class="hd-panel-head">
                 <div class="hd-panel-title">
                     <span class="hd-panel-ic"><i class="fas fa-chart-column"></i></span>
-                    <h2>Tỷ lệ đạt CĐR theo khoa</h2>
+                    <h2>Tỷ lệ đạt chuẩn đầu ra theo khoa</h2>
                 </div>
                 <a class="hd-more" href="{% url 'report_dashboard' %}">Báo cáo<i class="fas fa-arrow-right"></i></a>
             </div>
-            <div class="d-flex align-items-center gap-3 mb-3 p-3 rounded-4" style="background: var(--hd-sky-2);">
-                <div class="hd-ring" style="--p: {{ ti_le_dat_chung }};"><span>{{ ti_le_dat_chung }}%</span></div>
-                <div>
-                    <div class="fw-bold" style="color: var(--hd-navy);">Toàn trường</div>
-                    <div class="small text-muted">{{ tong_dat_cdr }} sinh viên đã đạt cả 2 chuẩn · {{ tong_khoa }} khoa</div>
-                </div>
+            <div class="row g-2 mb-3">
+                <div class="col-sm-6"><div class="d-flex align-items-center gap-3 p-3 rounded-4 h-100" style="background: var(--hd-sky-2);">
+                    <div class="hd-ring" style="--p: {{ ti_le.nn|unlocalize }};"><span>{{ ti_le.nn }}%</span></div>
+                    <div><div class="fw-bold" style="color: var(--hd-navy);">CĐR Ngoại ngữ</div>
+                        <div class="small text-muted">{{ so_dat.nn }}/{{ total_students }} sinh viên đạt</div></div>
+                </div></div>
+                <div class="col-sm-6"><div class="d-flex align-items-center gap-3 p-3 rounded-4 h-100" style="background: var(--hd-sky-2);">
+                    <div class="hd-ring is-th" style="--p: {{ ti_le.th|unlocalize }};"><span>{{ ti_le.th }}%</span></div>
+                    <div><div class="fw-bold" style="color: var(--hd-navy);">CĐR Tin học</div>
+                        <div class="small text-muted">{{ so_dat.th }}/{{ total_students }} sinh viên đạt</div></div>
+                </div></div>
             </div>
+            <div class="hd-khoa-legend"><span class="is-nn"></span>Ngoại ngữ <span class="is-th"></span>Tin học</div>
             {% for item in thong_ke_khoa %}
             <div class="hd-khoa">
-                <div class="hd-khoa-row"><span>{{ item.ten_khoa }}</span><span>{{ item.ti_le_dat_cdr|default:0 }}% · {{ item.dat_chuan_dau_ra|default:0 }}/{{ item.tong_sv|default:0 }}</span></div>
-                <div class="progress" role="progressbar" aria-label="Tỷ lệ đạt CĐR {{ item.ten_khoa }}" aria-valuenow="{{ item.ti_le_dat_cdr|default:0 }}" aria-valuemin="0" aria-valuemax="100">
-                    <div class="progress-bar" style="width: {{ item.ti_le_dat_cdr|default:0 }}%"></div>
+                <div class="hd-khoa-row"><span>{{ item.ten_khoa }}</span><span>NN {{ item.ti_le_nn|default:0 }}% · Tin {{ item.ti_le_th|default:0 }}% <span class="text-muted fw-normal">/ {{ item.tong_sv|default:0 }} SV</span></span></div>
+                <div class="progress mb-1" role="progressbar" aria-label="Tỷ lệ đạt CĐR Ngoại ngữ {{ item.ten_khoa }}" aria-valuenow="{{ item.ti_le_nn|default:0 }}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar" style="width: {{ item.ti_le_nn|default:0|unlocalize }}%"></div>
+                </div>
+                <div class="progress is-th" role="progressbar" aria-label="Tỷ lệ đạt CĐR Tin học {{ item.ten_khoa }}" aria-valuenow="{{ item.ti_le_th|default:0 }}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar" style="width: {{ item.ti_le_th|default:0|unlocalize }}%"></div>
                 </div>
             </div>
             {% empty %}
@@ -581,9 +630,9 @@
 {% block extra_js %}
 <script>
     (function () {
-        var tabs = document.querySelectorAll('[data-hd-tab]');
-        tabs.forEach(function (tab) {
+        document.querySelectorAll('[data-hd-tab]').forEach(function (tab) {
             tab.addEventListener('click', function () {
+                var tabs = tab.closest('.hd-tabs').querySelectorAll('[data-hd-tab]');   // mỗi nhóm tab riêng
                 tabs.forEach(function (t) {
                     var on = t === tab;
                     t.classList.toggle('active', on);

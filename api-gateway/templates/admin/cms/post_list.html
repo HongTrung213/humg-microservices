@@ -1,182 +1,124 @@
 {% extends "admin/base.html" %}
-{% block page_title %}<i class="fa-regular fa-newspaper"></i>Bài viết{% endblock %}
-{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Bài viết</li>{% endblock %}
 {% load static %}
-
-{% block title %}Danh sách Bài viết | HUMG CRM{% endblock %}
+{% block title %}Bài viết{% endblock %}
+{% block page_title %}<i class="fa-regular fa-newspaper"></i>Bài viết{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'cms_dashboard' %}">CMS</a></li><li class="breadcrumb-item active" aria-current="page">Bài viết</li>{% endblock %}
+{% block page_actions %}
+<a href="{% url 'cms_dashboard' %}" class="btn btn-outline-primary btn-sm"><i class="fa-solid fa-chart-line"></i> Thống kê</a>
+<a href="{% url 'post_add' %}" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> Viết bài mới</a>
+{% endblock %}
 
 {% block content %}
-
-<!-- KHỐI THÔNG BÁO TOAST -->
-{% if messages %}
-<div class="toast-container position-fixed top-0 end-0 p-4" style="z-index: 1055;">
-    {% for message in messages %}
-    <div class="toast align-items-center text-white bg-dark border-0 shadow-lg d-flex hide-after-delay" role="alert">
-        <div class="toast-body fw-bold py-3 px-4 small">
-            <i class="fa {% if message.tags == 'error' %}fa-exclamation-triangle text-danger{% else %}fa-check-circle text-success{% endif %} me-2"></i>
-            {{ message }}
-        </div>
-        <button type="button" class="btn-close btn-close-white me-3 m-auto" data-bs-dismiss="toast"></button>
-    </div>
-    {% endfor %}
-</div>
-<style>
-    .toast.hide-after-delay {
-        animation: fadeOut 0.5s ease-in-out 4s forwards;
-    }
-    @keyframes fadeOut {
-        0% { opacity: 1; transform: translateX(0); }
-        100% { opacity: 0; transform: translateX(100%); display: none; }
-    }
-</style>
-{% endif %}
-
-<div class="container-fluid">
-    <!-- TIÊU ĐỀ TRANG -->
-    <div class="page-title mb-4">
-        <div class="row align-items-center">
-            <div class="col-6">
-                <h4 class="fw-bold mb-0 text-dark">
-                    <i class="fa-regular fa-newspaper text-muted me-2"></i>Quản lý Bài viết CMS
-                </h4>
-            </div>
-            <div class="col-6">
-                <ol class="breadcrumb justify-content-end mb-0 bg-transparent p-0">
-                    <li class="breadcrumb-item"><a href="{% url 'admin_mofi_dashboard' %}"><i class="fa fa-home text-muted"></i></a></li>
-                    <li class="breadcrumb-item small text-muted">Nội dung</li>
-                    <li class="breadcrumb-item active small fw-bold">Bài viết</li>
-                </ol>
-            </div>
-        </div>
-    </div>
-
-    <!-- KHỐI DANH SÁCH -->
-    <div class="row">
-        <div class="col-sm-12">
-            <div class="card shadow-sm border-0 rounded-4 overflow-hidden">
-                <div class="card-header bg-white pt-4 px-4 pb-0 border-bottom-0 d-flex justify-content-between align-items-center">
-                    <h6 class="fw-bold text-secondary mb-0 text-uppercase small" style="letter-spacing: 0.5px;">Tất cả bài viết & thông báo</h6>
-                    
-                    <div class="d-flex align-items-center gap-3">
-                        <form method="GET" style="width: 280px;">
-                            <div class="input-group shadow-none border rounded-3 overflow-hidden bg-light">
-                                <span class="input-group-text bg-transparent border-0 pe-0 text-muted">
-                                    <i class="fa fa-search small"></i>
-                                </span>
-                                <input class="form-control border-0 bg-transparent text-dark py-2" style="font-size: 13px;" type="text" name="q" value="{{ query }}" placeholder="Tìm theo tiêu đề...">
-                                <button class="btn btn-transparent border-0 text-primary fw-bold" type="submit" style="font-size: 12px;">Lọc</button>
-                            </div>
-                        </form>
-                        <a href="{% url 'post_add' %}" class="btn btn-dark fw-bold shadow-sm rounded-3">
-                            <i class="fa fa-plus-circle me-1"></i> Viết bài mới
-                        </a>
-                    </div>
-                </div>
-
-                <div class="card-body p-0 mt-3">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="bg-light border-top border-bottom">
-                                <tr>
-                                    <th width="60" class="text-center py-3 text-muted small fw-bold">ID</th>
-                                    <th width="100" class="py-3 text-muted small fw-bold">HÌNH ẢNH</th>
-                                    <th class="py-3 text-muted small fw-bold">TIÊU ĐỀ & ĐƯỜNG DẪN</th>
-                                    <th class="py-3 text-muted small fw-bold">DANH MỤC</th>
-                                    <th class="text-center py-3 text-muted small fw-bold">TRẠNG THÁI</th>
-                                    <th class="py-3 text-muted small fw-bold">NGÀY ĐĂNG</th>
-                                    <th width="120" class="text-center py-3 text-muted small fw-bold">THAO TÁC</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for post in posts %}
-                                <tr class="transition-all">
-                                    <td class="text-center text-muted small fw-medium">{{ post.id }}</td>
-                                    <td class="py-2">
-                                        <div class="bg-light rounded p-1 d-inline-block">
-                                            {% if post.hinh_anh %}<img src="{{ post.hinh_anh }}" 
-                                                 class="rounded shadow-xs" style="width: 70px; height: 45px; object-fit: cover;">{% else %}<img src="{% static 'html/assets/img/image.png' %}" 
-                                                 class="rounded shadow-xs" style="width: 70px; height: 45px; object-fit: contain; padding: 6px; background: #fff; opacity: .6;">{% endif %}
-                                        </div>
-                                    </td>
-                                    <td class="py-3">
-                                        <div class="fw-bold text-dark fs-6 lh-sm mb-1">{{ post.tieu_de|truncatechars:70 }}</div>
-                                        <code class="text-muted" style="font-size: 11px;">Slug: {{ post.slug }}</code>
-                                    </td>
-                                    <td>
-                                        <span class="badge bg-white border text-primary rounded-pill px-3 py-2 fw-bold" style="font-size: 11px;">
-                                            <i class="fa fa-tag me-1 text-muted"></i> {{ post.category.name }}
-                                        </span>
-                                    </td>
-                                    <td class="text-center">
-                                        {% if post.is_published %}
-                                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1">
-                                                <i class="fa fa-check-circle me-1"></i>Công khai
-                                            </span>
-                                        {% else %}
-                                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill px-3 py-1">
-                                                <i class="fa fa-pencil-square me-1"></i>Bản nháp
-                                            </span>
-                                        {% endif %}
-                                    </td>
-                                    <td class="text-muted small">
-                                        <i class="fa-regular fa-calendar me-1"></i> {{ post.created_at|date:"d/m/Y" }}
-                                    </td>
-                                    <td class="text-center">
-                                        <div class="btn-group shadow-sm rounded-3">
-                                            <a href="{% url 'students:post_detail' post.slug %}" target="_blank" class="btn btn-sm btn-white border-end px-3" title="Xem trên web">
-                                                <i class="fa fa-eye text-info"></i>
-                                            </a>
-                                            <a href="{% url 'post_edit' post.id %}" class="btn btn-sm btn-white px-3" title="Chỉnh sửa">
-                                                <i class="fa fa-pencil text-dark"></i>
-                                            </a>
-                                        </div>
-                                    </td>
-                                </tr>
-                                {% empty %}
-                                <tr>
-                                    <td colspan="7" class="text-center py-5">
-                                        <div class="text-muted opacity-50">
-                                            <i class="fa-regular fa-newspaper fa-3x mb-3 d-block"></i>
-                                            <p class="mb-0 fw-bold">Kho bài viết hiện đang trống.</p>
-                                        </div>
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                <div class="card-footer bg-white border-0 py-3"></div>
-            </div>
-        </div>
-    </div>
+<div class="hu-mini-stats">
+    <a class="text-decoration-none" href="{% url 'post_list' %}"><div class="is-blue"><strong>{{ dem.tat_ca }}</strong><span>Tất cả</span></div></a>
+    <a class="text-decoration-none" href="?trang_thai=DA_DANG"><div class="is-green"><strong>{{ dem.DA_DANG }}</strong><span>Đã đăng</span></div></a>
+    <a class="text-decoration-none" href="?trang_thai=NHAP"><div class="is-gray"><strong>{{ dem.NHAP }}</strong><span>Bản nháp</span></div></a>
+    <a class="text-decoration-none" href="?trang_thai=HEN_GIO"><div class="is-orange"><strong>{{ dem.HEN_GIO }}</strong><span>Hẹn giờ đăng</span></div></a>
 </div>
 
-<style>
-    .table td, .table th {
-        border-color: #f1f1f1 !important;
-        font-size: 14px;
-    }
-    .table-hover tbody tr:hover {
-        background-color: #fbfbfb !important;
-    }
-    .transition-all {
-        transition: all 0.2s ease-in-out;
-    }
-    .shadow-xs {
-        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-    }
-    .bg-success-subtle { background-color: rgba(37, 188, 116, 0.1) !important; }
-    .bg-warning-subtle { background-color: rgba(255, 193, 7, 0.1) !important; }
-</style>
+<div class="card">
+    <div class="card-header d-block">
+        <form method="get" class="cdr-filter" role="search">
+            <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Tìm tiêu đề, nội dung (không cần dấu)" aria-label="Tìm bài viết">
+            <select name="category" class="form-select form-select-sm" aria-label="Danh mục">
+                <option value="">Mọi danh mục</option>
+                <option value="0" {% if category == "0" %}selected{% endif %}>Chưa phân loại</option>
+                {% for c in categories %}<option value="{{ c.id }}" {% if category == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+            </select>
+            <select name="trang_thai" class="form-select form-select-sm" aria-label="Trạng thái">
+                {% for code, label in trang_thai_choices %}<option value="{{ code }}" {% if trang_thai == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <select name="nguoi_dang" class="form-select form-select-sm" aria-label="Người đăng">
+                <option value="">Mọi người đăng</option>
+                {% for n in nguoi_dang_ds %}<option value="{{ n.nguoi_dang }}" {% if nguoi_dang == n.nguoi_dang %}selected{% endif %}>{{ n.ten }} ({{ n.so_bai }})</option>{% endfor %}
+            </select>
+            <select name="ordering" class="form-select form-select-sm" aria-label="Sắp xếp">
+                {% for code, label in sap_xep %}<option value="{{ code }}" {% if ordering == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-primary btn-sm"><i class="feather-filter"></i> Lọc</button>
+            {% if qs %}<a href="{% url 'post_list' %}" class="btn btn-link btn-sm">Bỏ lọc</a>{% endif %}
+        </form>
+    </div>
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle cms-post-table">
+            <thead><tr>
+                <th style="width:84px">Ảnh</th><th>Bài viết</th><th>Người đăng</th><th>Trạng thái</th>
+                <th class="text-end" title="Lượt xem">Xem</th><th class="text-end" title="Lượt chia sẻ">Chia sẻ</th><th class="text-center" title="Tệp đính kèm">Tệp</th>
+                <th class="text-end">Thao tác</th>
+            </tr></thead>
+            <tbody>
+            {% for post in posts %}
+            <tr>
+                <td>{% if post.anh_hien_thi %}<img src="{{ post.anh_hien_thi }}" alt="" class="cms-thumb" loading="lazy">{% else %}<span class="cms-thumb is-empty"><i class="fa-regular fa-image"></i></span>{% endif %}</td>
+                <td>
+                    <a href="{% url 'post_edit' post.id %}" class="fw-semibold text-body">{% if post.noi_bat %}<i class="fa-solid fa-thumbtack text-danger me-1" title="Đang ghim"></i>{% endif %}{{ post.tieu_de|truncatechars:90 }}</a>
+                    <div class="small text-muted">{{ post.category.name|default:"Chưa phân loại" }} · /tin-tuc/{{ post.slug|truncatechars:40 }}/</div>
+                </td>
+                <td class="small">
+                    <div class="fw-semibold">{{ post.ten_nguoi_dang|default:"—" }}</div>
+                    <div class="text-muted">{{ post.ngay_dang|date:"d/m/Y H:i" }}</div>
+                    {% if post.ten_nguoi_sua and post.ten_nguoi_sua != post.ten_nguoi_dang %}<div class="text-muted" title="Sửa lần cuối {{ post.updated_at|date:'d/m/Y H:i' }}"><i class="fa-solid fa-pen fa-xs"></i> {{ post.ten_nguoi_sua }}</div>{% endif %}
+                </td>
+                <td><span class="badge-status badge-{{ post.trang_thai_tone }}">{% if post.trang_thai == 'HEN_GIO' %}<i class="fa-regular fa-clock"></i> {% endif %}{{ post.trang_thai_label }}</span></td>
+                <td class="text-end tabular">{{ post.luot_xem }}</td>
+                <td class="text-end tabular">{{ post.luot_chia_se }}</td>
+                <td class="text-center">{% if post.so_tep %}<span class="badge bg-light text-dark border"><i class="fa-solid fa-paperclip"></i> {{ post.so_tep }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                <td class="text-end text-nowrap">
+                    <a href="{% url 'students:post_detail' post.slug %}" target="_blank" rel="noopener" class="btn btn-outline-info btn-sm" title="{% if post.trang_thai == 'DA_DANG' %}Xem trên cổng thông tin{% else %}Xem trước{% endif %}" aria-label="Xem"><i class="feather-eye"></i></a>
+                    <a href="{% url 'post_edit' post.id %}" class="btn btn-outline-primary btn-sm" title="Sửa" aria-label="Sửa"><i class="feather-edit-2"></i></a>
+                    <div class="dropdown d-inline-block">
+                        <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Thao tác khác"><i class="feather-more-horizontal"></i></button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><form method="post" action="{% url 'post_quick' post.id %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                {% if post.is_published %}<button class="dropdown-item" name="hanh_dong" value="go"><i class="fa-regular fa-eye-slash me-2"></i>Gỡ xuống (về nháp)</button>
+                                {% else %}<button class="dropdown-item" name="hanh_dong" value="dang"><i class="fa-solid fa-upload me-2"></i>Đăng bài</button>{% endif %}
+                                {% if post.noi_bat %}<button class="dropdown-item" name="hanh_dong" value="bo_ghim"><i class="fa-solid fa-thumbtack-slash me-2"></i>Bỏ ghim</button>
+                                {% else %}<button class="dropdown-item" name="hanh_dong" value="ghim"><i class="fa-solid fa-thumbtack me-2"></i>Ghim lên đầu</button>{% endif %}
+                            </form></li>
+                            <li><form method="post" action="{% url 'post_duplicate' post.id %}">{% csrf_token %}<button class="dropdown-item"><i class="fa-regular fa-copy me-2"></i>Nhân bản</button></form></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><button type="button" class="dropdown-item text-danger" data-bs-toggle="modal" data-bs-target="#xoaModal" data-url="{% url 'post_delete' post.id %}" data-ten="{{ post.tieu_de }}" data-tep="{{ post.so_tep }}"><i class="fa-regular fa-trash-can me-2"></i>Xoá</button></li>
+                        </ul>
+                    </div>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8"><div class="empty-state"><i class="fa-regular fa-newspaper"></i><strong>Không có bài viết</strong>{% if qs %}phù hợp bộ lọc.{% else %}Bấm “Viết bài mới” để bắt đầu.{% endif %}</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div></div>
+    {% if pt.so_trang > 1 %}
+    <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="small text-muted">{{ pt.tong }} bài · trang {{ pt.page }}/{{ pt.so_trang }}</span>
+        <nav aria-label="Phân trang"><ul class="pagination pagination-sm mb-0">
+            {% if pt.co_truoc %}<li class="page-item"><a class="page-link" href="?{% if qs %}{{ qs }}&{% endif %}page={{ pt.page|add:-1 }}" aria-label="Trang trước">‹</a></li>{% endif %}
+            {% for n in pt.cac_trang %}<li class="page-item {% if n == pt.page %}active{% endif %}"><a class="page-link" href="?{% if qs %}{{ qs }}&{% endif %}page={{ n }}" {% if n == pt.page %}aria-current="page"{% endif %}>{{ n }}</a></li>{% endfor %}
+            {% if pt.co_sau %}<li class="page-item"><a class="page-link" href="?{% if qs %}{{ qs }}&{% endif %}page={{ pt.page|add:1 }}" aria-label="Trang sau">›</a></li>{% endif %}
+        </ul></nav>
+    </div>
+    {% endif %}
+</div>
 
+<div class="modal fade" id="xoaModal" tabindex="-1" aria-labelledby="xoaTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" class="modal-content" id="xoaForm">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <div class="modal-header"><h5 class="modal-title" id="xoaTitle">Xoá bài viết?</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body"><p class="mb-2" id="xoaTen"></p><p class="small text-danger mb-0" id="xoaTep"></p>
+            <p class="small text-muted mb-0 mt-2">Thao tác này không hoàn tác được. Nếu chỉ muốn tạm ẩn, dùng “Gỡ xuống (về nháp)”.</p></div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-danger" type="submit">Xoá vĩnh viễn</button></div>
+    </form></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
 <script>
-    document.addEventListener("DOMContentLoaded", function() {
-        const toastElList = [].slice.call(document.querySelectorAll('.toast'));
-        toastElList.map(function (toastEl) {
-            toastEl.classList.add('show');
-            setTimeout(() => { toastEl.remove(); }, 4500);
-        });
-    });
+document.getElementById('xoaModal').addEventListener('show.bs.modal', function (e) {
+    var b = e.relatedTarget;
+    document.getElementById('xoaForm').action = b.getAttribute('data-url');
+    document.getElementById('xoaTen').textContent = '“' + b.getAttribute('data-ten') + '”';
+    var n = parseInt(b.getAttribute('data-tep') || '0', 10);
+    document.getElementById('xoaTep').textContent = n ? ('Kèm theo ' + n + ' tệp đính kèm cũng sẽ bị xoá khỏi máy chủ.') : '';
+});
 </script>
 {% endblock %}

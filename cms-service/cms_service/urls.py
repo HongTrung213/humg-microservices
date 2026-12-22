@@ -17,7 +17,10 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 
+from cms.tep_tham_chieu import tep_tham_chieu  # noqa: E402
+
 urlpatterns = [
+    path('api/he-thong/tep-tham-chieu/', tep_tham_chieu, name='tep_tham_chieu'),
     path('admin/', admin.site.urls),
     path('api/', include('cms.urls')),
 ]

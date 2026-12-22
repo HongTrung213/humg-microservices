@@ -1,0 +1,65 @@
+{% extends "admin/base.html" %}
+{% block title %}Văn bản quy chế{% endblock %}
+{% block page_title %}<i class="fa-regular fa-file-lines"></i>Văn bản – Quy chế – Biểu mẫu{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'cms_dashboard' %}">CMS</a></li><li class="breadcrumb-item active" aria-current="page">Văn bản quy chế</li>{% endblock %}
+{% block page_actions %}
+<a href="{% url 'students:quy_che_list' %}" target="_blank" rel="noopener" class="btn btn-outline-info btn-sm"><i class="feather-external-link"></i> Xem trên cổng</a>
+<a href="{% url 'van_ban_add' %}" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> Thêm văn bản</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header d-block">
+        <form method="get" class="cdr-filter" role="search">
+            <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Số hiệu, tiêu đề, nội dung" aria-label="Tìm văn bản">
+            <select name="loai" class="form-select form-select-sm" aria-label="Loại văn bản">
+                <option value="">Mọi loại</option>
+                {% for code, label in loai_choices %}<option value="{{ code }}" {% if loai == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-primary btn-sm"><i class="feather-filter"></i> Lọc</button>
+            {% if q or loai %}<a href="{% url 'van_ban_list' %}" class="btn btn-link btn-sm">Bỏ lọc</a>{% endif %}
+        </form>
+    </div>
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr><th>Văn bản</th><th>Loại</th><th>Ban hành</th><th class="text-center">Tệp</th><th class="text-end">Lượt xem</th><th>Hiển thị</th><th class="text-end">Thao tác</th></tr></thead>
+            <tbody>
+            {% for vb in van_ban_list %}
+            <tr>
+                <td><a href="{% url 'van_ban_edit' vb.id %}" class="fw-semibold text-body">{{ vb.tieu_de|truncatechars:90 }}</a>
+                    <div class="small text-muted">{% if vb.so_hieu %}{{ vb.so_hieu }} · {% endif %}{{ vb.ten_nguoi_dang|default:"" }}</div></td>
+                <td><span class="badge-status badge-primary">{{ vb.loai_display }}</span></td>
+                <td class="small text-nowrap">{{ vb.ngay_ban_hanh|date:"d/m/Y"|default:"—" }}</td>
+                <td class="text-center">{% if vb.so_tep %}<span class="badge bg-light text-dark border"><i class="fa-solid fa-paperclip"></i> {{ vb.so_tep }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                <td class="text-end tabular">{{ vb.luot_xem|default:0 }}</td>
+                <td>{% if vb.is_active %}<span class="badge-status badge-success">Công khai</span>{% else %}<span class="badge-status badge-secondary">Đã ẩn</span>{% endif %}</td>
+                <td class="text-end text-nowrap">
+                    <a href="{% url 'students:quy_che_detail' vb.slug %}" target="_blank" rel="noopener" class="btn btn-outline-info btn-sm" aria-label="Xem trên cổng"><i class="feather-eye"></i></a>
+                    <a href="{% url 'van_ban_edit' vb.id %}" class="btn btn-outline-primary btn-sm" aria-label="Sửa"><i class="feather-edit-2"></i></a>
+                    <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#xoaVbModal" data-url="{% url 'van_ban_delete' vb.id %}" data-ten="{{ vb.tieu_de }}" aria-label="Xoá"><i class="feather-trash-2"></i></button>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7"><div class="empty-state"><i class="fa-regular fa-file-lines"></i><strong>Chưa có văn bản</strong>Bấm “Thêm văn bản” để đăng quy chế, biểu mẫu, hướng dẫn.</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div></div>
+</div>
+
+<div class="modal fade" id="xoaVbModal" tabindex="-1" aria-labelledby="xoaVbTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" class="modal-content" id="xoaVbForm">{% csrf_token %}
+        <div class="modal-header"><h5 class="modal-title" id="xoaVbTitle">Xoá văn bản?</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body"><p id="xoaVbTen"></p><p class="small text-muted mb-0">Văn bản và mọi tệp đính kèm sẽ bị xoá khỏi máy chủ. Muốn tạm ẩn, sửa văn bản và bỏ chọn “Công khai”.</p></div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-danger" type="submit">Xoá vĩnh viễn</button></div>
+    </form></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.getElementById('xoaVbModal').addEventListener('show.bs.modal', function (e) {
+    document.getElementById('xoaVbForm').action = e.relatedTarget.getAttribute('data-url');
+    document.getElementById('xoaVbTen').textContent = '“' + e.relatedTarget.getAttribute('data-ten') + '”';
+});
+</script>
+{% endblock %}

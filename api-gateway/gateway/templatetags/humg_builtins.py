@@ -76,3 +76,56 @@ def to_date(value):
     """Ép chuỗi ngày từ API thành đối tượng date/datetime (dùng với so sánh, timesince...)."""
     parsed = to_datetime(value)
     return parsed if parsed is not None else value
+
+
+@register.filter
+def media_url(value):
+    """URL tệp do service trả về (vd http://student-service:8001/media/avatars/a.jpg) -> /media/avatars/a.jpg
+    để trình duyệt tải qua Gateway (service nội bộ không mở ra ngoài)."""
+    s = str(value or '')
+    i = s.find('/media/')
+    return s[i:] if i >= 0 else s
+
+
+@register.filter
+def dung_luong(value):
+    """Số byte -> '850 KB', '1,2 MB' (dấu phẩy thập phân kiểu Việt Nam)."""
+    try:
+        n = float(value or 0)
+    except (TypeError, ValueError):
+        return ''
+    for don_vi in ('B', 'KB', 'MB', 'GB', 'TB'):
+        if n < 1024 or don_vi == 'TB':
+            if don_vi in ('B', 'KB'):
+                return f'{n:.0f} {don_vi}'
+            return f'{n:.1f}'.replace('.', ',').replace(',0', '') + f' {don_vi}'
+        n /= 1024
+    return ''
+
+
+_BIEU_TUONG = (
+    (('pdf',), 'fa-file-pdf', 'is-pdf'),
+    (('doc', 'docx', 'odt', 'rtf', 'txt'), 'fa-file-word', 'is-word'),
+    (('xls', 'xlsx', 'ods', 'csv'), 'fa-file-excel', 'is-excel'),
+    (('ppt', 'pptx', 'odp'), 'fa-file-powerpoint', 'is-ppt'),
+    (('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'), 'fa-file-image', 'is-image'),
+    (('zip', 'rar', '7z', 'gz', 'tar'), 'fa-file-zipper', 'is-zip'),
+    (('mp3', 'wav', 'm4a'), 'fa-file-audio', 'is-media'),
+    (('mp4', 'webm'), 'fa-file-video', 'is-media'),
+)
+
+
+@register.filter
+def bieu_tuong_tep(ten):
+    """Tên tệp -> 'fa-file-pdf is-pdf' (lớp Font Awesome + lớp màu)."""
+    duoi = str(ten or '').rsplit('.', 1)[-1].lower() if '.' in str(ten or '') else ''
+    for ds, icon, mau in _BIEU_TUONG:
+        if duoi in ds:
+            return f'{icon} {mau}'
+    return 'fa-file is-other'
+
+
+@register.filter
+def duoi_tep(ten):
+    s = str(ten or '')
+    return s.rsplit('.', 1)[-1].upper() if '.' in s else ''

@@ -1,0 +1,8 @@
+{# Chọn chuẩn: CĐR Ngoại ngữ / CĐR Tin học – hai chuẩn xét riêng. Cần: mon, mon_choices, qs_mon #}
+<div class="mon-tabs" role="tablist" aria-label="Chuẩn đầu ra">
+    {% for code, lbl in mon_choices %}
+    <a href="?{% if qs_mon %}{{ qs_mon }}&amp;{% endif %}mon={{ code }}" role="tab" class="mon-tab {% if mon == code %}is-active{% endif %}" aria-selected="{% if mon == code %}true{% else %}false{% endif %}">
+        <i class="fas {% if code == 'nn' %}fa-language{% else %}fa-laptop-code{% endif %}"></i>{{ lbl }}
+    </a>
+    {% endfor %}
+</div>

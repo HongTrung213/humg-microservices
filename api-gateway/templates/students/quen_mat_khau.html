@@ -1,0 +1,53 @@
+{% extends 'students/base.html' %}
+{% load static %}
+
+{% block content %}
+<!-- QUÊN MẬT KHẨU (tài khoản do Trung tâm cấp): hướng dẫn liên hệ cấp lại mật khẩu tạm, không gửi gì qua email -->
+<section class="login-section py-5 bg-light" style="min-height: 80vh; display: flex; align-items: center;">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-6 col-md-9">
+                <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+                    <div class="card-header bg-humg-blue text-center py-4 border-0">
+                        <h4 class="text-white mb-1 fw-bold text-uppercase">Quên mật khẩu</h4>
+                        <p class="text-white-50 mb-0 small">Dành cho tài khoản do Trung tâm cấp (MSSV / tên đăng nhập)</p>
+                    </div>
+
+                    <div class="card-body p-4 p-md-5">
+                        <ol class="qmk-steps mb-4">
+                            <li>Liên hệ {{ ten_trung_tam }} để được <b>cấp lại mật khẩu tạm</b>. Phần mềm không gửi mật khẩu qua email.
+                                <div class="qmk-contact mt-2">
+                                    {% if tt_van_phong %}<div><i class="feather-map-pin me-2" aria-hidden="true"></i>{{ tt_van_phong }}</div>{% endif %}
+                                    {% if tt_dien_thoai %}<div><i class="feather-phone me-2" aria-hidden="true"></i><a href="tel:{{ tt_dien_thoai_so }}">{{ tt_dien_thoai }}</a></div>{% endif %}
+                                    {% if tt_email %}<div><i class="feather-mail me-2" aria-hidden="true"></i><a href="mailto:{{ tt_email }}">{{ tt_email }}</a></div>{% endif %}
+                                </div>
+                            </li>
+                            <li>Trung tâm xác minh đúng người: sinh viên mang thẻ sinh viên hoặc CCCD; cán bộ liên hệ Quản trị hệ thống.</li>
+                            <li>Đăng nhập bằng mật khẩu tạm, phần mềm yêu cầu đổi mật khẩu mới ngay: tối thiểu 8 ký tự, có cả chữ và số, không chứa MSSV / tên đăng nhập.</li>
+                        </ol>
+
+                        <p class="small text-muted mb-4">Lưu ý: nhập sai mật khẩu {{ so_lan_sai }} lần liên tiếp thì tài khoản bị tạm khóa đăng nhập {{ phut_khoa }} phút.</p>
+
+                        <a href="{% url 'students:dang_nhap' %}" class="btn btn-outline-humg-blue w-100 py-3 fw-bold text-uppercase" style="letter-spacing: 1px; border-radius: 8px;">
+                            <i class="feather-arrow-left me-2" aria-hidden="true"></i>Quay lại đăng nhập
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+    :root { --humg-blue: #004b87; }
+    .bg-humg-blue { background-color: var(--humg-blue) !important; }
+    .btn-outline-humg-blue { color: var(--humg-blue); border: 2px solid var(--humg-blue); background: transparent; }
+    .btn-outline-humg-blue:hover { background: var(--humg-blue); color: #fff; }
+    .qmk-steps { margin: 0; padding-left: 22px; color: #333; font-size: .95rem; }
+    .qmk-steps > li { margin-bottom: 12px; padding-left: 4px; }
+    .qmk-steps > li::marker { color: var(--humg-blue); font-weight: 700; }
+    .qmk-contact { background: #f4f7fb; border-radius: 8px; padding: 10px 14px; font-size: .9rem; color: #333; }
+    .qmk-contact div + div { margin-top: 4px; }
+    .qmk-contact a { color: var(--humg-blue); font-weight: 600; }
+</style>
+{% endblock %}

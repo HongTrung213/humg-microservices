@@ -1,16 +1,25 @@
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, include, re_path
 from django.conf import settings
 from django.conf.urls.static import static
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from .token_api import HumgTokenRefreshView, HumgTokenView
 from . import views as gateway_views
+from . import cms_views
+from . import file_admin_views
+from . import dangky_views
+from . import boiduong_views
+from . import cdr_views
+from . import ta_chinh_khoa_views
+from . import support_views
+from . import cert_views
+from . import account_views
 from django.shortcuts import redirect
 
 # app_name = 'manager'  # removed: root URLconf khong dung namespace
 urlpatterns = [
     # JWT
-    path('api/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
-    path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('api/token/', HumgTokenView.as_view(), name='token_obtain_pair'),
+    path('api/token/refresh/', HumgTokenRefreshView.as_view(), name='token_refresh'),
     path('api/users/', include('users.urls')),
     path('api/', include('proxy.urls')),
 
@@ -26,6 +35,7 @@ urlpatterns = [
     path('admin/students/<int:student_id>/delete/', gateway_views.student_delete, name='student_delete'),
     path('admin/students/<int:student_id>/edit/', gateway_views.student_edit, name='student_edit'),
     path('admin/students/import/', gateway_views.import_excel_student, name='import_excel_student'),
+    path('admin/students/import/mau.xlsx', gateway_views.mau_import_sinh_vien, name='mau_import_sinh_vien'),
 
     # Qu?n lý khoa, ngành
     path('admin/khoa/', gateway_views.khoa_list, name='khoa_list'),
@@ -44,13 +54,14 @@ urlpatterns = [
     path('admin/chungchi/<int:pk>/delete/', gateway_views.chungchi_delete, name='chungchi_delete'),
 
     # Tiêu chí CÐR
-    path('admin/tieu-chi/', gateway_views.tieu_chi_list, name='tieu_chi_list'),
+    path('admin/tieu-chi/', cdr_views.tieu_chi_list, name='tieu_chi_list'),
 
     # Qu?n lý d?t thi
     path('admin/dot-thi/', gateway_views.dot_thi_list, name='dot_thi_list'),
     path('admin/dot-thi/create/', gateway_views.dot_thi_create, name='dot_thi_create'),
     path('admin/dot-thi/<int:pk>/', gateway_views.dot_thi_detail, name='dot_thi_detail'),
     path('admin/dot-thi/<int:pk>/tinh-lai/', gateway_views.dot_thi_tinh_lai, name='dot_thi_tinh_lai'),
+    path('admin/dot-thi/<int:pk>/qd-cong-nhan/', gateway_views.dot_thi_qd_cong_nhan, name='dot_thi_qd_cong_nhan'),
     path('admin/dot-thi/<int:pk>/import/<str:kind>/', gateway_views.dot_thi_import, name='dot_thi_import'),
 
     # Import Excel
@@ -69,10 +80,28 @@ urlpatterns = [
     path('admin/classes/import/', gateway_views.import_class_list, name='import_class_list'),
 
     # CMS
-    path('admin/posts/', gateway_views.post_list, name='post_list'),
-    path('admin/posts/add/', gateway_views.post_create, name='post_add'),
-    path('admin/posts/<int:pk>/edit/', gateway_views.post_edit, name='post_edit'),
-    path('admin/posts/<int:pk>/delete/', gateway_views.post_delete, name='post_delete'),
+    path('admin/cms/', cms_views.cms_dashboard, name='cms_dashboard'),
+    path('admin/posts/', cms_views.post_list, name='post_list'),
+    path('admin/posts/add/', cms_views.post_create, name='post_add'),
+    path('admin/posts/<int:pk>/edit/', cms_views.post_edit, name='post_edit'),
+    path('admin/posts/<int:pk>/delete/', cms_views.post_delete, name='post_delete'),
+    path('admin/posts/<int:pk>/duplicate/', cms_views.post_duplicate, name='post_duplicate'),
+    path('admin/posts/<int:pk>/quick/', cms_views.post_quick, name='post_quick'),
+    path('admin/cms/tep/them/', cms_views.cms_tep_them, name='cms_tep_them'),
+    path('admin/cms/tep/<int:tid>/', cms_views.cms_tep_xem, name='cms_tep_xem'),
+    path('admin/cms/tep/<int:tid>/sua/', cms_views.cms_tep_sua, name='cms_tep_sua'),
+    path('admin/cms/tep/<int:tid>/delete/', cms_views.cms_tep_xoa, name='cms_tep_xoa'),
+    path('admin/cms/anh/', cms_views.cms_anh_list, name='cms_anh_list'),
+    path('admin/cms/anh/tai-len/', cms_views.cms_anh_tai_len, name='cms_anh_tai_len'),
+    path('admin/van-ban/', cms_views.van_ban_list, name='van_ban_list'),
+    path('admin/van-ban/add/', cms_views.van_ban_create, name='van_ban_add'),
+    path('admin/van-ban/<int:pk>/edit/', cms_views.van_ban_edit, name='van_ban_edit'),
+    path('admin/van-ban/<int:pk>/delete/', cms_views.van_ban_delete, name='van_ban_delete'),
+    path('admin/van-ban/<int:pk>/file/', cms_views.van_ban_file_admin, name='van_ban_file_admin'),
+    path('admin/he-thong/tep/', file_admin_views.quan_tri_tep, name='quan_tri_tep'),
+    path('admin/he-thong/tep/tai/', file_admin_views.quan_tri_tep_tai, name='quan_tri_tep_tai'),
+    path('admin/he-thong/tep/don/', file_admin_views.quan_tri_tep_don, name='quan_tri_tep_don'),
+    path('admin/he-thong/tep/thung-rac/', file_admin_views.quan_tri_thung_rac, name='quan_tri_thung_rac'),
     path('admin/categories/', gateway_views.category_list, name='category_list'),
     path('admin/categories/add/', gateway_views.category_create, name='category_add'),
     path('admin/categories/<int:pk>/edit/', gateway_views.category_edit, name='category_edit'),
@@ -96,17 +125,68 @@ urlpatterns = [
     path('admin/users/', gateway_views.user_list, name='user_list'),
     path('admin/users/add/', gateway_views.user_create, name='user_add'),
     path('admin/users/<int:pk>/edit/', gateway_views.user_edit, name='user_edit'),
+    path('admin/users/<int:pk>/reset-password/', gateway_views.user_reset_password, name='user_reset_password'),
     path('admin/groups/', gateway_views.group_list, name='group_list'),
     path('admin/groups/add/', gateway_views.group_create, name='group_add'),
     path('admin/groups/<int:pk>/edit/', gateway_views.group_edit, name='group_edit'),
 
     # Các báo cáo & ch?c nang khác
-    path('admin/phan-loai-sinh-vien/', gateway_views.phan_loai_sinh_vien, name='phan_loai_sinh_vien'),
-    path('admin/danh-sach-canh-bao/', gateway_views.danh_sach_canh_bao, name='danh_sach_canh_bao'),
-    path('admin/gui-canh-bao/', gateway_views.gui_canh_bao, name='gui_canh_bao'),
+    path('admin/phan-loai-sinh-vien/', cdr_views.phan_loai_sinh_vien, name='phan_loai_sinh_vien'),
+    path('admin/danh-sach-canh-bao/', cdr_views.danh_sach_canh_bao, name='danh_sach_canh_bao'),
+    path('admin/gui-canh-bao/', cdr_views.gui_canh_bao, name='gui_canh_bao'),
+    path('admin/canh-bao/cau-hinh/', cdr_views.canh_bao_cau_hinh, name='canh_bao_cau_hinh'),
+    path('admin/canh-bao/lich-su/', cdr_views.canh_bao_lich_su, name='canh_bao_lich_su'),
+    path('admin/bao-cao-cdr/', cdr_views.bao_cao_cdr, name='bao_cao_cdr'),
+    path('admin/xet-tot-nghiep/', cdr_views.xet_tot_nghiep, name='xet_tot_nghiep'),
+    path('admin/ta-chinh-khoa/', ta_chinh_khoa_views.ta_chinh_khoa, name='ta_chinh_khoa'),
+    path('admin/dot-xet-cdr/', cdr_views.dot_xet_list, name='dot_xet_list'),
+    path('admin/dot-xet-cdr/<int:pk>/', cdr_views.dot_xet_detail, name='dot_xet_detail'),
+    path('admin/dot-xet-cdr/<int:pk>/chot/', cdr_views.dot_xet_chot, name='dot_xet_chot'),
+    path('admin/dot-xet-cdr/<int:pk>/mo-khoa/', cdr_views.dot_xet_mo_khoa, name='dot_xet_mo_khoa'),
+    path('admin/dot-xet-cdr/<int:pk>/delete/', cdr_views.dot_xet_xoa, name='dot_xet_xoa'),
+    path('admin/dot-xet-cdr/<int:pk>/export/', cdr_views.dot_xet_export, name='dot_xet_export'),
+    path('admin/bao-cao/xuat/<str:loai>/', cdr_views.export_bao_cao, name='export_bao_cao'),
+    path('admin/students/<int:student_id>/tu-van/', cdr_views.ghi_chu_tu_van, name='ghi_chu_tu_van'),
+    path('admin/nhat-ky/', cdr_views.nhat_ky, name='nhat_ky'),
+    path('admin/yeu-cau/', support_views.yeu_cau_list, name='yeu_cau_list'),
+    path('admin/yeu-cau/<int:pk>/', support_views.yeu_cau_chi_tiet, name='yeu_cau_chi_tiet'),
+    path('admin/yeu-cau/<int:pk>/tep/', support_views.yeu_cau_tep, name='yeu_cau_tep'),
+    path('admin/yeu-cau/<int:pk>/tep/<int:ph_id>/', support_views.yeu_cau_tep, name='yeu_cau_tep_ph'),
     path('admin/bao-luu/', gateway_views.bao_luu_diem_list, name='bao_luu_diem_list'),
-    path('admin/certificates/', gateway_views.cert_list, name='cert_list'),
+    path('admin/certificates/', cert_views.cert_list, name='cert_list'),
     path('admin/classes/registration/', gateway_views.registration_list, name='registration_list'),
+    # Đăng ký lớp TĐNN theo đợt (dữ liệu ở training-service /api/dangky/)
+    path('admin/dang-ky-lop/', dangky_views.dk_dot_list, name='dk_dot_list'),
+    path('admin/dang-ky-lop/<int:did>/', dangky_views.dk_dot_detail, name='dk_dot_detail'),
+    path('admin/dang-ky-lop/<int:did>/buoc-2/', dangky_views.dk_buoc_2, name='dk_buoc_2'),
+    path('admin/dang-ky-lop/<int:did>/import-sinh-vien/', dangky_views.dk_import_sv, name='dk_import_sv'),
+    path('admin/dang-ky-lop/<int:did>/import-tkb/', dangky_views.dk_import_tkb, name='dk_import_tkb'),
+    path('admin/dang-ky-lop/<int:did>/mo-dong/', dangky_views.dk_mo_dong, name='dk_mo_dong'),
+    path('admin/dang-ky-lop/<int:did>/delete/', dangky_views.dk_dot_delete, name='dk_dot_delete'),
+    path('admin/dang-ky-lop/<int:did>/export/', dangky_views.dk_xuat, name='dk_xuat'),
+    path('admin/dang-ky-lop/<int:did>/si-so.json', dangky_views.dk_si_so, name='dk_si_so'),
+    path('admin/dang-ky-lop/<int:did>/sinh-vien/<int:sid>/edit/', dangky_views.dk_sv_edit, name='dk_sv_edit'),
+    path('admin/dang-ky-lop/<int:did>/sinh-vien/<int:sid>/delete/', dangky_views.dk_sv_delete, name='dk_sv_delete'),
+    path('admin/dang-ky-lop/<int:did>/sinh-vien/<int:sid>/doi-nhom/', dangky_views.dk_doi_nhom, name='dk_doi_nhom'),
+    path('admin/dang-ky-lop/<int:did>/sinh-vien/<int:sid>/go-nhom/', dangky_views.dk_go_nhom, name='dk_go_nhom'),
+    path('admin/dang-ky-lop/<int:did>/sinh-vien/them/', dangky_views.dk_sv_them, name='dk_sv_them'),
+    path('admin/dang-ky-lop/<int:did>/nhom-moi/', dangky_views.dk_nhom_editor, name='dk_nhom_moi'),
+    path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/editor/', dangky_views.dk_nhom_editor, name='dk_nhom_editor'),
+    path('admin/dang-ky-lop/<int:did>/ket-thuc-phan-lop/', dangky_views.dk_ket_thuc, name='dk_ket_thuc'),
+    # Đăng ký lớp bồi dưỡng CĐR (Tin học, Ngoại ngữ): cấu hình, đối soát, phân lớp
+    path('admin/lop-boi-duong-cdr/', boiduong_views.bd_dang_ky, name='bd_dang_ky'),
+    path('admin/lop-boi-duong-cdr/cau-hinh/<str:loai>/', boiduong_views.bd_cau_hinh, name='bd_cau_hinh'),
+    path('admin/lop-boi-duong-cdr/them/', boiduong_views.bd_them, name='bd_them'),
+    path('admin/lop-boi-duong-cdr/xuat/', boiduong_views.bd_xuat, name='bd_xuat'),
+    path('admin/lop-boi-duong-cdr/doi-soat/', boiduong_views.bd_doi_soat, name='bd_doi_soat'),
+    path('admin/lop-boi-duong-cdr/doi-soat/xac-nhan/', boiduong_views.bd_doi_soat_xac_nhan, name='bd_doi_soat_xac_nhan'),
+    path('admin/lop-boi-duong-cdr/trang-thai/', boiduong_views.bd_trang_thai, name='bd_trang_thai'),
+    path('admin/lop-boi-duong-cdr/phan-lop/', boiduong_views.bd_phan_lop, name='bd_phan_lop'),
+    path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/si-so/', dangky_views.dk_nhom_si_so, name='dk_nhom_si_so'),
+    path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/export/', dangky_views.dk_xuat_nhom, name='dk_xuat_nhom'),
+    path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/lich/add/', dangky_views.dk_lich_them, name='dk_lich_them'),
+    path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/lich/<int:lid>/edit/', dangky_views.dk_lich_sua, name='dk_lich_sua'),
+    path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/lich/<int:lid>/delete/', dangky_views.dk_lich_xoa, name='dk_lich_xoa'),
     path('admin/export-chua-dat-chuan/', gateway_views.export_chua_dat_chuan, name='export_chua_dat_chuan'),
 
     # Import sinh viên vào l?p & schedule
@@ -114,8 +194,10 @@ urlpatterns = [
     path('admin/classes/import-schedule/', gateway_views.import_class_schedule, name='import_class_schedule'),
 
     # Portal students
+    path('doi-mat-khau/', account_views.doi_mat_khau, name='doi_mat_khau'),
     path('', include('gateway.portal_urls')),
     path('oauth/', include('social_django.urls', namespace='social')),
+    path('sau-dang-nhap/', gateway_views.sau_dang_nhap, name='sau_dang_nhap'),
 
     # C?p nh?t h? so (portal)
     path('cap-nhat-ho-so/', gateway_views.cap_nhat_ho_so, name='cap_nhat_ho_so'),
@@ -126,11 +208,12 @@ urlpatterns = [
     # Xu?t b?ng di?m, g?i email, duy?t ch?ng ch?, duy?t dang ký
     path('admin/dot-thi/<int:pk>/export/', gateway_views.export_bang_diem, name='export_bang_diem'),
     path('admin/thongbao/<int:pk>/send-email/', gateway_views.mofi_thongbao_send_email, name='mofi_thongbao_send_email'),
-    path('admin/cert/<int:pk>/verify/', gateway_views.verify_certificate, name='cert_verify'),
+    path('admin/cert/<int:pk>/verify/', cert_views.verify_certificate, name='cert_verify'),
+    path('admin/cert/<int:pk>/file/', cert_views.cert_file, name='cert_file'),
     path('admin/registration/<int:pk>/approve/', gateway_views.registration_approve, name='registration_approve'),
 
     # Thêm ch?ng ch? & di?m cho sinh viên (admin)
-    path('admin/student/<int:student_id>/quick-add-cert/', gateway_views.quick_add_chung_chi, name='quick_add_chung_chi'),
+    path('admin/student/<int:student_id>/quick-add-cert/', cert_views.quick_add_chung_chi, name='quick_add_chung_chi'),
     path('admin/student/<int:student_id>/quick-add-score/', gateway_views.quick_add_diem, name='quick_add_diem'),
 
     # Profile (admin)
@@ -140,6 +223,9 @@ urlpatterns = [
     path('profile/avatar/', gateway_views.profile_upload_avatar, name='profile_upload_avatar'),
 ]
 
+# /media/: KHÔNG phục vụ cả thư mục (trong đó có minh chứng chứng chỉ, tệp yêu cầu hỗ trợ…). Chỉ ảnh công khai
+# và ảnh đại diện (cần đăng nhập) đi qua view kiểm tra; chạy cả khi DEBUG=False (production).
+urlpatterns += [re_path(r'^media/(?P<path>.+)$', cms_views.media_an_toan, name='media_an_toan')]
+
 if settings.DEBUG:
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

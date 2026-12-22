@@ -4,9 +4,9 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Cổng thông tin sinh viên Trung tâm Ngoại ngữ – Tin học HUMG">
+    <meta name="description" content="Cổng thông tin sinh viên {{ ten_trung_tam }} ({{ ten_viet_tat }})">
     <meta name="theme-color" content="#123b72">
-    <title>{% block title %}Trung tâm Ngoại ngữ – Tin học HUMG{% endblock %}</title>
+    <title>{% block title %}{{ ten_trung_tam }}{% endblock %}</title>
 
     <link rel="icon" href="{% static 'html/assets/img/image.png' %}" type="image/png">
     <link rel="stylesheet" href="{% static 'html/assets/css/bootstrap.min.css' %}">
@@ -23,19 +23,19 @@
         <header class="student-header">
             <div class="student-top-strip">
                 <div class="container">
-                    <span><i class="fa-solid fa-location-dot"></i> Số 18 Phố Viên, Đông Ngạc, Hà Nội</span>
+                    <span><i class="fa-solid fa-location-dot"></i> {{ tt_dia_chi }}</span>
                     <div>
-                        <a href="tel:0342453637"><i class="fa-solid fa-phone"></i> 034.245.3637</a>
-                        <a href="mailto:cfi@humg.edu.vn"><i class="fa-regular fa-envelope"></i> cfi@humg.edu.vn</a>
+                        <a href="tel:{{ tt_dien_thoai_so }}"><i class="fa-solid fa-phone"></i> {{ tt_dien_thoai }}</a>
+                        <a href="mailto:{{ tt_email }}"><i class="fa-regular fa-envelope"></i> {{ tt_email }}</a>
                     </div>
                 </div>
             </div>
             <div class="student-nav-wrap">
                 <div class="container">
-                    <a href="{% url 'students:home' %}" class="student-brand" aria-label="Trang chủ CFI HUMG">
+                    <a href="{% url 'students:home' %}" class="student-brand" aria-label="Trang chủ {{ ten_viet_tat }}">
                         <img src="{% static 'html/assets/img/image.png' %}" alt="Logo HUMG">
                         <span>
-                            <strong>TRUNG TÂM NGOẠI NGỮ – TIN HỌC</strong>
+                            <strong>{{ ten_trung_tam|upper }}</strong>
                             <small>Trường Đại học Mỏ – Địa chất</small>
                         </span>
                     </a>
@@ -47,15 +47,14 @@
                     <nav class="student-main-nav" data-student-menu aria-label="Điều hướng chính">
                         <a href="{% url 'students:home' %}" {% if request.resolver_match.url_name == 'home' %}class="active"{% endif %}>Trang chủ</a>
                         <a href="{% url 'students:danh_sach_lop' %}" {% if request.resolver_match.url_name == 'danh_sach_lop' %}class="active"{% endif %}>Lớp bồi dưỡng</a>
-                        <a href="{% url 'students:lich_thi' %}" {% if request.resolver_match.url_name == 'lich_thi' %}class="active"{% endif %}>Lịch thi</a>
-                        <a href="{% url 'students:tra_cuu' %}" {% if request.resolver_match.url_name == 'tra_cuu' %}class="active"{% endif %}>Tra cứu</a>
+                        <a href="{{ lich_thi_url }}" {% if tra_cuu_ngoai %}target="_blank" rel="noopener"{% endif %} {% if request.resolver_match.url_name == 'lich_thi' %}class="active"{% endif %}>Lịch thi{% if tra_cuu_ngoai %} <i class="fa-solid fa-arrow-up-right-from-square small" aria-hidden="true"></i>{% endif %}</a>
+                        <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %} {% if request.resolver_match.url_name == 'tra_cuu' %}class="active"{% endif %}>Tra cứu{% if tra_cuu_ngoai %} <i class="fa-solid fa-arrow-up-right-from-square small" aria-hidden="true"></i>{% endif %}</a>
                         <a href="{% url 'students:quy_che_list' %}" {% if request.resolver_match.url_name == 'quy_che_list' or request.resolver_match.url_name == 'quy_che_detail' %}class="active"{% endif %}>Văn bản</a>
                         <a href="{% url 'students:post_list' %}" {% if request.resolver_match.url_name == 'post_list' or request.resolver_match.url_name == 'post_detail' or request.resolver_match.url_name == 'post_list_by_category' %}class="active"{% endif %}>Tin tức</a>
                         <div class="student-nav-extra">
                             {% if request.user.is_authenticated %}
-                            {% if request.user.profile.role == 'admin' %}<a href="{% url 'admin_dashboard' %}"><i class="fa-solid fa-gauge-high me-2"></i>Trang quản trị</a>{% else %}<a href="{% url 'students:dashboard' %}"><i class="fa-regular fa-user me-2"></i>Trang của tôi</a>{% endif %}
-                            <a href="{% url 'students:nop_chung_chi' %}"><i class="fa-solid fa-file-arrow-up me-2"></i>Nộp chứng chỉ</a>
-                            {% if request.user.profile.role == 'admin' %}<a href="{% url 'admin_mofi_dashboard' %}"><i class="fa-solid fa-shield-halved me-2"></i>Trang quản trị</a>{% endif %}
+                            {% if la_can_bo %}<a href="{% url 'admin_dashboard' %}"><i class="fa-solid fa-gauge-high me-2"></i>Trang quản trị</a>{% else %}<a href="{% url 'students:dashboard' %}"><i class="fa-regular fa-user me-2"></i>Trang của tôi</a><a href="{% url 'students:bd' %}"><i class="fa-solid fa-user-graduate me-2"></i>Đăng ký lớp bồi dưỡng</a><a href="{% url 'students:dk_list' %}"><i class="fa-solid fa-people-group me-2"></i>Chọn nhóm học</a><a href="{% url 'students:yeu_cau_ho_tro' %}"><i class="fa-regular fa-life-ring me-2"></i>Yêu cầu hỗ trợ</a>{% endif %}
+                            <a href="{% url 'students:nop_chung_chi' %}"><i class="fa-solid fa-certificate me-2"></i>{% if nop_cc_online %}Nộp chứng chỉ{% else %}Chứng chỉ của tôi{% endif %}</a>
                             <a href="{% url 'students:dang_xuat' %}" class="text-danger"><i class="fa-solid fa-arrow-right-from-bracket me-2"></i>Đăng xuất</a>
                             {% else %}
                             <a href="{% url 'students:dang_nhap' %}"><i class="fa-regular fa-user me-2"></i>Đăng nhập</a>
@@ -80,8 +79,7 @@
                                     <small class="text-muted">Tài khoản sinh viên</small>
                                 </li>
                                 <li><hr class="dropdown-divider"></li>
-                                {% if request.user.profile.role == 'admin' %}<li><a class="dropdown-item" href="{% url 'admin_dashboard' %}"><i class="fa-solid fa-gauge-high me-2"></i> Trang quản trị</a></li>{% else %}<li><a class="dropdown-item" href="{% url 'students:dashboard' %}"><i class="fa-solid fa-gauge-high me-2"></i> Trang của tôi</a></li>{% endif %}
-                                {% if request.user.profile.role == 'admin' %}<li><a class="dropdown-item" href="{% url 'admin_mofi_dashboard' %}"><i class="fa-solid fa-shield-halved me-2"></i> Trang quản trị</a></li>{% endif %}
+                                {% if la_can_bo %}<li><a class="dropdown-item" href="{% url 'admin_dashboard' %}"><i class="fa-solid fa-gauge-high me-2"></i> Trang quản trị</a></li>{% else %}<li><a class="dropdown-item" href="{% url 'students:dashboard' %}"><i class="fa-solid fa-gauge-high me-2"></i> Trang của tôi</a></li><li><a class="dropdown-item" href="{% url 'students:bd' %}"><i class="fa-solid fa-user-graduate me-2"></i> Đăng ký lớp bồi dưỡng</a></li><li><a class="dropdown-item" href="{% url 'students:dk_list' %}"><i class="fa-solid fa-people-group me-2"></i> Chọn nhóm học</a></li><li><a class="dropdown-item" href="{% url 'students:yeu_cau_ho_tro' %}"><i class="fa-regular fa-life-ring me-2"></i> Yêu cầu hỗ trợ</a></li>{% endif %}
                                 <li><a class="dropdown-item text-danger" href="{% url 'students:dang_xuat' %}"><i class="fa-solid fa-arrow-right-from-bracket me-2"></i> Đăng xuất</a></li>
                             </ul>
                         </div>
@@ -114,21 +112,21 @@
                 <div class="row g-4">
                     <div class="col-lg-5">
                         <a href="{% url 'students:home' %}" class="student-footer-brand">
-                            <img src="{% static 'html/assets/img/image.png' %}" alt="HUMG">
-                            <span><strong>CFI HUMG</strong><small>Centre for Foreign Languages and Informatics</small></span>
+                            <img src="{% static 'html/assets/img/image.png' %}" alt="{{ ten_viet_tat }}">
+                            <span><strong>{{ ten_viet_tat }}</strong><small>{{ ten_tieng_anh }}</small></span>
                         </a>
                         <p>Đồng hành cùng sinh viên HUMG hoàn thiện chuẩn đầu ra ngoại ngữ và công nghệ thông tin.</p>
                         <div class="student-footer-social">
                             <a href="#" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
                             <a href="#" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
-                            <a href="https://zalo.me/0342453637" aria-label="Zalo">Zalo</a>
+                            <a href="https://zalo.me/{{ tt_dien_thoai_so }}" aria-label="Zalo">Zalo</a>
                         </div>
                     </div>
                     <div class="col-6 col-lg-2">
                         <h2>Tiện ích</h2>
-                        <a href="{% url 'students:tra_cuu' %}">Tra cứu kết quả</a>
-                        <a href="{% url 'students:lich_thi' %}">Lịch thi</a>
-                        <a href="{% url 'students:nop_chung_chi' %}">Nộp chứng chỉ</a>
+                        <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %}>Tra cứu kết quả</a>
+                        <a href="{{ lich_thi_url }}" {% if tra_cuu_ngoai %}target="_blank" rel="noopener"{% endif %}>Lịch thi</a>
+                        <a href="{% url 'students:nop_chung_chi' %}">{% if nop_cc_online %}Nộp chứng chỉ{% else %}Chứng chỉ{% endif %}</a>
                         <a href="{% url 'students:quy_che_list' %}">Quy chế</a>
                     </div>
                     <div class="col-6 col-lg-2">
@@ -139,21 +137,21 @@
                     </div>
                     <div class="col-lg-3">
                         <h2>Liên hệ</h2>
-                        <p class="student-contact-line"><i class="fa-solid fa-location-dot"></i><span>Tầng 4, nhà C 5 tầng, Khu A, Trường Đại học Mỏ – Địa chất</span></p>
-                        <p class="student-contact-line"><i class="fa-solid fa-phone"></i><span>034.245.3637</span></p>
-                        <p class="student-contact-line"><i class="fa-regular fa-envelope"></i><span>cfi@humg.edu.vn</span></p>
+                        <p class="student-contact-line"><i class="fa-solid fa-location-dot"></i><span>{{ tt_van_phong }}</span></p>
+                        <p class="student-contact-line"><i class="fa-solid fa-phone"></i><span>{{ tt_dien_thoai }}</span></p>
+                        <p class="student-contact-line"><i class="fa-regular fa-envelope"></i><span>{{ tt_email }}</span></p>
                     </div>
                 </div>
                 <div class="student-footer-bottom">
-                    <span>© 2026 Trung tâm Ngoại ngữ – Tin học HUMG.</span>
+                    <span>© {% now "Y" %} {{ ten_trung_tam }}.</span>
                     <span>Thiết kế cho trải nghiệm học tập hiện đại.</span>
                 </div>
             </div>
         </footer>
 
         <div class="student-mobile-actions">
-            <a href="tel:0342453637"><i class="fa-solid fa-phone"></i><span>Gọi ngay</span></a>
-            <a href="{% url 'students:tra_cuu' %}"><i class="fa-solid fa-magnifying-glass"></i><span>Tra cứu</span></a>
+            <a href="tel:{{ tt_dien_thoai_so }}"><i class="fa-solid fa-phone"></i><span>Gọi ngay</span></a>
+            <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %}><i class="fa-solid fa-magnifying-glass"></i><span>Tra cứu</span></a>
             {% if request.user.is_authenticated %}
             <a href="{% url 'students:dashboard' %}"><i class="fa-regular fa-user"></i><span>Hồ sơ</span></a>
             {% else %}

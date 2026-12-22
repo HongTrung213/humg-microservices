@@ -1,0 +1,74 @@
+{% extends 'students/base.html' %}
+{% block title %}Đăng ký lớp bồi dưỡng - {{ ten_viet_tat }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <nav aria-label="Breadcrumb"><ol class="breadcrumb bg-transparent p-0 m-0">
+        <li class="breadcrumb-item"><a href="{% url 'students:home' %}">Trang chủ</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Đăng ký lớp bồi dưỡng</li></ol></nav>
+    <div class="post-list-head mt-3"><h1 class="post-list-title">Đăng ký lớp bồi dưỡng chuẩn đầu ra</h1></div>
+    <p class="text-muted">Đăng ký trên Cổng, nộp học phí theo hướng dẫn. Trung tâm đối soát ngân hàng; khi đủ số lượng sẽ mở lớp và mời bạn chọn nhóm học. Nếu chưa xếp được lớp, học phí được <b>bảo lưu</b> cho đợt sau, không phải nộp lại.</p>
+
+    <div class="row g-3">
+    {% for x in cac_loai %}
+        <div class="col-lg-6"><section class="card h-100" aria-labelledby="bd-{{ x.ch.loai }}">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <h2 class="h5 fw-bold mb-0" id="bd-{{ x.ch.loai }}">{{ x.ch.ten_mon }}</h2>
+                    {% if x.dat %}<span class="badge-status badge-success">Bạn đã đạt</span>{% elif x.ch.mo_dang_ky %}<span class="badge-status badge-success">Đang mở đăng ký</span>{% else %}<span class="badge-status badge-secondary">Chưa mở đăng ký</span>{% endif %}
+                </div>
+                <p class="small text-muted mb-3">{{ x.ch.loai_label }}{% if x.ch.hoc_phi_text %} · Học phí {{ x.ch.hoc_phi_text }}{% endif %} · Hình thức: {% for h in x.ch.hinh_thuc %}{{ h.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+
+                {% if x.hien_tai %}
+                {% with r=x.hien_tai %}
+                <div class="border rounded-3 p-3 mb-2">
+                    <div class="d-flex justify-content-between flex-wrap gap-2"><span>Mã đăng ký <b class="fs-5">{{ r.ma_dang_ky }}</b></span><span class="badge-status badge-{{ r.tone }}">{{ r.trang_thai_label }}</span></div>
+                    <div class="small text-muted mt-1">{{ r.hinh_thuc_label }}{% if r.sdt %} · SĐT {{ r.sdt }}{% endif %} · đăng ký {{ r.ngay_dang_ky|date:"d/m/Y" }}</div>
+                    {% if r.dot_id and r.trang_thai != 'DA_XEP_LOP' %}
+                    <p class="small mt-2 mb-1">Bạn có trong đợt phân lớp <b>{{ r.dot_ten }}</b>{% if r.nhom %} – <b>Nhóm {{ r.nhom }}</b>{% endif %}.</p>
+                    <a class="btn btn-primary btn-sm" href="{% url 'students:dk_dot' r.dot_id %}">Xem lịch, chọn nhóm học</a>
+                    {% elif r.trang_thai == 'DA_DANG_KY' %}
+                    <p class="small mt-2 mb-2">Vui lòng nộp học phí. Ghi <b>mã đăng ký {{ r.ma_dang_ky }}</b> trong nội dung chuyển khoản để Trung tâm đối soát.</p>
+                    {% if x.ch.huong_dan_nop_tien %}<div class="small bg-light rounded-3 p-2 mb-2" style="white-space:pre-line">{{ x.ch.huong_dan_nop_tien }}</div>{% endif %}
+                    <form method="post" action="{% url 'students:bd_huy' r.id %}" onsubmit="return confirm('Hủy đăng ký {{ r.ma_dang_ky }}? Chỉ hủy được khi Trung tâm chưa đối soát học phí.')">{% csrf_token %}<button class="btn btn-outline-danger btn-sm">Hủy đăng ký</button></form>
+                    {% elif r.trang_thai == 'DA_DOI_SOAT' %}
+                    <p class="small mt-2 mb-0">Trung tâm đã xác nhận học phí. Bạn sẽ được mời chọn nhóm học khi lớp mở.</p>
+                    {% elif r.trang_thai == 'DA_XEP_LOP' %}
+                    <p class="small mt-2 mb-2">Bạn đã được xếp lớp{% if r.nhom %} <b>Nhóm {{ r.nhom }}</b>{% endif %}{% if r.dot_ten %} – {{ r.dot_ten }}{% endif %}. Nếu cần học lại, vui lòng liên hệ Trung tâm.</p>
+                    {% if r.dot_id %}<a class="btn btn-outline-humg-blue btn-sm" href="{% url 'students:dk_dot' r.dot_id %}">Xem lịch học</a>{% endif %}
+                    {% else %}
+                    <p class="small mt-2 mb-0">Học phí đang được bảo lưu. Bạn sẽ được đưa vào đợt phân lớp tiếp theo.</p>
+                    {% endif %}
+                </div>
+                {% endwith %}
+                {% elif x.dat %}
+                <p class="mb-0">Bạn đã đạt chuẩn này, không cần đăng ký lớp bồi dưỡng.</p>
+                {% elif x.ch.mo_dang_ky %}
+                <form method="post" class="row g-2">{% csrf_token %}<input type="hidden" name="loai" value="{{ x.ch.loai }}">
+                    <fieldset class="col-12"><legend class="form-label fs-6 mb-1">Hình thức học</legend>
+                        {% for h in x.ch.hinh_thuc %}<div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="hinh_thuc" value="{{ h.value }}" id="ht-{{ x.ch.loai }}-{{ h.value }}" required {% if x.ch.hinh_thuc|length == 1 %}checked{% endif %}><label class="form-check-label" for="ht-{{ x.ch.loai }}-{{ h.value }}">{{ h.label }}</label></div>{% endfor %}
+                    </fieldset>
+                    <div class="col-sm-6"><label class="form-label" for="sdt-{{ x.ch.loai }}">Số điện thoại</label><input id="sdt-{{ x.ch.loai }}" name="sdt" type="tel" class="form-control" value="{{ sdt }}" required autocomplete="tel"></div>
+                    <div class="col-sm-6"><label class="form-label" for="gc-{{ x.ch.loai }}">Ghi chú (nếu có)</label><input id="gc-{{ x.ch.loai }}" name="ghi_chu" class="form-control" maxlength="255" placeholder="Thời gian học mong muốn…"></div>
+                    <div class="col-12"><button class="btn btn-primary">Đăng ký</button>
+                        <span class="small text-muted ms-2">Họ tên, lớp, khóa lấy theo hồ sơ{% if sv %} ({{ sv.ho_ten }}{% if sv.lop %}, {{ sv.lop }}{% endif %}){% endif %}.</span></div>
+                </form>
+                {% else %}
+                <p class="mb-0 text-muted">Trung tâm sẽ thông báo khi mở đăng ký.</p>
+                {% endif %}
+            </div>
+        </section></div>
+    {% empty %}
+        <div class="col-12"><div class="empty-state py-5"><i class="fa-solid fa-user-graduate"></i><strong>Chưa có lớp bồi dưỡng để đăng ký</strong>Cần hỗ trợ: <a href="{% url 'students:yeu_cau_ho_tro' %}">gửi yêu cầu</a>.</div></div>
+    {% endfor %}
+    </div>
+
+    {% if lich_su %}
+    <h2 class="h6 fw-bold mt-4">Lịch sử đăng ký</h2>
+    <div class="table-responsive"><table class="table table-sm align-middle">
+        <thead><tr><th>Mã ĐK</th><th>Lớp</th><th>Hình thức</th><th>Ngày đăng ký</th><th>Trạng thái</th></tr></thead>
+        <tbody>{% for r in lich_su %}<tr><td class="fw-semibold">{{ r.ma_dang_ky }}</td><td>{{ r.loai_label }}</td><td>{{ r.hinh_thuc_label }}</td><td class="small">{{ r.ngay_dang_ky|date:"d/m/Y" }}</td>
+            <td><span class="badge-status badge-{{ r.tone }}">{{ r.trang_thai_label }}</span>{% if r.nhom %} <span class="small">Nhóm {{ r.nhom }}</span>{% endif %}{% if r.trang_thai == 'HUY' and r.ly_do %}<div class="small text-muted">{{ r.ly_do }}</div>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+</div>
+{% endblock %}
