@@ -144,9 +144,6 @@ TT_DIA_CHI = os.getenv('TT_DIA_CHI', 'Số 18 Phố Viên, Đông Ngạc, Hà N�
 TT_VAN_PHONG = os.getenv('TT_VAN_PHONG', 'Tầng 4, nhà C (5 tầng), Khu A, Trường Đại học Mỏ – Địa chất')
 TT_DIEN_THOAI = os.getenv('TT_DIEN_THOAI', '034.245.3637')
 TT_EMAIL = os.getenv('TT_EMAIL', 'cfi@humg.edu.vn')
-# Trang "Quên mật khẩu": link đặt lại mật khẩu email trường (Microsoft 365). Để trống nếu Trường không bật
-# tự đặt lại mật khẩu trên Microsoft – khi đó trang chỉ hướng dẫn liên hệ bộ phận quản lý email của Trường.
-MS_DAT_LAI_MAT_KHAU_URL = os.getenv('MS_DAT_LAI_MAT_KHAU_URL', 'https://passwordreset.microsoftonline.com/')
 
 # Hệ thống tra cứu kết quả thi của Trung tâm (kqt.cfi.humg.edu.vn).
 #  - KQT_URL: trang tra cứu; sinh viên bấm "Tra cứu" sẽ được chuyển sang đây.
