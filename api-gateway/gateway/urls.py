@@ -7,6 +7,7 @@ from . import views as gateway_views
 from . import cms_views
 from . import file_admin_views
 from . import dangky_views
+from . import boiduong_views
 from . import cdr_views
 from . import ta_chinh_khoa_views
 from . import support_views
@@ -167,6 +168,20 @@ urlpatterns = [
     path('admin/dang-ky-lop/<int:did>/sinh-vien/<int:sid>/edit/', dangky_views.dk_sv_edit, name='dk_sv_edit'),
     path('admin/dang-ky-lop/<int:did>/sinh-vien/<int:sid>/delete/', dangky_views.dk_sv_delete, name='dk_sv_delete'),
     path('admin/dang-ky-lop/<int:did>/sinh-vien/<int:sid>/doi-nhom/', dangky_views.dk_doi_nhom, name='dk_doi_nhom'),
+    path('admin/dang-ky-lop/<int:did>/sinh-vien/<int:sid>/go-nhom/', dangky_views.dk_go_nhom, name='dk_go_nhom'),
+    path('admin/dang-ky-lop/<int:did>/sinh-vien/them/', dangky_views.dk_sv_them, name='dk_sv_them'),
+    path('admin/dang-ky-lop/<int:did>/nhom-moi/', dangky_views.dk_nhom_editor, name='dk_nhom_moi'),
+    path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/editor/', dangky_views.dk_nhom_editor, name='dk_nhom_editor'),
+    path('admin/dang-ky-lop/<int:did>/ket-thuc-phan-lop/', dangky_views.dk_ket_thuc, name='dk_ket_thuc'),
+    # Đăng ký lớp bồi dưỡng CĐR (Tin học, Ngoại ngữ): cấu hình, đối soát, phân lớp
+    path('admin/lop-boi-duong-cdr/', boiduong_views.bd_dang_ky, name='bd_dang_ky'),
+    path('admin/lop-boi-duong-cdr/cau-hinh/<str:loai>/', boiduong_views.bd_cau_hinh, name='bd_cau_hinh'),
+    path('admin/lop-boi-duong-cdr/them/', boiduong_views.bd_them, name='bd_them'),
+    path('admin/lop-boi-duong-cdr/xuat/', boiduong_views.bd_xuat, name='bd_xuat'),
+    path('admin/lop-boi-duong-cdr/doi-soat/', boiduong_views.bd_doi_soat, name='bd_doi_soat'),
+    path('admin/lop-boi-duong-cdr/doi-soat/xac-nhan/', boiduong_views.bd_doi_soat_xac_nhan, name='bd_doi_soat_xac_nhan'),
+    path('admin/lop-boi-duong-cdr/trang-thai/', boiduong_views.bd_trang_thai, name='bd_trang_thai'),
+    path('admin/lop-boi-duong-cdr/phan-lop/', boiduong_views.bd_phan_lop, name='bd_phan_lop'),
     path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/si-so/', dangky_views.dk_nhom_si_so, name='dk_nhom_si_so'),
     path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/export/', dangky_views.dk_xuat_nhom, name='dk_xuat_nhom'),
     path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/lich/add/', dangky_views.dk_lich_them, name='dk_lich_them'),

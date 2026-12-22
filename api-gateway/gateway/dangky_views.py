@@ -1,13 +1,17 @@
 # -*- coding: utf-8 -*-
-"""Đăng ký lớp Trình độ ngoại ngữ (TĐNN) theo đợt – giao diện trên Gateway, dữ liệu ở training-service (/api/dangky/).
+"""Đăng ký lớp theo đợt (TATC / TĐNN / phân lớp bồi dưỡng CĐR, bản V15) – giao diện trên Gateway, dữ liệu ở training-service
+(/api/dangky/).
 
 Cán bộ Trung tâm (admin, staff): tạo đợt + TKB -> tải danh sách SV đã đóng tiền (kèm Nhóm ban đầu) -> mở đăng ký
 -> theo dõi sĩ số, đổi lớp hộ, sửa sĩ số / lịch -> xuất danh sách lớp theo mẫu DanhsachTATC.
 Sinh viên: BẮT BUỘC đăng nhập cổng; MSSV lấy từ tài khoản đăng nhập (không cho nhập tay) rồi đối chiếu danh sách đợt.
 Sĩ số được cập nhật bằng cách hỏi lại vài giây một lần (không cần WebSocket / Redis).
 """
+import json
+
 import requests
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
@@ -114,6 +118,40 @@ def dk_buoc_2(request, did):
     return render(request, 'admin/dangky/buoc_2.html', {'d': d, 'c': _gan_nhan(d['campaign']), 'groups': _gan_nhom(d['groups'])})
 
 
+LOC_SV = [('all', 'Tất cả'), ('registered', 'Đã có nhóm'), ('unregistered', 'Chưa có nhóm')]
+CO_TRANG = (10, 25, 50, 100)
+
+
+def _loc_sinh_vien(request, d):
+    """Lọc + phân trang danh sách sinh viên của đợt (V15): trạng thái, hình thức, nhóm, tìm kiếm, 10/25/50/100 dòng."""
+    g = request.GET
+    loc = list(LOC_SV) + ([('missing', 'Thiếu SĐT')] if d['campaign'].get('mode_based') else [])
+    status = g.get('status') if g.get('status') in dict(loc) else 'all'
+    mode = g.get('mode', '')
+    nhom = g.get('group', '')
+    q = ' '.join(g.get('q', '').split())[:100].lower()
+    size = next((n for n in CO_TRANG if str(n) == g.get('size')), 25)
+    rows = d['students']
+    if status == 'missing':
+        rows = [s for s in rows if not s.get('phone')]
+    elif status in ('registered', 'unregistered'):
+        rows = [s for s in rows if bool(s.get('group_id')) == (status == 'registered')]
+    if mode:
+        rows = [s for s in rows if s.get('learning_mode') == mode]
+    if nhom:
+        rows = [s for s in rows if str(s.get('group_id')) == nhom]
+    if q:
+        rows = [s for s in rows if q in ' '.join(str(s.get(k) or '') for k in (
+            'student_code', 'full_name', 'administrative_class', 'cohort', 'phone', 'learning_mode_label')).lower()]
+    trang = Paginator(rows, size).get_page(g.get('page'))
+    trang.links = list(trang.paginator.get_elided_page_range(trang.number, on_each_side=1, on_ends=1))
+    giu = {k: v for k, v in g.items() if k in ('q', 'status', 'mode', 'group', 'size') and v}
+    return {'trang': trang, 'loc': loc, 'loc_status': status, 'loc_mode': mode, 'loc_group': nhom,
+            'loc_q': g.get('q', ''), 'co_trang': CO_TRANG, 'size': size, 'giu': giu,
+            'giu_qs': '&'.join(f'{k}={requests.utils.quote(str(v))}' for k, v in giu.items()),
+            'tong_loc': len(rows)}
+
+
 @admin_required
 def dk_dot_detail(request, did):
     if request.method == 'POST':           # sửa thông tin đợt
@@ -126,10 +164,24 @@ def dk_dot_detail(request, did):
         messages.error(request, 'Không tìm thấy đợt đăng ký hoặc training-service chưa chạy.')
         return redirect('dk_dot_list')
     d = _json(resp, {})
-    return render(request, 'admin/dangky/dot_detail.html', {
-        'd': d, 'c': _gan_nhan(d['campaign']), 'groups': _gan_nhom(d['groups']), 'students': d['students'],
-        'stats': d['stats'], 'week': d['week'], 'editable': d['editable'], 'is_open': d['is_open'],
-        'cal_admin': True})
+    groups = _gan_nhom(d['groups'])
+    for g in groups:
+        g.setdefault('active', True)
+        g['learning_mode'] = g.get('learning_mode') or ''
+    for g in groups:      # nhóm được chuyển tới: cùng hình thức, đang hoạt động
+        g['targets'] = [t for t in groups if t['active'] and t['learning_mode'] == g['learning_mode']]
+    theo_mode = {}
+    for g in groups:
+        if g['active']:
+            theo_mode.setdefault(g['learning_mode'], []).append(g)
+    ctx = {'d': d, 'c': _gan_nhan(d['campaign']), 'groups': groups, 'students': d['students'],
+           'stats': d['stats'], 'week': d['week'], 'editable': d['editable'], 'is_open': d['is_open'],
+           'cal_admin': True, 'modes': d.get('modes') or [], 'nhom_theo_mode': theo_mode,
+           'mode_based': d['campaign'].get('mode_based'), 'xong': d['campaign'].get('phan_lop_xong'),
+           'nhom_json': json.dumps({str(k): [{'id': g['id'], 'code': g['group_code'], 'registered': g['registered'],
+                                               'capacity': g['capacity']} for g in v] for k, v in theo_mode.items()})}
+    ctx.update(_loc_sinh_vien(request, d))
+    return render(request, 'admin/dangky/dot_detail.html', ctx)
 
 
 def _post_tep(request, did, duong_dan, anchor):
@@ -168,20 +220,81 @@ def dk_dot_delete(request, did):
     return _ve_chi_tiet(did)
 
 
+def _ve_danh_sach(request, did):
+    """Quay lại tab Sinh viên, giữ bộ lọc / trang đang xem (chỉ các tham số đã biết, không chuyển hướng tự do)."""
+    giu = {k: request.POST.get('_' + k) for k in ('q', 'status', 'mode', 'group', 'size', 'page') if request.POST.get('_' + k)}
+    qs = '&'.join(f'{k}={requests.utils.quote(str(v))}' for k, v in giu.items())
+    return redirect(reverse('dk_dot_detail', args=[did]) + (f'?{qs}' if qs else '') + '#sinh-vien')
+
+
 @admin_required
 @require_POST
 def dk_sv_edit(request, did, sid):
     data = {k: request.POST.get(k, '') for k in ('student_code', 'full_name', 'date_of_birth', 'gender',
-                                                  'administrative_class', 'hl', 'note')}
+                                                  'administrative_class', 'hl', 'note', 'phone', 'learning_mode',
+                                                  'cohort', 'tuition', 'deferral', 'release')}
     _bao(request, call_api(request, 'PATCH', DK + f'dot/{did}/sinh-vien/{sid}/', data=data))
-    return _ve_chi_tiet(did, 'sinh-vien')
+    return _ve_danh_sach(request, did)
+
+
+@admin_required
+@require_POST
+def dk_sv_them(request, did):
+    data = {k: request.POST.get(k, '') for k in ('student_code', 'full_name', 'phone', 'learning_mode', 'date_of_birth',
+                                                  'group_id', 'cohort', 'administrative_class', 'note')}
+    resp = call_api(request, 'POST', DK + f'dot/{did}/sinh-vien/', data=data)
+    if _bao(request, resp):
+        code = (_json(resp, {}) or {}).get('student_code', '')
+        return redirect(reverse('dk_dot_detail', args=[did]) + f'?q={code}#sinh-vien')
+    return _ve_danh_sach(request, did)
+
+
+@admin_required
+@require_POST
+def dk_go_nhom(request, did, sid):
+    if request.POST.get('confirm') != 'yes':
+        messages.warning(request, 'Cần xác nhận trước khi gỡ sinh viên khỏi nhóm.')
+    else:
+        _bao(request, call_api(request, 'POST', DK + f'dot/{did}/sinh-vien/{sid}/go-nhom/',
+                               data={'group_id': request.POST.get('group_id', '')}))
+    if request.POST.get('tu') == 'nhom':
+        return _ve_chi_tiet(did, 'nhom')
+    return _ve_danh_sach(request, did)
+
+
+@admin_required
+def dk_nhom_editor(request, did, gid=None):
+    """Cửa sổ "Sửa nhóm và lịch" (V15): GET lấy dữ liệu nhóm, POST lưu. Trả JSON cho trang."""
+    path = DK + (f'dot/{did}/nhom/{gid}/editor/' if gid else f'dot/{did}/nhom-moi/')
+    if request.method == 'GET':
+        resp = call_api(request, 'GET', path)
+    elif request.method == 'POST':
+        data = {k: request.POST.get(k, '') for k in ('action', 'version', 'group_code', 'subject_name', 'subject_code',
+                                                      'capacity', 'active', 'learning_mode', 'lessons',
+                                                      'confirm_delete', 'confirm_schedule')}
+        resp = call_api(request, 'POST', path, data=data)
+    else:
+        return JsonResponse({'detail': 'Phương thức không hỗ trợ.'}, status=405)
+    if resp is None:
+        return JsonResponse({'detail': 'Không kết nối được training-service.'}, status=502)
+    data = _json(resp, {}) or {}
+    if request.method == 'POST' and resp.status_code == 200 and data.get('message'):
+        messages.success(request, data['message'])
+    return JsonResponse(data, status=resp.status_code)
+
+
+@admin_required
+@require_POST
+def dk_ket_thuc(request, did):
+    _bao(request, call_api(request, 'POST', DK + f'dot/{did}/ket-thuc-phan-lop/', data={}))
+    return _ve_chi_tiet(did)
 
 
 @admin_required
 @require_POST
 def dk_sv_delete(request, did, sid):
     _bao(request, call_api(request, 'DELETE', DK + f'dot/{did}/sinh-vien/{sid}/'), ok=(200, 204))
-    return _ve_chi_tiet(did, 'sinh-vien')
+    return _ve_danh_sach(request, did)
 
 
 @admin_required
@@ -189,6 +302,8 @@ def dk_sv_delete(request, did, sid):
 def dk_doi_nhom(request, did, sid):
     _bao(request, call_api(request, 'POST', DK + f'dot/{did}/sinh-vien/{sid}/doi-nhom/',
                            data={'group_id': request.POST.get('group_id')}))
+    if request.POST.get('tu') == 'sinh-vien':
+        return _ve_danh_sach(request, did)
     return _ve_chi_tiet(did, 'nhom')
 
 
@@ -201,7 +316,7 @@ def dk_nhom_si_so(request, did, gid):
 
 def _du_lieu_lich(request):
     return {k: request.POST.get(k, '') for k in ('day_of_week', 'start_period', 'number_of_periods', 'room',
-                                                 'start_date', 'end_date')}
+                                                 'time_label', 'start_date', 'end_date')}
 
 
 @admin_required
@@ -249,7 +364,7 @@ def _ma_sv(request):
 
 def _chi_sinh_vien(request):
     if vai_tro(request.user) != 'student':
-        messages.info(request, 'Trang đăng ký lớp TĐNN dành cho tài khoản sinh viên. Cán bộ quản lý đợt tại trang quản trị.')
+        messages.info(request, 'Trang đăng ký lớp theo đợt dành cho tài khoản sinh viên. Cán bộ quản lý đợt tại trang quản trị.')
         return redirect('dk_dot_list' if vai_tro(request.user) in ('admin', 'staff') else 'students:home')
     return None
 
@@ -296,7 +411,7 @@ def sv_dk_dot(request, did):
     request.session['dk_dot_ok'] = sorted(ds)[-20:]      # được phép xem sĩ số (polling) của đợt này
     return render(request, 'students/dangky_dot.html', {
         'd': d, 'c': _gan_nhan(d['campaign']), 'groups': _gan_nhom(d['groups']), 'sv': d['student'],
-        'week': d['week'], 'is_open': d['is_open'], 'cal_admin': False,
+        'week': d['week'], 'is_open': d['is_open'], 'cal_admin': False, 'mode_based': d['campaign'].get('mode_based'),
         'nhom_cua_toi': next((g for g in d['groups'] if g['id'] == d['student'].get('group_id')), None)})
 
 

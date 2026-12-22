@@ -449,8 +449,14 @@ def admin_mofi_dashboard(request):
         CERT_SERVICE + 'chungchi/',
         EXAM_SERVICE + 'dotthi/',
         REPORT_SERVICE + 'chua-dat-chuan/?loai=th',
+        TRAINING_SERVICE + 'dangky/bd/canh-bao/',
     ]
     res = parallel_api_get(request, urls, ttl=60)
+    # Lớp bồi dưỡng CĐR: hình thức nào đủ sĩ số tối thiểu -> cảnh báo cán bộ ngay khi đăng nhập
+    canh_bao_bd = [x for x in (res.get(urls[8]) or []) if isinstance(x, dict) and x.get('du')] \
+        if isinstance(res.get(urls[8]), list) else []
+    for x in canh_bao_bd:
+        x['du_ds'] = [h for h in x.get('hinh_thuc') or [] if h.get('du')]
 
     def _as_list(data):
         if isinstance(data, dict):
@@ -539,6 +545,7 @@ def admin_mofi_dashboard(request):
         'so_dot_gan_day': len(dot_gan_day),
         'dot_dang_dien_ra': dot_dang_dien_ra,
         'tong_khoa': tong_khoa,
+        'canh_bao_bd': canh_bao_bd,
     }
     return render(request, 'admin/admin_dashboard.html', context)
 

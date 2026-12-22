@@ -4,6 +4,7 @@ from . import support_views
 from . import cert_views
 from . import cms_views
 from . import dangky_views
+from . import boiduong_views
 
 app_name = 'students'
 
@@ -43,6 +44,10 @@ urlpatterns = [
     path('dang-ky-lop-tdnn/<int:did>/', dangky_views.sv_dk_dot, name='dk_dot'),
     path('dang-ky-lop-tdnn/<int:did>/chon-nhom/', dangky_views.sv_dk_chon, name='dk_chon'),
     path('dang-ky-lop-tdnn/<int:did>/si-so/', dangky_views.sv_dk_si_so, name='dk_si_so'),
+
+    # Đăng ký lớp bồi dưỡng CĐR (bắt buộc đăng nhập)
+    path('dang-ky-lop-boi-duong/', boiduong_views.sv_bd, name='bd'),
+    path('dang-ky-lop-boi-duong/<int:dk_id>/huy/', boiduong_views.sv_bd_huy, name='bd_huy'),
 
     # Lịch thi
     path('lich-thi/', gateway_views.lich_thi, name='lich_thi'),

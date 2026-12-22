@@ -119,6 +119,10 @@ class NghiepVuTests(TestCase):
             register_or_change(self.a, gk.id)
 
     def test_import_lai_tkb_giu_nguyen_nguyen_vong_va_chan_bo_nhom_dang_co_sv(self):
+        with self.assertRaises(ValueError):          # V15: chỉ nhập file khi đợt đã đóng
+            sync_timetable_rows(self.c, parse_timetable(file_tkb(cap1=30)))
+        self.c.status = Campaign.Status.CLOSED
+        self.c.save()
         parsed = parse_timetable(file_tkb(cap1=30))
         sync_timetable_rows(self.c, parsed)
         self.g1.refresh_from_db()
@@ -217,9 +221,9 @@ class ApiTests(TestCase):
                                                  format='json').status_code, 400)
         self.as_('staff').patch(f"/api/dangky/dot/{did}/nhom/{g1['id']}/", {'capacity': 25}, format='json')
         r = self.as_('staff').post(f"/api/dangky/dot/{did}/nhom/{g1['id']}/lich/", {
-            'day_of_week': 7, 'start_period': 11, 'number_of_periods': 3, 'start_date': '2026-09-12',
+            'day_of_week': 7, 'start_period': 12, 'number_of_periods': 3, 'start_date': '2026-09-12',
             'end_date': '2026-11-28'}, format='json')
-        self.assertEqual(r.status_code, 400)                         # tiết 11 + 3 > 12
+        self.assertEqual(r.status_code, 400)                         # tiết 12 + 3 > 13
         r = self.as_('staff').post(f"/api/dangky/dot/{did}/nhom/{g1['id']}/lich/", {
             'day_of_week': 7, 'start_period': 7, 'number_of_periods': 3, 'room': 'C401', 'start_date': '12/09/2026',
             'end_date': '28/11/2026'}, format='json')

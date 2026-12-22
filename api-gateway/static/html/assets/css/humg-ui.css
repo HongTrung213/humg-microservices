@@ -3468,8 +3468,22 @@ html[data-theme="dark"] .post-tag.is-pin { background: #3a1f22; color: #ffb4b8; 
 .dk-reimport small { color: var(--humg-muted); display: block; font-size: 12px; }
 .dk-reimport input[type=file] { max-width: 260px; }
 .dk-tabs { border-bottom: 1px solid var(--humg-border); display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; }
-.dk-tabs button { background: transparent; border: 0; border-bottom: 3px solid transparent; color: var(--humg-muted); font-weight: 700; padding: 10px 14px; }
-.dk-tabs button[aria-selected="true"] { border-bottom-color: var(--humg-blue); color: var(--humg-blue); }
+.dk-tabs button, .dk-tabs a { background: transparent; border: 0; border-bottom: 3px solid transparent; color: var(--humg-muted); font-weight: 700; padding: 10px 14px; }
+.dk-tabs button[aria-selected="true"], .dk-tabs a[aria-selected="true"] { border-bottom-color: var(--humg-blue); color: var(--humg-blue); }
+/* V15: lọc danh sách sinh viên / đăng ký bồi dưỡng */
+.dk-roster-filter { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
+.dk-roster-filter .form-select, .dk-roster-filter .form-control { max-width: 220px; width: auto; }
+.dk-roster-filter input[type="search"] { min-width: 220px; }
+.dk-roster-filter .dk-size { max-width: 110px; }
+.dk-mode-table { background: var(--humg-surface); border: 1px solid var(--humg-border); border-radius: 12px; caption-side: top; overflow: hidden; }
+.dk-mode-table caption { padding: 0 0 6px; }
+.dk-group.is-reserve { border-style: dashed; opacity: .85; }
+.dk-group-tags { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.dk-pick { min-width: 150px; }
+.dk-lessons .form-control, .dk-lessons .form-select { min-width: 86px; }
+.dk-lessons [data-k="day_of_week"] { min-width: 104px; }
+.dk-lessons [data-k="time_label"] { min-width: 120px; }
+.dk-lessons [data-k="start_date"], .dk-lessons [data-k="end_date"] { min-width: 140px; }
 .dk-tabs button span { background: var(--humg-surface-soft); border-radius: 99px; font-size: 12px; margin-left: 4px; padding: 1px 8px; }
 .dk-pane[hidden] { display: none !important; }
 .dk-groups { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
@@ -3520,13 +3534,13 @@ html[data-theme="dark"] .post-tag.is-pin { background: #3a1f22; color: #ffb4b8; 
 .dk-week-bar span { color: var(--humg-muted); font-size: 12px; }
 .dk-cal-scroll { background: var(--humg-surface); border: 1px solid var(--humg-border); border-radius: 16px; overflow: auto; }
 .dk-cal { --dk-h: 52px; min-width: 980px; }
-.dk-cal-head, .dk-cal-body { display: grid; grid-template-columns: 62px repeat(6, minmax(140px, 1fr)); }
+.dk-cal-head, .dk-cal-body { display: grid; grid-template-columns: 62px repeat(var(--dk-days, 6), minmax(140px, 1fr)); }
 .dk-cal-head { background: var(--humg-surface); border-bottom: 1px solid var(--humg-border); position: sticky; top: 0; z-index: 5; }
 .dk-cal-head > div { align-items: center; border-right: 1px solid var(--humg-border); display: flex; flex-direction: column; justify-content: center; min-height: 52px; }
 .dk-cal-head strong { font-size: 13px; }
 .dk-cal-head span { color: var(--humg-muted); font-size: 11px; font-weight: 600; }
 .dk-cal-head .is-today { background: var(--humg-sky); }
-.dk-cal-axis, .dk-cal-col { height: calc(var(--dk-h) * 12); }
+.dk-cal-axis, .dk-cal-col { height: calc(var(--dk-h) * var(--dk-periods, 13)); }
 .dk-cal-axis { background: var(--humg-surface-soft); border-right: 1px solid var(--humg-border); }
 .dk-cal-axis div, .dk-cal-slot { border-bottom: 1px solid var(--humg-border); height: var(--dk-h); }
 .dk-cal-axis div { color: var(--humg-muted); font-size: 12px; font-weight: 700; padding-top: 6px; text-align: center; }

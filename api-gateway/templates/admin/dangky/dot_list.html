@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
-{% block title %}Đăng ký lớp TĐNN{% endblock %}
-{% block page_title %}<i class="fa-solid fa-people-group"></i>Đăng ký lớp TĐNN theo đợt{% endblock %}
-{% block breadcrumb_items %}<li class="breadcrumb-item">Đào tạo</li><li class="breadcrumb-item active" aria-current="page">Đăng ký lớp TĐNN</li>{% endblock %}
+{% block title %}Đăng ký lớp theo đợt{% endblock %}
+{% block page_title %}<i class="fa-solid fa-people-group"></i>Đăng ký lớp theo đợt (TATC, TĐNN, bồi dưỡng CĐR){% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item">Đào tạo</li><li class="breadcrumb-item active" aria-current="page">Đăng ký lớp theo đợt</li>{% endblock %}
 {% block page_actions %}
 <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#taoDotModal"><i class="fa-solid fa-plus"></i> Tạo đợt mới</button>
 {% endblock %}
@@ -9,7 +9,7 @@
 {% block content %}
 <ol class="dk-steps">
     <li><b>Tạo đợt + tải TKB</b><span>File TKB tạo Nhóm, sĩ số kế hoạch (cột Số SV), lịch học.</span></li>
-    <li><b>Tải danh sách đã đóng tiền</b><span>File DanhsachTATC: sinh viên + Nhóm ban đầu.</span></li>
+    <li><b>Tải danh sách đã đóng tiền</b><span>File DanhsachTATC (sinh viên + Nhóm ban đầu) hoặc mẫu V15 có hình thức học.</span></li>
     <li><b>Kiểm tra rồi Mở đăng ký</b><span>Sinh viên đăng nhập cổng để xem lịch, đổi nhóm.</span></li>
     <li><b>Đóng đợt, xuất danh sách lớp</b><span>Excel theo mẫu DanhsachTATC, từng nhóm hoặc cả đợt.</span></li>
 </ol>
@@ -30,7 +30,7 @@
             {% for c in dots %}
             <tr>
                 <td><a href="{% url 'dk_dot_detail' c.id %}" class="fw-semibold text-body">{{ c.name }}</a>
-                    <div class="small text-muted">{{ c.semester|default:"—" }} · {{ c.academic_year|default:"—" }}</div></td>
+                    <div class="small text-muted">{{ c.semester|default:"—" }} · {{ c.academic_year|default:"—" }}{% if c.loai %} · <b>Lớp bồi dưỡng {{ c.loai_label }}</b>{% elif c.mode_based %} · phân hình thức học{% endif %}</div></td>
                 <td class="small text-nowrap">{% if c.start_at %}{{ c.start_at|date:"H:i d/m/Y" }}{% else %}Khi bấm mở{% endif %}<br><span class="text-muted">→ {% if c.end_at %}{{ c.end_at|date:"H:i d/m/Y" }}{% else %}khi bấm đóng{% endif %}</span></td>
                 <td class="text-center tabular">{{ c.group_total }}</td>
                 <td style="min-width:180px"><span class="tabular fw-semibold">{{ c.registered_total }}/{{ c.student_total }}</span>
@@ -65,7 +65,9 @@
                 <div class="col-12"><label class="form-label fw-semibold" for="tkb">File thời khoá biểu (.xls / .xlsx) *</label>
                     <input id="tkb" type="file" name="timetable_file" class="form-control" accept=".xls,.xlsx" required>
                     <div class="form-text">Báo cáo TKB của Trường (vd <code>TKBtiengAnhtangcuong….xls</code>): cột <b>NH</b> = Nhóm, <b>Số SV</b> = sĩ số kế hoạch,
-                        <b>Thứ</b>, <b>Tiết BĐ</b>, <b>Số tiết</b>, <b>Phòng</b>, <b>Thời gian học</b> (dd/mm/yyyy - dd/mm/yyyy). Một nhóm có thể nhiều dòng.</div></div>
+                        <b>Thứ</b>, <b>Tiết BĐ</b>, <b>Số tiết</b>, <b>Phòng</b>, <b>Thời gian học</b> (dd/mm/yyyy - dd/mm/yyyy). Một nhóm có thể nhiều dòng.
+                        Nếu TKB có cột <b>Hình thức học</b> (Trực tiếp / Trực tuyến), đợt chuyển sang chế độ V15: sinh viên chỉ chọn nhóm cùng hình thức, sĩ số là giới hạn cứng.
+                        Lớp bồi dưỡng CĐR không cần TKB – tạo đợt từ trang <a href="{% url 'bd_dang_ky' %}">Đăng ký lớp bồi dưỡng CĐR</a>.</div></div>
             </div>
         </div>
         <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button>

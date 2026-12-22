@@ -1,12 +1,12 @@
 {% extends 'students/base.html' %}
-{% block title %}Đăng ký lớp TĐNN - {{ ten_viet_tat }}{% endblock %}
+{% block title %}Chọn nhóm học - {{ ten_viet_tat }}{% endblock %}
 {% block content %}
 <div class="container py-4">
     <nav aria-label="Breadcrumb"><ol class="breadcrumb bg-transparent p-0 m-0">
         <li class="breadcrumb-item"><a href="{% url 'students:home' %}">Trang chủ</a></li>
-        <li class="breadcrumb-item active" aria-current="page">Đăng ký lớp TĐNN</li></ol></nav>
-    <div class="post-list-head mt-3"><h1 class="post-list-title">Đăng ký lớp Trình độ ngoại ngữ</h1></div>
-    <p class="text-muted">Chỉ hiện các đợt mà bạn có tên trong danh sách sinh viên đã đóng học phí. Bạn được xếp sẵn một nhóm; trong thời gian đợt mở có thể xem lịch các nhóm và đổi sang nhóm phù hợp.</p>
+        <li class="breadcrumb-item active" aria-current="page">Chọn nhóm học</li></ol></nav>
+    <div class="post-list-head mt-3"><h1 class="post-list-title">Chọn nhóm học theo đợt</h1></div>
+    <p class="text-muted">Chỉ hiện các đợt mà bạn có tên trong danh sách sinh viên đã đóng học phí (lớp TATC, TĐNN và lớp bồi dưỡng chuẩn đầu ra). Trong thời gian đợt mở, bạn xem lịch các nhóm và chọn / đổi sang nhóm phù hợp.</p>
 
     <ul class="vb-list">
         {% for c in dots %}

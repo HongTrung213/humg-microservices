@@ -59,6 +59,9 @@ Nạp thẳng vào CSDL đang chạy thì số liệu sẽ cộng thêm dữ li�
   TĐNN đợt I 2026-2027, kết quả học TATC 11/2026, CĐR CNTT đợt III 2025-2026 và đợt II 2026-2027 (có QĐ công nhận),
   CĐR CNTT đợt III 2026-2027 (sắp thi), CĐR Ngoại ngữ đợt IV 2025-2026 (có QĐ), đợt I 2026-2027 (đã thi, **chưa nhập kết quả**),
   đợt II 2026-2027 (sắp thi).
+- Đăng ký lớp bồi dưỡng CĐR (cán bộ nhập hộ, **không có số điện thoại**): CĐR Tin học 27 đăng ký – hình thức trực tiếp
+  đã đủ sĩ số tối thiểu 20 (trang tổng quan hiện cảnh báo), có người đã đối soát, bảo lưu học phí, đã hủy;
+  CĐR Ngoại ngữ 6 đăng ký. Sinh viên `2694010007` (Trang) có đăng ký CĐR Tin học chờ đối soát.
 - 25 chứng chỉ ngoại ngữ đã công nhận, 4 lớp bồi dưỡng, 1 đợt đăng ký nhóm TATC đang mở (3 nhóm),
   4 thông báo, 25 cảnh báo khóa 68, 4 yêu cầu hỗ trợ, 6 ý kiến tư vấn.
 - CĐR Ngoại ngữ và CĐR Tin học xét riêng, nên mỗi mốc có **hai danh sách**: rà soát "xét giao đồ án / khóa luận, khóa 68"
@@ -78,6 +81,21 @@ File `scripts/demo/file_mau/0_NHAP_TRUC_TIEP_KQ_CDR_NN_Dot_I_2026-2027.xlsx` (t�
    chọn file trên → **Xem trước** → **Xác nhận import**.
 3. Tải lại trang của Huy: Ngoại ngữ **Đạt** (93 điểm).
 4. Danh sách "CĐR Ngoại ngữ – rà soát … khóa 68": số "Đạt" tăng ngay (danh sách Tin học không đổi).
+
+## 5. Demo đăng ký lớp bồi dưỡng CĐR (đối soát, phân lớp, bảo lưu)
+
+1. Đăng nhập `demo_canbo`: trang tổng quan báo **Đủ sĩ số mở lớp bồi dưỡng: CĐR Tin học – trực tiếp**.
+2. Đào tạo → **Đăng ký lớp bồi dưỡng CĐR** → **Tải danh sách chưa có lớp** (Excel). Mở file, ghi `x` ở cột
+   **Đã đối soát** cho dòng của Lê Thu Trang (2694010007) và vài dòng "Đã đăng ký" khác, lưu lại.
+3. **Tải file đã đối soát** → chọn file vừa sửa → xem bảng **Xem trước** → **Xác nhận**.
+4. **Tạo đợt phân lớp** → phần mềm tạo đợt Nháp, chia nhóm dự phòng theo hình thức (trực tiếp / trực tuyến).
+5. Ở từng nhóm bấm **Sửa nhóm và lịch** → **Thêm buổi** (thứ, tiết, khung giờ, phòng, ngày) → Trạng thái **Hoạt động** → Lưu.
+   Rồi bấm **Mở đăng ký**.
+6. Cửa sổ ẩn danh, đăng nhập `2694010007` → **Đăng ký lớp bồi dưỡng** → **Xem lịch, chọn nhóm học** → chọn nhóm.
+   (Chỉ thấy nhóm cùng hình thức; nhóm đầy không chọn được.)
+7. Quay lại `demo_canbo` → **Đóng đăng ký** → tab **Danh sách sinh viên**, lọc **Chưa có nhóm** → **Xếp** vài người.
+8. **Kết thúc phân lớp**: người có nhóm thành **Đã xếp lớp**; người chưa có nhóm thành **Bảo lưu học phí** và trở lại
+   danh sách chờ (lần phân lớp sau vào thẳng, không phải nộp lại tiền).
 
 Các file Excel khác trong `file_mau/` (tên bắt đầu `da_nap_`) là file đã nạp, để xem mẫu.
 `file_mau/` không đưa lên git.

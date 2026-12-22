@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
 {% block title %}Bước 2 – {{ c.name }}{% endblock %}
 {% block page_title %}<i class="fa-solid fa-file-import"></i>Bước 2 – Danh sách sinh viên đã đóng tiền{% endblock %}
-{% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'dk_dot_list' %}">Đăng ký lớp TĐNN</a></li><li class="breadcrumb-item"><a href="{% url 'dk_dot_detail' c.id %}">{{ c.name }}</a></li><li class="breadcrumb-item active" aria-current="page">Bước 2</li>{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'dk_dot_list' %}">Đăng ký lớp theo đợt</a></li><li class="breadcrumb-item"><a href="{% url 'dk_dot_detail' c.id %}">{{ c.name }}</a></li><li class="breadcrumb-item active" aria-current="page">Bước 2</li>{% endblock %}
 
 {% block content %}
 <ol class="dk-steps">
@@ -15,11 +15,17 @@
         <form method="post" enctype="multipart/form-data" class="card h-100">{% csrf_token %}
             <div class="card-header"><h2 class="card-title mb-0">{{ c.name }}</h2></div>
             <div class="card-body">
-                <label class="form-label fw-semibold" for="dsFile">File DanhsachTATC (.xls / .xlsx)</label>
+                <label class="form-label fw-semibold" for="dsFile">{% if c.mode_based %}File danh sách sinh viên (.xlsx){% else %}File DanhsachTATC (.xls / .xlsx){% endif %}</label>
                 <input id="dsFile" type="file" name="tep" class="form-control mb-2" accept=".xls,.xlsx" required>
+                {% if c.mode_based %}
+                <p class="small text-muted mb-3">TKB của đợt có <b>hình thức học</b>, nên danh sách dùng mẫu một sheet <b>Danh sách</b> (hoặc hai sheet <b>Học trực tiếp</b> / <b>Học trực tuyến</b>)
+                    với các cột <b>MSSV, Họ và tên, SĐT, Hình thức học</b>; tùy chọn Khóa, Học phí, Bảo lưu, Ghi chú. Sinh viên chưa có nhóm – sẽ tự chọn nhóm cùng hình thức khi đợt mở.
+                    Nạp lại theo MSSV: cập nhật hồ sơ, giữ nhóm đã chọn nếu vẫn đúng hình thức.</p>
+                {% else %}
                 <p class="small text-muted mb-3">Hệ thống đọc dòng <b>Môn học: … (mã môn)</b> và <b>Nhóm: 01</b> để gán nhóm ban đầu cho các sinh viên bên dưới;
                     tự nhận diện MSSV → Ngày sinh ở bất kỳ cột nào phía sau → ghép các ô Họ đệm + Tên ở giữa → Phái, Mã lớp, HL, Ghi chú.
                     Mã môn trong file phải khớp TKB; Nhóm phải có trong TKB.</p>
+                {% endif %}
                 <button class="btn btn-primary" type="submit"><i class="fa-solid fa-upload"></i> Tải lên và kiểm tra</button>
                 <a href="{% url 'dk_dot_detail' c.id %}" class="btn btn-link">Để sau</a>
             </div>
@@ -33,7 +39,7 @@
                     <thead><tr><th>Nhóm</th><th>Môn</th><th>Lịch học</th><th class="text-end">Sĩ số KH</th><th class="text-end">Đã gán</th></tr></thead>
                     <tbody>{% for g in groups %}
                     <tr><td class="fw-bold">{{ g.group_code }}</td><td class="small">{{ g.subject_name|default:"—" }}{% if g.subject_code %}<div class="text-muted">{{ g.subject_code }}</div>{% endif %}</td>
-                        <td class="small">{% for s in g.schedules %}<div>Thứ {{ s.day_of_week }} · tiết {{ s.start_period }}–{{ s.end_period }} · {{ s.room|default:"—" }}</div>{% empty %}—{% endfor %}
+                        <td class="small">{% if g.learning_mode_label %}<div class="fw-semibold">{{ g.learning_mode_label }}{% if not g.active %} · dự phòng{% endif %}</div>{% endif %}{% for s in g.schedules %}<div>{{ s.day_label }} · tiết {{ s.start_period }}–{{ s.end_period }} · {{ s.room|default:"—" }}</div>{% empty %}—{% endfor %}
                             {% if g.study_start %}<div class="text-muted">{{ g.study_start|date:"d/m/Y" }} → {{ g.study_end|date:"d/m/Y" }}</div>{% endif %}</td>
                         <td class="text-end tabular">{{ g.capacity }}</td><td class="text-end tabular">{{ g.registered }}</td></tr>
                     {% endfor %}</tbody>

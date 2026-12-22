@@ -5,7 +5,7 @@
 <div class="container py-4">
     <nav aria-label="Breadcrumb"><ol class="breadcrumb bg-transparent p-0 m-0">
         <li class="breadcrumb-item"><a href="{% url 'students:home' %}">Trang chủ</a></li>
-        <li class="breadcrumb-item"><a href="{% url 'students:dk_list' %}">Đăng ký lớp TĐNN</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'students:dk_list' %}">Chọn nhóm học</a></li>
         <li class="breadcrumb-item active" aria-current="page">{{ c.name|truncatechars:50 }}</li></ol></nav>
 
     <div class="post-list-head mt-3">
@@ -21,9 +21,10 @@
     <div class="dk-mine">
         <div class="dk-mine-code"><span>NHÓM CỦA BẠN</span><strong>{{ sv.group_code|default:"—" }}</strong></div>
         <div class="dk-mine-body">
-            <b>{{ sv.full_name }}</b> · MSSV {{ sv.student_code }} · {{ sv.date_of_birth|date:"d/m/Y" }}{% if sv.administrative_class %} · {{ sv.administrative_class }}{% endif %}
+            <b>{{ sv.full_name }}</b> · MSSV {{ sv.student_code }}{% if sv.date_of_birth %} · {{ sv.date_of_birth|date:"d/m/Y" }}{% endif %}{% if sv.administrative_class %} · {{ sv.administrative_class }}{% endif %}
+            {% if mode_based %}<div class="small mt-1">Hình thức học: <b>{{ sv.learning_mode_label|default:"chưa có – liên hệ Trung tâm" }}</b>{% if sv.phone %} · SĐT {{ sv.phone }}{% endif %}</div>{% endif %}
             {% if nhom_cua_toi %}
-            <div class="small text-muted mt-1">{% for s in nhom_cua_toi.schedules %}Thứ {{ s.day_of_week }} tiết {{ s.start_period }}–{{ s.end_period }} ({{ s.room|default:"chưa xếp phòng" }}){% if not forloop.last %} · {% endif %}{% endfor %}
+            <div class="small text-muted mt-1">{% for s in nhom_cua_toi.schedules %}{{ s.day_label }} tiết {{ s.start_period }}–{{ s.end_period }}{% if s.time_label %} {{ s.time_label }}{% endif %} ({{ s.room|default:"chưa xếp phòng" }}){% if not forloop.last %} · {% endif %}{% endfor %}
                 {% if nhom_cua_toi.study_start %} · học {{ nhom_cua_toi.study_start|date:"d/m/Y" }} → {{ nhom_cua_toi.study_end|date:"d/m/Y" }}{% endif %}</div>
             {% endif %}
         </div>
@@ -31,12 +32,13 @@
         <form method="post" action="{% url 'students:dk_chon' c.id %}">{% csrf_token %}
             <label class="visually-hidden" for="chonNhom">Đổi sang nhóm</label>
             <select id="chonNhom" name="group_id" class="form-select" required>
-                {% for g in groups %}<option value="{{ g.id }}" {% if g.id == sv.group_id %}selected{% endif %} data-opt="{{ g.id }}" data-code="{{ g.group_code }}" data-cap="{{ g.capacity }}">Nhóm {{ g.group_code }} · {{ g.registered }}/{{ g.capacity }}{% if g.is_over_plan %} (vượt kế hoạch){% endif %}</option>{% endfor %}
+                {% if not sv.group_id %}<option value="">Chọn nhóm</option>{% endif %}
+                {% for g in groups %}<option value="{{ g.id }}" {% if g.id == sv.group_id %}selected{% endif %} {% if mode_based and g.is_full and g.id != sv.group_id %}disabled{% endif %} data-opt="{{ g.id }}" data-code="{{ g.group_code }}" data-cap="{{ g.capacity }}">Nhóm {{ g.group_code }} · {{ g.registered }}/{{ g.capacity }}{% if mode_based and g.is_full and g.id != sv.group_id %} (đã đầy){% elif g.is_over_plan %} (vượt kế hoạch){% endif %}</option>{% endfor %}
             </select>
             <button class="btn btn-humg-blue" type="submit"><i class="fa-solid fa-floppy-disk"></i> Lưu nguyện vọng</button>
         </form>
         {% else %}
-        <p class="small text-muted mb-0"><i class="fa-solid fa-lock"></i> {% if c.status == 'SCHEDULED' %}Đợt chưa mở – bạn xem trước lịch các nhóm; đổi nhóm được khi đợt mở.{% else %}Đợt đã đóng – nhóm trên là nhóm chính thức của bạn.{% endif %}</p>
+        <p class="small text-muted mb-0"><i class="fa-solid fa-lock"></i> {% if c.status == 'SCHEDULED' %}Đợt chưa mở – bạn xem trước lịch các nhóm; chọn / đổi nhóm được khi đợt mở.{% elif sv.group_id %}Đợt đã đóng – nhóm trên là nhóm chính thức của bạn.{% else %}Đợt đã đóng – Trung tâm sẽ xếp nhóm cho bạn.{% endif %}</p>
         {% endif %}
     </div>
 
@@ -46,7 +48,8 @@
     </div>
 
     <section id="nhom" class="dk-pane" role="tabpanel" aria-labelledby="tab-nhom">
-        <p class="small text-muted">Sĩ số là sĩ số kế hoạch theo thời khoá biểu; nhóm đã đủ vẫn chọn được nhưng lớp sẽ đông hơn kế hoạch.</p>
+        {% if mode_based %}<p class="small text-muted">Chỉ hiện các nhóm học <b>{{ sv.learning_mode_label|lower }}</b>. Nhóm đã đủ sĩ số không nhận thêm; khi đợt đóng, Trung tâm xếp nhóm cho bạn nếu bạn chưa chọn.</p>
+        {% else %}<p class="small text-muted">Sĩ số là sĩ số kế hoạch theo thời khoá biểu; nhóm đã đủ vẫn chọn được nhưng lớp sẽ đông hơn kế hoạch.</p>{% endif %}
         <div class="dk-groups">
         {% for g in groups %}
             <article class="dk-group {% if g.id == sv.group_id %}is-mine{% endif %}" data-group="{{ g.id }}">
@@ -54,23 +57,24 @@
                     <div class="dk-group-code"><span>NHÓM</span><strong>{{ g.group_code }}</strong></div>
                     <div class="dk-group-tags">
                         {% if g.id == sv.group_id %}<span class="badge-status badge-success"><i class="fa-solid fa-check"></i> Nhóm của bạn</span>{% endif %}
-                        <span class="dk-plan {% if g.is_over_plan %}is-over{% elif g.is_at_plan %}is-full{% else %}is-ok{% endif %}" data-plan>{% if g.is_over_plan %}Vượt kế hoạch +{{ g.over_plan_count }}{% elif g.is_at_plan %}Đủ kế hoạch{% else %}Còn {{ g.remaining }} chỗ{% endif %}</span>
+                        <span class="dk-plan {% if g.is_over_plan %}is-over{% elif g.is_at_plan %}is-full{% else %}is-ok{% endif %}" data-plan>{% if g.is_over_plan %}Vượt kế hoạch +{{ g.over_plan_count }}{% elif g.is_at_plan %}{% if mode_based %}Đã đầy{% else %}Đủ kế hoạch{% endif %}{% else %}Còn {{ g.remaining }} chỗ{% endif %}</span>
                     </div>
                 </div>
                 {% if g.subject_name %}<div class="dk-subject">{{ g.subject_name }}</div>{% endif %}
                 <div class="dk-window"><span>THỜI GIAN HỌC</span>{% if g.study_start %}{{ g.study_start|date:"d/m/Y" }} → {{ g.study_end|date:"d/m/Y" }}{% else %}Chưa xác định{% endif %}</div>
                 <div class="dk-sched">
                     {% for s in g.schedules %}
-                    <div class="dk-sched-row"><div class="dk-day"><small>THỨ</small>{{ s.day_of_week }}</div>
-                        <div><b>Tiết {{ s.start_period }}–{{ s.end_period }}</b><span class="small text-muted">{{ s.room|default:"Chưa xếp phòng" }}</span></div>
+                    <div class="dk-sched-row"><div class="dk-day"><small>{% if s.day_of_week == 8 %}CN{% else %}THỨ{% endif %}</small>{% if s.day_of_week != 8 %}{{ s.day_of_week }}{% endif %}</div>
+                        <div><b>Tiết {{ s.start_period }}–{{ s.end_period }}{% if s.time_label %} · {{ s.time_label }}{% endif %}</b><span class="small text-muted">{{ s.room|default:"Chưa xếp phòng" }}</span></div>
                         <div class="dk-dates">{{ s.start_date|date:"d/m"|default:"—" }} → {{ s.end_date|date:"d/m"|default:"—" }}</div></div>
                     {% empty %}<div class="small text-muted">Chưa có lịch.</div>{% endfor %}
                 </div>
                 <div class="dk-cap">
                     <div><span class="small text-muted">Sĩ số</span> <strong><span data-dem>{{ g.registered }}</span>/{{ g.capacity }}</strong>
                         <div class="dk-bar {% if g.is_over_plan %}is-over{% endif %}"><i style="width:{{ g.percent|unlocalize }}%"></i></div></div>
-                    {% if is_open and g.id != sv.group_id %}
-                    <form method="post" action="{% url 'students:dk_chon' c.id %}" onsubmit="return confirm('Đổi sang Nhóm {{ g.group_code }}?')">{% csrf_token %}
+                    {% if mode_based and g.is_full and g.id != sv.group_id %}<span class="badge-status badge-secondary">Đã đầy</span>
+                    {% elif is_open and g.id != sv.group_id %}
+                    <form method="post" action="{% url 'students:dk_chon' c.id %}" onsubmit="return confirm('{% if sv.group_id %}Đổi sang{% else %}Chọn{% endif %} Nhóm {{ g.group_code|escapejs }}?')">{% csrf_token %}
                         <input type="hidden" name="group_id" value="{{ g.id }}"><button class="btn btn-outline-humg-blue btn-sm">Chọn nhóm này</button></form>
                     {% endif %}
                 </div>
@@ -116,7 +120,7 @@
                     bar.classList.toggle('is-over', g.over_plan);
                     var p = card.querySelector('[data-plan]');
                     p.className = 'dk-plan ' + (g.over_plan ? 'is-over' : (g.remaining === 0 ? 'is-full' : 'is-ok'));
-                    p.textContent = g.over_plan ? 'Vượt kế hoạch +' + g.over : (g.remaining === 0 ? 'Đủ kế hoạch' : 'Còn ' + g.remaining + ' chỗ');
+                    p.textContent = g.over_plan ? 'Vượt kế hoạch +' + g.over : (g.remaining === 0 ? ({{ mode_based|yesno:"true,false" }} ? 'Đã đầy' : 'Đủ kế hoạch') : 'Còn ' + g.remaining + ' chỗ');
                 }
                 var opt = document.querySelector('option[data-opt="' + g.group_id + '"]');
                 if (opt) opt.textContent = 'Nhóm ' + opt.getAttribute('data-code') + ' · ' + g.registered + '/' + g.capacity + (g.over_plan ? ' (vượt kế hoạch)' : '');

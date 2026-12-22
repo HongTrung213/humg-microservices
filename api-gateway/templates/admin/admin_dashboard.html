@@ -406,6 +406,15 @@
     </div>
 </div>
 
+{% if canh_bao_bd and la_quan_tri %}
+<div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mb-4" role="status">
+    <i class="fa-solid fa-bell"></i>
+    <div class="flex-grow-1"><b>Đủ sĩ số mở lớp bồi dưỡng:</b>
+        {% for x in canh_bao_bd %}{{ x.loai_label }} – {% for h in x.du_ds %}{{ h.label|lower }} {{ h.tong }}/{{ x.si_so_toi_thieu }} sinh viên ({{ h.da_doi_soat }} đã đối soát){% if not forloop.last %}, {% endif %}{% endfor %}{% if not forloop.last %}; {% endif %}{% endfor %}.</div>
+    {% for x in canh_bao_bd %}<a class="btn btn-sm btn-warning" href="{% url 'bd_dang_ky' %}?loai={{ x.loai }}">Xem {{ x.loai_label }}</a>{% endfor %}
+</div>
+{% endif %}
+
 <!-- ===== 3. CẢNH BÁO + ĐỢT THI ===== -->
 <div class="row g-4 mb-4">
     <div class="col-lg-7">

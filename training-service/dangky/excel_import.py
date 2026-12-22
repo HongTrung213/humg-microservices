@@ -9,6 +9,7 @@ from datetime import date, datetime
 import re
 import unicodedata
 import pandas as pd
+from .modes import mode_for
 
 
 def _norm(value):
@@ -30,7 +31,9 @@ def _read_all(source):
     # pandas selects xlrd for .xls and openpyxl for .xlsx.
     if hasattr(source, "seek"):
         source.seek(0)
-    return pd.read_excel(source, sheet_name=None, header=None, dtype=object)
+    with pd.ExcelFile(source) as book:
+        dedicated = [name for name in book.sheet_names if mode_for(name)]
+        return book.parse(sheet_name=dedicated or None, header=None, dtype=object)
 
 
 def _row_text(df, row_index):
@@ -341,7 +344,11 @@ def parse_students(source):
 
     Group context persists until the next "Nhóm:" metadata row.
     """
+    from .roster import flat_roster
     books = _read_all(source)
+    flat = flat_roster(books)
+    if flat is not None:
+        return flat
 
     rows = []
     seen = {}
@@ -403,8 +410,16 @@ def parse_students(source):
 def parse_timetable(source):
     books = _read_all(source)
     groups = {}
+    pending = set()
+    for title, data in books.items():
+        if _key(title) == "tong hop & dieu phoi":
+            for values in data.itertuples(index=False, name=None):
+                if len(values) > 14 and _key(values[14]) == "cho xac nhan":
+                    pending.add(_group_code(values[0]))
 
-    for _, df in books.items():
+    for title, df in books.items():
+        if "TKB môn học" in books and title != "TKB môn học":
+            continue
         # File TKB hiện tại là report Stimulsoft. Dòng ngay trước header có text
         # "Ngày bắt đầu học kỳ...", nên thuật toán ghép header 2 dòng có thể nhận nhầm
         # dòng đó + header thật. Ta dò trực tiếp một dòng có đủ các cột bắt buộc.
@@ -414,9 +429,13 @@ def parse_timetable(source):
         for i in range(min(len(df), 120)):
             candidate = [_norm(x) for x in df.iloc[i].tolist()]
             try:
-                cg = _find_col(candidate, ["Nhóm", "Nhóm lớp", "NH"])
+                cg = next((j for j, x in enumerate(candidate) if _key(x) in {"nhom","nhom lop","nh"}), None)
+                if cg is None:
+                    continue
                 cc = _find_col(candidate, ["Số SV", "Số sinh viên"])
-                cd = _find_col(candidate, ["Thứ"])
+                cd = next((j for j, x in enumerate(candidate) if _key(x) in {"thu","thu hoc"}), None)
+                if cd is None:
+                    continue
                 cs = _find_col(candidate, ["Tiết bắt đầu", "Tiết BĐ", "Tiết"])
             except ValueError:
                 continue
@@ -439,15 +458,32 @@ def parse_timetable(source):
         c_subject = _find_col(headers, ["Tên môn", "Môn học", "Tên học phần"], required=False)
         c_subject_code = _find_col(headers, ["Mã môn", "Mã học phần", "Mã MH"], required=False)
 
+        c_mode = _find_col(headers, ["Hình thức học", "Hình thức"], required=False)
+        c_hours = _find_col(headers, ["Khung giờ"], required=False)
+        section = mode_for(title)
+        last_mode = section
         last_group = None
         last_capacity = None
         last_subject = ""
         last_subject_code = ""
 
-        for _, row in df.iloc[data_start:].iterrows():
+        for idx, row in df.iloc[data_start:].iterrows():
+            heading = _key(row.iloc[0])
+            if not _norm(row.iloc[c_day]) and ("hoc truc tiep" in heading or "hoc truc tuyen" in heading):
+                section = "ONLINE" if "hoc truc tuyen" in heading else "OFFLINE"
+                last_mode = section
+                last_group = last_capacity = None
+                continue
             raw_group = _group_code(row.iloc[c_group])
             if raw_group and _key(raw_group) not in {"nhom", "nhom lop", "nh"}:
+                if last_group != raw_group:
+                    last_mode = section
+                    last_capacity = None
                 last_group = raw_group
+            if c_mode is not None and _norm(row.iloc[c_mode]):
+                last_mode = mode_for(row.iloc[c_mode])
+                if not last_mode and _norm(row.iloc[c_day]):
+                    raise ValueError(f"TKB dòng {idx+1} sai hình thức học.")
 
             cap = _as_int(row.iloc[c_cap])
             if cap is not None and cap > 0:
@@ -465,7 +501,7 @@ def parse_timetable(source):
             if not last_group or not last_capacity:
                 continue
 
-            day = _as_int(row.iloc[c_day])
+            day = 8 if _key(row.iloc[c_day]) in {"cn", "chu nhat"} else _as_int(row.iloc[c_day])
             start_period = _as_int(row.iloc[c_start])
             if not day or not start_period:
                 continue
@@ -473,13 +509,19 @@ def parse_timetable(source):
             periods = _as_int(row.iloc[c_num]) if c_num is not None else 1
             periods = periods or 1
 
+            if not 2 <= day <= 8 or start_period < 1 or periods < 1 or start_period + periods > 14:
+                raise ValueError(f"TKB dòng {idx+1} nằm ngoài thứ 2 đến CN hoặc tiết 1–13.")
             item = groups.setdefault(last_group, {
+                "learning_mode": last_mode,
+                "active": last_group not in pending,
                 "group_code": last_group,
                 "capacity": last_capacity,
                 "subject_name": last_subject,
                 "subject_code": last_subject_code,
                 "schedules": [],
             })
+            if item["learning_mode"] != last_mode or item["capacity"] != last_capacity:
+                raise ValueError(f"Nhóm {last_group} có hình thức hoặc sĩ số không nhất quán.")
             item["capacity"] = last_capacity  # "Số SV" in TKB is the actual capacity.
             if last_subject:
                 item["subject_name"] = last_subject
@@ -513,7 +555,10 @@ def parse_timetable(source):
                     except Exception:
                         pass
 
+            if last_mode and (not start_date or not end_date or start_date > end_date):
+                raise ValueError(f"TKB dòng {idx+1} thiếu hoặc sai ngày học.")
             schedule = {
+                "time_label": re.sub(r"\s*\(\*+\)$", "", _norm(row.iloc[c_hours])) if c_hours is not None else "",
                 "day_of_week": day,
                 "start_period": start_period,
                 "number_of_periods": periods,
@@ -528,4 +573,6 @@ def parse_timetable(source):
     result = sorted(groups.values(), key=lambda item: item["group_code"])
     if not result:
         raise ValueError("Không tìm thấy TKB có NH/Nhóm + Số SV + Thứ + Tiết BĐ.")
+    if any(g["learning_mode"] for g in result) and not all(g["learning_mode"] for g in result):
+        raise ValueError("TKB có nhóm thiếu hình thức học.")
     return result

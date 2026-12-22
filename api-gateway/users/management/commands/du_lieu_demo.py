@@ -168,6 +168,8 @@ class Command(BaseCommand):
         self.chung_chi()
         self.buoc('Lớp bồi dưỡng và đợt đăng ký nhóm TATC')
         self.lop_va_dang_ky()
+        self.buoc('Đăng ký lớp bồi dưỡng chuẩn đầu ra (chờ đối soát, chờ xếp lớp)')
+        self.boi_duong_cdr()
         self.buoc('Thông báo, cảnh báo, yêu cầu hỗ trợ, tư vấn')
         self.thong_bao()
         self.buoc('Tài khoản demo')
@@ -647,6 +649,55 @@ class Command(BaseCommand):
         self.post(DANGKY + f'dot/{cid}/mo-dong/', json_body={})
         self.ok(f"Đợt đăng ký nhóm TATC: {r1.get('message', '')} {r2.get('message', '')} Đã mở đăng ký.")
 
+    # ------------------------------------------------------------------ đăng ký lớp bồi dưỡng CĐR
+    def boi_duong_cdr(self):
+        """Cấu hình hai loại lớp + đăng ký do cán bộ nhập hộ (không có số điện thoại). CĐR Tin học, hình thức trực tiếp
+        đã đủ sĩ số tối thiểu -> trang tổng quan hiện cảnh báo; việc đối soát bằng file và tạo đợt phân lớp để demo trực tiếp."""
+        rnd = self.rnd
+        bdu = DANGKY + 'bd/'
+        hd = ('(Dữ liệu demo) Nộp học phí tại Văn phòng Trung tâm hoặc chuyển khoản theo thông báo của Trung tâm. '
+              'Nội dung chuyển khoản: Mã đăng ký – MSSV – Họ tên.')
+        for loai in ('CDR_TH', 'CDR_NN'):
+            self._req('PATCH', bdu + f'cau-hinh/{loai}/', json={
+                'mo_dang_ky': '1', 'si_so_toi_thieu': 20, 'si_so_toi_da': 40, 'cho_truc_tiep': '1', 'cho_truc_tuyen': '1',
+                'huong_dan_nop_tien': hd})
+        nhan_vat = {nv['ma_sv'] for nv in NHAN_VAT}
+        chua_th = [s for s in self.khoa_sv(NAM_CUOI) + self.khoa_sv(2024) if s['ma_sv'] not in self.dat_th
+                   and s['ma_sv'] not in nhan_vat]
+        chua_nn = [s for s in self.khoa_sv(NAM_CUOI) + self.khoa_sv(2024) if s['ma_sv'] not in self.dat_nn
+                   and s['ma_sv'] not in nhan_vat]
+        rnd.shuffle(chua_th)
+        rnd.shuffle(chua_nn)
+        tao = {'CDR_TH': [], 'CDR_NN': []}
+
+        def them(loai, s, hinh_thuc, ghi_chu=''):
+            try:
+                d = self.post(bdu + 'dang-ky/them/', json_body={
+                    'loai': loai, 'ma_sv': s['ma_sv'], 'ho_ten': s['ho_ten'], 'lop': s.get('lop') or '',
+                    'khoa': s.get('khoa_hoc') or '', 'hinh_thuc': hinh_thuc, 'ghi_chu': ghi_chu})
+            except Loi:
+                return None
+            self.ghi('dang_ky_bd', d['id'])
+            tao[loai].append(d['id'])
+            return d['id']
+
+        them('CDR_TH', self.sv['2694010007'], 'OFFLINE')     # Trang: vừa đăng ký, chưa đối soát (demo Cổng sinh viên)
+        for s in chua_th[:21]:
+            them('CDR_TH', s, 'OFFLINE')
+        for s in chua_th[21:26]:
+            them('CDR_TH', s, 'ONLINE', 'Học buổi tối')
+        for s in chua_nn[:6]:
+            them('CDR_NN', s, rnd.choice(['OFFLINE', 'OFFLINE', 'ONLINE']))
+        th = tao['CDR_TH'][1:]                                # bỏ Trang
+        self.post(bdu + 'dang-ky/trang-thai/', json_body={'ids': th[:16] + th[21:24], 'trang_thai': 'DA_DOI_SOAT'})
+        self.post(bdu + 'dang-ky/trang-thai/', json_body={'ids': th[14:16], 'trang_thai': 'BAO_LUU'})
+        self.post(bdu + 'dang-ky/trang-thai/', json_body={'ids': th[20:21], 'trang_thai': 'HUY',
+                                                          'ly_do': 'Sinh viên đăng ký thi lại, không học lớp bồi dưỡng'})
+        self.post(bdu + 'dang-ky/trang-thai/', json_body={'ids': tao['CDR_NN'][:2], 'trang_thai': 'DA_DOI_SOAT'})
+        self.luu_manifest()
+        self.ok(f"CĐR Tin học: {len(tao['CDR_TH'])} đăng ký – trực tiếp đủ sĩ số mở lớp (cảnh báo trên trang tổng quan); "
+                f"CĐR Ngoại ngữ: {len(tao['CDR_NN'])} đăng ký. Sinh viên 2694010007 (Trang) có đăng ký CĐR Tin học chờ đối soát.")
+
     # ------------------------------------------------------------------ thông báo, cảnh báo, hỗ trợ, tư vấn
     def thong_bao(self):
         rnd = self.rnd
@@ -853,6 +904,7 @@ class Command(BaseCommand):
         xoa_url('thong_bao', NOTIFICATION_SERVICE + 'thongbao/{}/')
         xoa_url('dot_thi', EXAM_SERVICE + 'dotthi/{}/')
         xoa_url('lop', TRAINING_SERVICE + 'lop/{}/')
+        xoa_url('dang_ky_bd', DANGKY + 'bd/dang-ky/{}/')       # đăng ký đang trong đợt phân lớp: xoá đợt đó trước
         for i in mf.get('dot_dang_ky', []):          # đợt đang mở phải đóng trước khi xoá
             try:
                 self._req('DELETE', DANGKY + f'dot/{i}/', ok=(200, 204, 404))

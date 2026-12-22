@@ -9,7 +9,7 @@
 <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> <span>Tuần này không có buổi học{% if not cal_admin and not nhom_id %} – bạn chưa có nhóm{% endif %}.</span></div>
 {% endif %}
 <div class="dk-cal-scroll">
-    <div class="dk-cal" role="table" aria-label="Thời khoá biểu tuần {{ week.week_start|date:'d/m' }} – {{ week.week_end|date:'d/m/Y' }}">
+    <div class="dk-cal" style="--dk-days:{{ week.calendar_days|length }};--dk-periods:{{ week.period_labels|length }}" role="table" aria-label="Thời khoá biểu tuần {{ week.week_start|date:'d/m' }} – {{ week.week_end|date:'d/m/Y' }}">
         <div class="dk-cal-head" role="row">
             <div role="columnheader"><span>Tiết</span></div>
             {% now "Y-m-d" as hom_nay %}
@@ -29,7 +29,7 @@
                 <div class="dk-cal-block {% if e.group_id == nhom_id %}is-mine{% endif %}" style="--start:{{ e.row_offset }};--span:{{ e.row_span }};--lane:{{ e.lane }};--lanes:{{ e.lane_count }}">
                 {% endif %}
                     <b>Nhóm {{ e.group_code }}</b>
-                    <small>Tiết {{ e.start_period }}–{{ e.end_period }} · {{ e.room|default:"Chưa xếp phòng" }}</small>
+                    <small>Tiết {{ e.start_period }}–{{ e.end_period }}{% if e.time_label %} ({{ e.time_label }}){% endif %} · {{ e.room|default:"Chưa xếp phòng" }}</small>
                     {% if e.start_date %}<small>{{ e.start_date|date:"d/m" }} → {{ e.end_date|date:"d/m" }}</small>{% endif %}
                     {% if cal_admin %}<span><b class="d-inline" data-dem>{{ e.registered }}</b>/{{ e.capacity }} SV</span>{% endif %}
                 {% if cal_admin %}</button>{% else %}</div>{% endif %}
