@@ -22,6 +22,15 @@ class DotThiViewSet(viewsets.ModelViewSet):
     queryset = DotThi.objects.all()
     serializer_class = DotThiSerializer
 
+    def destroy(self, request, *args, **kwargs):
+        dot = self.get_object()
+        n = dot.dang_ky.count()
+        if n:
+            msg = (f'Đợt "{dot.ten_dot}" đã có {n} đăng ký dự thi (có dữ liệu lệ phí) nên không xóa được. '
+                   'Đóng đăng ký thay vì xóa đợt.')
+            return Response({'error': msg, 'detail': msg}, status=400)
+        return super().destroy(request, *args, **kwargs)
+
     @action(detail=True, methods=['post'], url_path='tinh-lai-ket-qua')
     def tinh_lai_ket_qua(self, request, pk=None):
         """Tính lại Đạt/Chưa đạt cho mọi thí sinh của đợt theo điểm đạt hiện hành."""

@@ -437,6 +437,16 @@ def _enrich_registrations(request, registrations, lops=None):
 
 
 # ----- DASHBOARD -----
+def _tong_dang_ky_thi(data):
+    """Tóm tắt đăng ký dự thi CĐR cho trang tổng quan: đợt đang mở, số chờ nộp / đã nộp, số chờ hoàn lệ phí."""
+    if not isinstance(data, dict):
+        return {}
+    mo = [d for d in data.get('dot') or [] if d.get('dang_mo')]
+    return {'dot_mo': len(mo), 'cho_nop': sum((d.get('dem') or {}).get('DA_DANG_KY', 0) for d in mo),
+            'da_nop': sum((d.get('dem') or {}).get('DA_DOI_SOAT', 0) for d in mo), 'cho_hoan': data.get('cho_hoan', 0)}
+
+
+# ----- DASHBOARD -----
 @backoffice_required
 def admin_mofi_dashboard(request):
     """Admin dashboard - parallel + cache."""
@@ -451,6 +461,7 @@ def admin_mofi_dashboard(request):
         REPORT_SERVICE + 'chua-dat-chuan/?loai=th',
         TRAINING_SERVICE + 'dangky/bd/canh-bao/',
         CERT_SERVICE + 'chungnhan/dem/',
+        EXAM_SERVICE + 'dangkythi/dot/',
     ]
     res = parallel_api_get(request, urls, ttl=60)
     # Lớp bồi dưỡng CĐR: hình thức nào đủ sĩ số tối thiểu -> cảnh báo cán bộ ngay khi đăng nhập
@@ -548,6 +559,7 @@ def admin_mofi_dashboard(request):
         'tong_khoa': tong_khoa,
         'canh_bao_bd': canh_bao_bd,
         'cn_dem': res.get(urls[9]) if isinstance(res.get(urls[9]), dict) else {},
+        'dkt_tong': _tong_dang_ky_thi(res.get(urls[10])),
     }
     return render(request, 'admin/admin_dashboard.html', context)
 

@@ -6,6 +6,7 @@ from . import cms_views
 from . import dangky_views
 from . import boiduong_views
 from . import chungnhan_views
+from . import dangkythi_views
 
 app_name = 'students'
 
@@ -53,6 +54,10 @@ urlpatterns = [
     # Đăng ký nhận chứng nhận Tin học, Ngoại ngữ (bắt buộc đăng nhập)
     path('dang-ky-chung-nhan/', chungnhan_views.sv_cn, name='cn'),
     path('dang-ky-chung-nhan/<int:dk_id>/huy/', chungnhan_views.sv_cn_huy, name='cn_huy'),
+
+    # Đăng ký thi chuẩn đầu ra (bắt buộc đăng nhập)
+    path('dang-ky-thi-cdr/', dangkythi_views.sv_dkt, name='dkt'),
+    path('dang-ky-thi-cdr/<int:dk_id>/huy/', dangkythi_views.sv_dkt_huy, name='dkt_huy'),
 
     # Lịch thi
     path('lich-thi/', gateway_views.lich_thi, name='lich_thi'),

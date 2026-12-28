@@ -1,0 +1,54 @@
+{% extends 'students/base.html' %}
+{% block title %}Đăng ký thi chuẩn đầu ra - {{ ten_viet_tat }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <nav aria-label="Breadcrumb"><ol class="breadcrumb bg-transparent p-0 m-0">
+        <li class="breadcrumb-item"><a href="{% url 'students:home' %}">Trang chủ</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Đăng ký thi chuẩn đầu ra</li></ol></nav>
+    <div class="post-list-head mt-3"><h1 class="post-list-title">Đăng ký thi chuẩn đầu ra</h1></div>
+    <p class="text-muted">Dành cho sinh viên <b>chưa đạt</b> môn của đợt thi. Đăng ký xong, quét mã QR để nộp lệ phí vào tài khoản của Nhà trường; Trung tâm xác nhận sau khi nhận được tiền. Hủy sau khi đã nộp (trong hạn) thì lệ phí được hoàn về tài khoản bạn đã chuyển.</p>
+    {% if not co_cdr %}<div class="alert alert-warning">Chưa kiểm tra được kết quả chuẩn đầu ra của bạn. Vui lòng tải lại trang sau ít phút.</div>{% endif %}
+
+    <div class="row g-3">
+    {% for x in cac_dot %}
+        <div class="col-lg-6"><section class="card h-100" aria-labelledby="dot-{{ x.d.id }}">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <h2 class="h5 fw-bold mb-0" id="dot-{{ x.d.id }}">{{ x.d.ten_dot }}</h2>
+                    {% if x.dat %}<span class="badge-status badge-success">Bạn đã đạt</span>{% else %}<span class="badge-status badge-success">Đang mở đăng ký</span>{% endif %}
+                </div>
+                <p class="small text-muted mb-3">{{ x.d.mon }}{% if x.d.thi_thu %} (thi thử){% endif %} · Thi dự kiến {{ x.d.ngay_bat_dau }}{% if x.d.ngay_ket_thuc != x.d.ngay_bat_dau %}–{{ x.d.ngay_ket_thuc }}{% endif %}{% if x.d.han_dang_ky_text %} · Hạn đăng ký {{ x.d.han_dang_ky_text }}{% endif %}{% if x.d.le_phi_text %} · Lệ phí {{ x.d.le_phi_text }}{% endif %}</p>
+                {% if x.hien_tai %}{% include 'students/_dkt_dang_ky.html' with r=x.hien_tai %}
+                {% elif x.dat %}<p class="mb-0">Bạn đã đạt (hoặc được miễn) {{ x.d.mon }}, không cần đăng ký thi.</p>
+                {% else %}
+                <form method="post" class="row g-2">{% csrf_token %}<input type="hidden" name="dot_id" value="{{ x.d.id }}">
+                    <div class="col-sm-6"><label class="form-label" for="sdt-{{ x.d.id }}">Số điện thoại</label><input id="sdt-{{ x.d.id }}" name="sdt" type="tel" class="form-control" value="{{ sdt }}" required autocomplete="tel"></div>
+                    <div class="col-sm-6"><label class="form-label" for="gc-{{ x.d.id }}">Ghi chú (nếu có)</label><input id="gc-{{ x.d.id }}" name="ghi_chu" class="form-control" maxlength="255"></div>
+                    <div class="col-12"><button class="btn btn-primary" {% if not co_cdr %}disabled{% endif %}>Đăng ký dự thi</button>
+                        <span class="small text-muted ms-2">Họ tên, ngày sinh, lớp lấy theo hồ sơ{% if sv %} ({{ sv.ho_ten }}{% if sv.lop %}, {{ sv.lop }}{% endif %}){% endif %}.</span></div>
+                </form>
+                {% endif %}
+            </div>
+        </section></div>
+    {% empty %}
+        <div class="col-12"><div class="empty-state py-5"><i class="fa-regular fa-calendar"></i><strong>Hiện chưa có đợt thi nào mở đăng ký</strong>Theo dõi thông báo của Trung tâm. Cần hỗ trợ: <a href="{% url 'students:yeu_cau_ho_tro' %}">gửi yêu cầu</a>.</div></div>
+    {% endfor %}
+    {% for r in khac %}
+        <div class="col-lg-6"><section class="card h-100"><div class="card-body">
+            <h2 class="h5 fw-bold mb-2">{{ r.dot.ten_dot }}</h2>
+            <p class="small text-muted mb-3">{{ r.dot.mon }} · Đã đóng đăng ký</p>
+            {% include 'students/_dkt_dang_ky.html' %}
+        </div></section></div>
+    {% endfor %}
+    </div>
+
+    {% if lich_su %}
+    <h2 class="h6 fw-bold mt-4">Lịch sử đăng ký thi</h2>
+    <div class="table-responsive"><table class="table table-sm align-middle">
+        <thead><tr><th>Mã ĐK</th><th>Đợt thi</th><th>Ngày đăng ký</th><th>Trạng thái</th></tr></thead>
+        <tbody>{% for r in lich_su %}<tr><td class="fw-semibold">{{ r.ma_dang_ky }}</td><td>{{ r.dot.ten_dot }}</td><td class="small">{{ r.ngay_dang_ky_text }}</td>
+            <td><span class="badge-status badge-{{ r.tone }}">{{ r.trang_thai_label }}</span>{% if r.ly_do %}<div class="small text-muted">{{ r.ly_do }}</div>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+</div>
+{% endblock %}

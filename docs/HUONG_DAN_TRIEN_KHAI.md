@@ -206,6 +206,34 @@ tình trạng chuẩn đầu ra theo đề nghị. Quy tắc xét: `docs/QUY_TAC
 Cập nhật: chạy `migrate` ở **exam-service** (0006: môn TATC, chuyên cần, nhóm, giảng viên) rồi khởi động lại exam-service
 và api-gateway.
 
+## 4f2. Đăng ký thi CĐR (lệ phí, mã VietQR, hoàn lệ phí) và đăng ký chứng nhận
+
+Thay các form Google Forms. Sau khi cập nhật mã: `pip install -r requirements.txt` (thêm thư viện `segno` tạo mã QR),
+rồi `python manage.py migrate` trong `exam-service` và `certificate-service`.
+
+**Đăng ký thi CĐR** (quản trị: Đợt thi > Đăng ký dự thi CĐR; Cổng: Đăng ký thi CĐR):
+1. Nhập **Tài khoản nhận lệ phí** của Nhà trường (ngân hàng, số tài khoản, tên chủ tài khoản) – một lần. Lấy đúng thông
+   tin từ Phòng Tài chính – Kế toán, quét thử một mã QR bằng app ngân hàng trước khi mở đăng ký.
+2. Mỗi đợt CĐR: **Cấu hình đợt** – mở đăng ký, hạn đăng ký, lệ phí, hạn hủy được hoàn lệ phí.
+3. Sinh viên **chưa đạt** môn của đợt đăng ký trên Cổng, nhận mã `DTxxxxx` và mã VietQR (đúng tài khoản, số tiền, nội
+   dung `DTxxxxx MSSV`). Sinh viên đã đạt / được miễn không đăng ký được.
+4. **Tải sao kê để đối chiếu** (.xlsx / .xls / .csv, có hoặc không có dòng tiêu đề): phần mềm tìm mã đăng ký (hoặc MSSV)
+   trong nội dung, so số tiền, cho xem trước rồi xác nhận "Đã nộp lệ phí". Giao dịch đã ghi nhận không tính lại, chuyển
+   thiếu được tách riêng; giao dịch không liên quan (học phí, thu khác) không hiện và không lưu. Không có sao kê thì dùng
+   file đánh x như lớp bồi dưỡng.
+5. Hủy sau khi đã nộp (trong hạn) -> **Chờ hoàn lệ phí** -> Xuất Excel "Đề nghị hoàn lệ phí" gửi Phòng TC-KT (hoàn về
+   tài khoản đã chuyển, phần mềm không thu số tài khoản sinh viên) -> chọn dòng > **Đã hoàn lệ phí** (sửa được số tiền).
+6. Xuất **Danh sách dự thi** (đã nộp lệ phí) để xếp ca, phòng thi.
+
+**Báo có tự động từ ngân hàng** (khi Nhà trường ký API với ngân hàng): đặt `BAO_CO_SECRET` (chuỗi ngẫu nhiên dài) trong
+`.env` của exam-service và mở đường cho ngân hàng gọi `POST /api/dangkythi/bao-co/` (header `X-Bao-Co-Key`, JSON
+`ma_giao_dich, so_tien, noi_dung, thoi_gian`). Chưa đặt biến này thì đường dẫn tắt (404). Mỗi ngân hàng có định dạng
+riêng – khi có tài liệu chỉ cần sửa phần đọc dữ liệu trong `exams/dangkythi_api.py::bao_co`.
+
+**Đăng ký chứng nhận Tin học, Ngoại ngữ** (quản trị: Đào tạo > Đăng ký chứng nhận CĐR; Cổng: Đăng ký chứng nhận):
+sinh viên đã đạt đăng ký, đăng ký trong tháng nhận tuần đầu tháng sau; cán bộ lọc theo tháng, xuất Excel có cột Ký nhận,
+chuyển Đang làm -> Đã có -> Đã nhận (ghi người nhận hộ).
+
 ## 4g. Bộ dữ liệu demo (chỉ dùng trên máy dev / máy demo)
 
 - Chạy demo trên Windows với CSDL riêng: `powershell -ExecutionPolicy Bypass -File scripts\demo\chay_demo.ps1` (`-Dung` để tắt, `-LamMoi` để làm lại từ đầu).

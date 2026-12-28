@@ -9,6 +9,7 @@ from . import file_admin_views
 from . import dangky_views
 from . import boiduong_views
 from . import chungnhan_views
+from . import dangkythi_views
 from . import cdr_views
 from . import ta_chinh_khoa_views
 from . import support_views
@@ -189,6 +190,18 @@ urlpatterns = [
     path('admin/dang-ky-chung-nhan/them/', chungnhan_views.cn_them, name='cn_them'),
     path('admin/dang-ky-chung-nhan/trang-thai/', chungnhan_views.cn_trang_thai, name='cn_trang_thai'),
     path('admin/dang-ky-chung-nhan/xuat/', chungnhan_views.cn_xuat, name='cn_xuat'),
+    # Đăng ký dự thi CĐR (lệ phí, VietQR, đối chiếu sao kê, hoàn lệ phí)
+    path('admin/dang-ky-thi/', dangkythi_views.dkt_dang_ky, name='dkt_dang_ky'),
+    path('admin/dang-ky-thi/tai-khoan/', dangkythi_views.dkt_tai_khoan, name='dkt_tai_khoan'),
+    path('admin/dang-ky-thi/trang-thai/', dangkythi_views.dkt_trang_thai, name='dkt_trang_thai'),
+    path('admin/dang-ky-thi/sao-ke/', dangkythi_views.dkt_sao_ke, name='dkt_sao_ke'),
+    path('admin/dang-ky-thi/sao-ke/xac-nhan/', dangkythi_views.dkt_sao_ke_xac_nhan, name='dkt_sao_ke_xac_nhan'),
+    path('admin/dang-ky-thi/doi-soat/xac-nhan/', dangkythi_views.dkt_doi_soat_xac_nhan, name='dkt_doi_soat_xac_nhan'),
+    path('admin/dang-ky-thi/hoan-tien/xuat/', dangkythi_views.dkt_xuat_hoan, name='dkt_xuat_hoan'),
+    path('admin/dang-ky-thi/<int:dot_id>/cau-hinh/', dangkythi_views.dkt_cau_hinh, name='dkt_cau_hinh'),
+    path('admin/dang-ky-thi/<int:dot_id>/them/', dangkythi_views.dkt_them, name='dkt_them'),
+    path('admin/dang-ky-thi/<int:dot_id>/xuat/', dangkythi_views.dkt_xuat, name='dkt_xuat'),
+    path('admin/dang-ky-thi/<int:dot_id>/doi-soat/', dangkythi_views.dkt_doi_soat, name='dkt_doi_soat'),
     path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/si-so/', dangky_views.dk_nhom_si_so, name='dk_nhom_si_so'),
     path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/export/', dangky_views.dk_xuat_nhom, name='dk_xuat_nhom'),
     path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/lich/add/', dangky_views.dk_lich_them, name='dk_lich_them'),

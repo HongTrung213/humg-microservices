@@ -1,0 +1,36 @@
+{# Một đăng ký dự thi của sinh viên: mã, trạng thái, mã QR nộp lệ phí, hủy / đề nghị hoàn lệ phí. Biến: r, tk #}
+<div class="border rounded-3 p-3">
+    <div class="d-flex justify-content-between flex-wrap gap-2"><span>Mã đăng ký <b class="fs-5">{{ r.ma_dang_ky }}</b></span><span class="badge-status badge-{{ r.tone }}">{{ r.trang_thai_label }}</span></div>
+    <div class="small text-muted mt-1">{{ r.dot.ten_dot }} · đăng ký {{ r.ngay_dang_ky_text }}</div>
+    {% if r.trang_thai == 'DA_DANG_KY' %}
+        {% if r.qr_anh %}
+        <div class="row g-3 align-items-center mt-1">
+            <div class="col-sm-auto text-center"><div class="bg-white p-1 rounded-3 border mx-auto" style="width:200px;line-height:0" aria-label="Mã QR nộp lệ phí {{ r.ma_dang_ky }}" role="img"><div style="width:100%">{{ r.qr_anh.svg|safe }}</div></div>
+                <div><a class="small" href="{{ r.qr_anh.png }}" download="QR_{{ r.ma_dang_ky }}.png"><i class="fa-solid fa-download"></i> Lưu ảnh mã QR</a></div></div>
+            <div class="col-sm small">
+                <p class="mb-2">Mở app ngân hàng, chọn <b>Quét QR</b> (dùng điện thoại thì lưu ảnh rồi chọn ảnh từ thư viện). Số tiền và nội dung đã có sẵn, <b>không sửa nội dung</b>.</p>
+                <dl class="row mb-0 small">
+                    <dt class="col-5 fw-normal text-muted">Ngân hàng</dt><dd class="col-7 mb-1">{{ tk.ngan_hang }}</dd>
+                    <dt class="col-5 fw-normal text-muted">Số tài khoản</dt><dd class="col-7 mb-1 fw-semibold">{{ tk.so_tai_khoan }}</dd>
+                    {% if tk.ten_tai_khoan %}<dt class="col-5 fw-normal text-muted">Chủ tài khoản</dt><dd class="col-7 mb-1">{{ tk.ten_tai_khoan }}</dd>{% endif %}
+                    <dt class="col-5 fw-normal text-muted">Số tiền</dt><dd class="col-7 mb-1 fw-semibold">{{ r.dot.le_phi_text }}</dd>
+                    <dt class="col-5 fw-normal text-muted">Nội dung</dt><dd class="col-7 mb-1"><code>{{ r.noi_dung_ck }}</code></dd>
+                </dl>
+            </div>
+        </div>
+        {% else %}
+        <p class="small mt-2 mb-2">Nộp lệ phí{% if r.dot.le_phi_text %} <b>{{ r.dot.le_phi_text }}</b>{% endif %}, nội dung chuyển khoản: <code>{{ r.noi_dung_ck }}</code>.</p>
+        {% endif %}
+        {% if r.dot.huong_dan_nop_tien %}<div class="small bg-light rounded-3 p-2 my-2" style="white-space:pre-line">{{ r.dot.huong_dan_nop_tien }}</div>{% endif %}
+        <p class="small text-muted mb-2">Trung tâm xác nhận sau khi nhận được tiền. Hạn đăng ký: {{ r.dot.han_dang_ky_text|default:"theo thông báo" }}.</p>
+        {% if r.huy_duoc %}<form method="post" action="{% url 'students:dkt_huy' r.id %}" onsubmit="return confirm('Hủy đăng ký {{ r.ma_dang_ky }}? Chỉ hủy khi bạn chưa chuyển tiền.')">{% csrf_token %}<button class="btn btn-outline-danger btn-sm">Hủy đăng ký</button></form>{% endif %}
+    {% elif r.trang_thai == 'DA_DOI_SOAT' %}
+        <p class="small mt-2 mb-2">Trung tâm đã nhận lệ phí{% if r.so_tien_da_nop_text %} {{ r.so_tien_da_nop_text }}{% endif %} ({{ r.ngay_doi_soat_text }}). Lịch thi, phòng thi xem tại trang tra cứu của Trung tâm.</p>
+        {% if r.hoan_duoc %}<form method="post" action="{% url 'students:dkt_huy' r.id %}" onsubmit="return confirm('Hủy dự thi {{ r.ma_dang_ky }} và đề nghị hoàn lệ phí? Lệ phí được hoàn về tài khoản bạn đã chuyển.')">{% csrf_token %}<button class="btn btn-outline-danger btn-sm">Hủy dự thi, đề nghị hoàn lệ phí</button> <span class="small text-muted">Hạn: {{ r.dot.han_hoan_text }}</span></form>{% endif %}
+    {% elif r.trang_thai == 'CHO_HOAN_TIEN' %}
+        <p class="small mt-2 mb-0">Đã gửi đề nghị hoàn lệ phí ({{ r.ngay_yeu_cau_hoan_text }}). Tiền được hoàn về tài khoản bạn đã chuyển sau khi Nhà trường xử lý.</p>
+    {% elif r.trang_thai == 'DA_HOAN_TIEN' %}
+        <p class="small mt-2 mb-0">Đã hoàn {{ r.so_tien_hoan_text }} ({{ r.ngay_hoan_text }}).</p>
+    {% endif %}
+    {% if r.ly_do and r.trang_thai != 'DA_DANG_KY' %}<p class="small text-muted mb-0 mt-1">Ghi chú: {{ r.ly_do }}</p>{% endif %}
+</div>

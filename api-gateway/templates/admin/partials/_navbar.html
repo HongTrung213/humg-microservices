@@ -54,11 +54,12 @@
                             </ul>
                         </li>
 
-                        <li class="has-submenu {% if u in 'dot_thi_list dot_thi_create dot_thi_detail dot_thi_import import_lich_thi_tdnn import_lich_thi_nn import_lich_thi_cntt import_diem_tdnn import_diem_cdr_nn import_diem_cntt' %}active{% endif %}">
+                        <li class="has-submenu {% if u in 'dot_thi_list dot_thi_create dot_thi_detail dot_thi_import import_lich_thi_tdnn import_lich_thi_nn import_lich_thi_cntt import_diem_tdnn import_diem_cdr_nn import_diem_cntt dkt_dang_ky dkt_sao_ke dkt_doi_soat' %}active{% endif %}">
                             <a href="#">Đợt thi <i class="fas fa-chevron-down"></i></a>
                             <ul class="submenu">
                                 <li class="{% if u == 'dot_thi_list' or u == 'dot_thi_create' or u == 'dot_thi_detail' or u == 'dot_thi_import' %}active{% endif %}"><a href="{% url 'dot_thi_list' %}">Danh sách đợt thi</a></li>
                                 <li><a href="{% url 'dot_thi_list' %}?tao=1">Tạo đợt thi mới</a></li>
+                                <li class="{% if u == 'dkt_dang_ky' or u == 'dkt_sao_ke' or u == 'dkt_doi_soat' %}active{% endif %}"><a href="{% url 'dkt_dang_ky' %}">Đăng ký dự thi CĐR</a></li>
                             </ul>
                         </li>
 

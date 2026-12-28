@@ -83,6 +83,14 @@ class DotThi(models.Model):
     # File thông báo (nếu có)
     file_thong_bao = models.FileField(upload_to='announcements/', blank=True, null=True)
 
+    # Đăng ký dự thi trên Cổng (chỉ đợt CĐR CNTT / CĐR Ngoại ngữ). Lệ phí thi nộp vào tài khoản của Nhà trường.
+    mo_dang_ky = models.BooleanField('Mở đăng ký dự thi trên Cổng', default=False)
+    han_dang_ky = models.DateTimeField('Hạn đăng ký', null=True, blank=True)
+    le_phi = models.PositiveIntegerField('Lệ phí thi (đồng)', null=True, blank=True)
+    huong_dan_nop_tien = models.TextField('Hướng dẫn nộp lệ phí', blank=True, default='')
+    han_hoan_tien = models.DateTimeField('Hạn sinh viên tự hủy được hoàn lệ phí', null=True, blank=True,
+                                         help_text='Bỏ trống: lấy theo hạn đăng ký')
+
     class Meta:
         ordering = ['-ngay_bat_dau', '-id']
 
@@ -183,3 +191,90 @@ class BaoLuuDiem(models.Model):
     trang_thai = models.CharField(max_length=20, default='ACTIVE')
     ngay_tao = models.DateTimeField(auto_now_add=True)
     ngay_cap_nhat = models.DateTimeField(auto_now=True)
+
+
+
+class CauHinhLePhi(models.Model):
+    """Tài khoản nhận lệ phí thi của Nhà trường (một bản ghi pk=1) – dùng để tạo mã VietQR cho từng đăng ký."""
+    ngan_hang_bin = models.CharField('Mã BIN ngân hàng (NAPAS)', max_length=8, blank=True, default='')
+    so_tai_khoan = models.CharField('Số tài khoản', max_length=30, blank=True, default='')
+    ten_tai_khoan = models.CharField('Tên chủ tài khoản', max_length=120, blank=True, default='')
+    nguoi_cap_nhat = models.CharField(max_length=150, blank=True, default='')
+    cap_nhat_luc = models.DateTimeField(auto_now=True)
+
+    @classmethod
+    def lay(cls):
+        return cls.objects.get_or_create(pk=1)[0]
+
+
+class DangKyThi(models.Model):
+    """Sinh viên đăng ký dự thi một đợt CĐR (thay Google Forms). Lệ phí nộp vào tài khoản Nhà trường bằng mã VietQR;
+    Trung tâm đối soát (sao kê / báo có của ngân hàng) rồi xác nhận "Đã nộp lệ phí". Hủy sau khi nộp -> hoàn lệ phí."""
+
+    class TrangThai(models.TextChoices):
+        DA_DANG_KY = 'DA_DANG_KY', 'Chờ nộp lệ phí'
+        DA_DOI_SOAT = 'DA_DOI_SOAT', 'Đã nộp lệ phí'
+        CHO_HOAN_TIEN = 'CHO_HOAN_TIEN', 'Chờ hoàn lệ phí'
+        DA_HOAN_TIEN = 'DA_HOAN_TIEN', 'Đã hoàn lệ phí'
+        HUY = 'HUY', 'Đã hủy'
+
+    CON_HIEU_LUC = ('DA_DANG_KY', 'DA_DOI_SOAT')
+
+    dot = models.ForeignKey(DotThi, on_delete=models.PROTECT, related_name='dang_ky')
+    sinh_vien_id = models.IntegerField(null=True, blank=True, db_index=True)
+    ma_sv = models.CharField('MSSV', max_length=20, db_index=True)
+    ho_ten = models.CharField(max_length=150)
+    ngay_sinh = models.DateField(null=True, blank=True)
+    lop = models.CharField(max_length=50, blank=True, default='')
+    khoa = models.CharField('Khóa', max_length=20, blank=True, default='')
+    sdt = models.CharField(max_length=20, blank=True, default='')
+    email = models.CharField(max_length=150, blank=True, default='')
+    ghi_chu = models.CharField('Ghi chú của sinh viên', max_length=255, blank=True, default='')
+    trang_thai = models.CharField(max_length=14, choices=TrangThai.choices, default=TrangThai.DA_DANG_KY, db_index=True)
+    ly_do = models.CharField('Ghi chú của cán bộ / lý do', max_length=255, blank=True, default='')
+    nguoi_tao = models.CharField('Cán bộ nhập hộ', max_length=150, blank=True, default='')
+    # Nộp lệ phí
+    so_tien_da_nop = models.PositiveIntegerField(null=True, blank=True)
+    ma_giao_dich = models.CharField('Mã giao dịch ngân hàng', max_length=60, blank=True, default='')
+    nguoi_doi_soat = models.CharField(max_length=150, blank=True, default='')
+    ngay_doi_soat = models.DateTimeField(null=True, blank=True)
+    # Hoàn lệ phí (Phòng Tài chính – Kế toán hoàn về tài khoản đã chuyển)
+    so_tien_hoan = models.PositiveIntegerField(null=True, blank=True)
+    ngay_yeu_cau_hoan = models.DateTimeField(null=True, blank=True)
+    ngay_hoan = models.DateTimeField(null=True, blank=True)
+    nguoi_hoan = models.CharField(max_length=150, blank=True, default='')
+    ngay_dang_ky = models.DateTimeField(auto_now_add=True)
+    ngay_cap_nhat = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-ngay_dang_ky', '-id']
+        constraints = [models.UniqueConstraint(
+            fields=['dot', 'ma_sv'], condition=models.Q(trang_thai__in=('DA_DANG_KY', 'DA_DOI_SOAT')),
+            name='dkt_mot_dang_ky_hieu_luc_moi_dot')]
+
+    @property
+    def ma_dang_ky(self):
+        return f'DT{self.pk:05d}' if self.pk else ''
+
+    def __str__(self):
+        return f'{self.ma_dang_ky} {self.ma_sv} {self.dot_id}'
+
+
+class GiaoDichLePhi(models.Model):
+    """Giao dịch báo có đã đọc (từ file sao kê hoặc API báo có của ngân hàng). Lưu để không ghi nhận một giao dịch
+    hai lần và để tra lại khi hoàn tiền. Không lưu số tài khoản người chuyển."""
+    NGUON = [('SAO_KE', 'File sao kê'), ('API', 'Báo có của ngân hàng')]
+    KET_QUA = [('KHOP', 'Khớp – đã xác nhận'), ('THIEU_TIEN', 'Chuyển thiếu'), ('DA_NOP', 'Đăng ký đã nộp trước đó'),
+               ('KHONG_KHOP', 'Không tìm thấy đăng ký')]
+    ma_giao_dich = models.CharField(max_length=60, unique=True)
+    so_tien = models.PositiveIntegerField()
+    noi_dung = models.CharField(max_length=300, blank=True, default='')
+    thoi_gian = models.CharField(max_length=40, blank=True, default='')
+    nguon = models.CharField(max_length=10, choices=NGUON)
+    ket_qua = models.CharField(max_length=12, choices=KET_QUA)
+    dang_ky = models.ForeignKey(DangKyThi, null=True, blank=True, on_delete=models.SET_NULL, related_name='giao_dich')
+    nguoi_xu_ly = models.CharField(max_length=150, blank=True, default='')
+    tao_luc = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-tao_luc', '-id']

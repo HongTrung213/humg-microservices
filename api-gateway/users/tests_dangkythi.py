@@ -1,0 +1,197 @@
+"""Kiểm thử giao diện đăng ký dự thi CĐR trên Gateway: Cổng sinh viên (mã VietQR, chặn người đã đạt, hủy / hoàn lệ phí)
+và trang cán bộ (cấu hình, đối chiếu sao kê, hoàn lệ phí). Dữ liệu exam-service / student-service được giả lập.
+Chạy:  DJANGO_TEST_SQLITE=1 python manage.py test users"""
+from unittest import mock
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+
+from users.tests_dangky import PW, resp, tao
+
+DOT = {'id': 9, 'ma_dot': 'DEMO-TH-9', 'ten_dot': 'DEMO Đợt III – CĐR CNTT', 'loai': 'CDR_TH', 'mon': 'CĐR Công nghệ thông tin',
+       'cdr': 'th', 'thi_thu': False, 'ngay_bat_dau': '20/01/2027', 'ngay_ket_thuc': '21/01/2027', 'mo_dang_ky': True,
+       'dang_mo': True, 'han_dang_ky': '2027-01-10T17:00', 'han_dang_ky_text': '17:00 10/01/2027', 'le_phi': 300000,
+       'le_phi_text': '300.000 đồng', 'huong_dan_nop_tien': 'Quét mã QR để nộp.', 'han_hoan_tien': '',
+       'han_hoan_text': '17:00 10/01/2027'}
+TK = {'ngan_hang_bin': '970418', 'ngan_hang': 'BIDV', 'so_tai_khoan': '1234567890', 'ten_tai_khoan': 'DEMO', 'du': True,
+      'nguoi_cap_nhat': '', 'cac_ngan_hang': [{'bin': '970418', 'ten': 'BIDV'}]}
+QR = '00020101021238540010A00000072701240006970418011012345678900208QRIBFTTA53037045406300000' \
+     '5802VN62220818DT00012 259105000163040000'
+DK = {'id': 12, 'ma_dang_ky': 'DT00012', 'dot_id': 9, 'ma_sv': '2591050001', 'ho_ten': 'Sinh Viên Demo Một', 'lop': 'DCCTKT70',
+      'khoa': 'K70', 'sdt': '0900000000', 'ngay_sinh_text': '02/03/2005', 'ghi_chu': '', 'trang_thai': 'DA_DANG_KY',
+      'trang_thai_label': 'Chờ nộp lệ phí', 'ly_do': '', 'nguoi_tao': '', 'nguoi_doi_soat': '', 'ngay_doi_soat_text': '',
+      'ngay_dang_ky_text': '08:00 28/12/2026', 'so_tien_da_nop': None, 'so_tien_da_nop_text': '', 'ma_giao_dich': '',
+      'so_tien_hoan_text': '', 'ngay_yeu_cau_hoan_text': '', 'ngay_hoan_text': '', 'nguoi_hoan': '',
+      'noi_dung_ck': 'DT00012 2591050001', 'dot': DOT, 'huy_duoc': True, 'hoan_duoc': False, 'qr': QR}
+SV = [{'id': 5, 'ma_sv': '2591050001', 'ho_ten': 'Sinh Viên Demo Một', 'ngay_sinh': '2005-03-02', 'lop': 'DCCTKT70',
+       'khoa_hoc': 'K70', 'so_dien_thoai': '0900000000', 'email_truong': ''}]
+
+
+class DangKyThiSinhVienTests(TestCase):
+    def setUp(self):
+        tao('2591050001', 'student')
+        self.client.login(username='2591050001', password=PW)
+
+    def _cached(self, dat_th=False):
+        def f(url, ttl=60, timeout=8):
+            return {'check_dat_tin_hoc': dat_th, 'check_dat_ngoai_ngu': False} if 'cdr-status' in url else SV
+        return f
+
+    def _tq(self, dang_ky=()):
+        return resp(200, {'dot_mo': [DOT], 'dang_ky': list(dang_ky), 'tai_khoan': TK})
+
+    def test_hien_dot_mo_va_form(self):
+        with mock.patch('gateway.boiduong_views._cached_get_json', side_effect=self._cached()), \
+                mock.patch('gateway.dangkythi_views.requests.get', return_value=self._tq()) as g:
+            r = self.client.get('/dang-ky-thi-cdr/')
+        self.assertIn('/dangkythi/sv/2591050001/', g.call_args.args[0])
+        self.assertContains(r, 'DEMO Đợt III – CĐR CNTT')
+        self.assertContains(r, 'Lệ phí 300.000 đồng')
+        self.assertContains(r, '>Đăng ký dự thi</button>')
+
+    def test_da_dat_khong_co_form_va_khong_gui(self):
+        with mock.patch('gateway.boiduong_views._cached_get_json', side_effect=self._cached(dat_th=True)), \
+                mock.patch('gateway.dangkythi_views.requests.get', return_value=self._tq()):
+            r = self.client.get('/dang-ky-thi-cdr/')
+            self.assertNotContains(r, '>Đăng ký dự thi</button>')
+            self.assertContains(r, 'không cần đăng ký thi')
+            with mock.patch('gateway.dangkythi_views.requests.post') as p:
+                self.client.post('/dang-ky-thi-cdr/', {'dot_id': '9', 'sdt': '0900000000'})
+        p.assert_not_called()
+
+    def test_dang_ky_dung_mssv_ho_so_va_chi_dot_dang_mo(self):
+        with mock.patch('gateway.boiduong_views._cached_get_json', side_effect=self._cached()), \
+                mock.patch('gateway.dangkythi_views.requests.get', return_value=self._tq()), \
+                mock.patch('gateway.dangkythi_views.requests.post', return_value=resp(201, {'message': 'Đã đăng ký'})) as p:
+            self.client.post('/dang-ky-thi-cdr/', {'dot_id': '777', 'sdt': '0900000000'})       # đợt không mở
+            p.assert_not_called()
+            r = self.client.post('/dang-ky-thi-cdr/', {'dot_id': '9', 'sdt': '0900000000', 'ho_ten': 'Người Khác'})
+        self.assertIn('/dangkythi/sv/2591050001/dang-ky/9/', p.call_args.args[0])
+        self.assertEqual(p.call_args.kwargs['json']['ho_ten'], 'Sinh Viên Demo Một')
+        self.assertEqual(p.call_args.kwargs['json']['ngay_sinh'], '2005-03-02')
+        self.assertEqual(r['Location'], '/dang-ky-thi-cdr/')
+
+    def test_hien_ma_qr_tai_khoan_va_huy(self):
+        with mock.patch('gateway.boiduong_views._cached_get_json', side_effect=self._cached()), \
+                mock.patch('gateway.dangkythi_views.requests.get', return_value=self._tq([DK])):
+            r = self.client.get('/dang-ky-thi-cdr/')
+        self.assertContains(r, 'DT00012')
+        self.assertContains(r, '<svg')
+        self.assertContains(r, 'href="data:image/png;base64,')
+        self.assertContains(r, 'download="QR_DT00012.png"')
+        self.assertContains(r, '1234567890')
+        self.assertContains(r, '<code>DT00012 2591050001</code>')
+        self.assertContains(r, '>Hủy đăng ký</button>')
+        with mock.patch('gateway.dangkythi_views.requests.post', return_value=resp(200, {'message': 'Đã hủy'})) as p:
+            self.client.post('/dang-ky-thi-cdr/12/huy/')
+        self.assertIn('/dangkythi/sv/2591050001/huy/12/', p.call_args.args[0])
+
+    def test_da_nop_hien_nut_hoan_le_phi(self):
+        da_nop = dict(DK, trang_thai='DA_DOI_SOAT', trang_thai_label='Đã nộp lệ phí', qr='', huy_duoc=False, hoan_duoc=True,
+                      so_tien_da_nop_text='300.000 đồng', ngay_doi_soat_text='09:00 29/12/2026')
+        with mock.patch('gateway.boiduong_views._cached_get_json', side_effect=self._cached()), \
+                mock.patch('gateway.dangkythi_views.requests.get', return_value=self._tq([da_nop])):
+            r = self.client.get('/dang-ky-thi-cdr/')
+        self.assertContains(r, 'Trung tâm đã nhận lệ phí 300.000 đồng')
+        self.assertContains(r, 'Hủy dự thi, đề nghị hoàn lệ phí')
+        self.assertNotContains(r, '<svg')
+
+
+class DangKyThiCanBoTests(TestCase):
+    def setUp(self):
+        tao('nv1', 'staff')
+        self.client.login(username='nv1', password=PW)
+
+    def fake(self, ds=None, them=None):
+        def f(request, method, url, data=None, files=None, params=None):
+            if url.endswith('dangkythi/dot/'):
+                return resp(200, {'dot': [dict(DOT, id=8, mo_dang_ky=False, dang_mo=False, dem={}),
+                                          dict(DOT, dem={'DA_DANG_KY': 1})], 'tai_khoan': TK, 'cho_hoan': 2})
+            if url.endswith('dangkythi/dot/9/'):
+                return resp(200, ds or {'dot': dict(DOT, dem={'DA_DANG_KY': 1, 'ALL': 1}), 'tong': 1, 'rows': [DK]})
+            if url.endswith('sinhvien/'):
+                return resp(200, SV)
+            if url.endswith('cdr-status/'):
+                return resp(200, {'check_dat_tin_hoc': bool(them)})
+            return resp(200, {'message': 'OK'})
+        return f
+
+    def test_trang_mac_dinh_chon_dot_dang_mo(self):
+        with mock.patch('gateway.dangkythi_views.call_api', side_effect=self.fake()) as api:
+            r = self.client.get('/admin/dang-ky-thi/')
+        self.assertTrue(api.call_args_list[1].args[2].endswith('dangkythi/dot/9/'))
+        self.assertEqual(api.call_args_list[1].kwargs['params'], {'trang_thai': 'DA_DANG_KY', 'q': ''})
+        self.assertContains(r, 'DT00012')
+        self.assertContains(r, '2 đăng ký đang <b>chờ hoàn lệ phí</b>')
+        self.assertContains(r, 'Tải sao kê để đối chiếu')
+        self.assertNotContains(r, 'Chưa nhập <b>tài khoản nhận lệ phí</b>')
+
+    def test_cau_hinh_tai_khoan_va_doi_trang_thai(self):
+        with mock.patch('gateway.dangkythi_views.call_api', side_effect=self.fake()) as api:
+            self.client.post('/admin/dang-ky-thi/9/cau-hinh/', {'mo_dang_ky': 'on', 'le_phi': '300000',
+                                                               'han_dang_ky': '2027-01-10T17:00'})
+            self.assertEqual(api.call_args.args[1], 'PATCH')
+            self.assertEqual(api.call_args.kwargs['data']['mo_dang_ky'], '1')
+            self.client.post('/admin/dang-ky-thi/tai-khoan/', {'ngan_hang_bin': '970418', 'so_tai_khoan': '1234567890'})
+            self.assertTrue(api.call_args.args[2].endswith('dangkythi/tai-khoan/'))
+            r = self.client.post('/admin/dang-ky-thi/trang-thai/', {'ids': ['12', 'x'], 'trang_thai': 'DA_HOAN_TIEN',
+                                                                    'so_tien_hoan': '270000', '_dot': '9'})
+            d = api.call_args.kwargs['data']
+            self.assertEqual((d['ids'], d['so_tien_hoan']), ('12', '270000'))
+            self.assertIn('dot=9', r['Location'])
+            self.client.post('/admin/dang-ky-thi/trang-thai/', {'tat_ca': '1', 'trang_thai': 'HUY', 'ly_do': 'Hết hạn',
+                                                                '_dot': '9', '_trang_thai': 'DA_DANG_KY'})
+            d = api.call_args.kwargs['data']
+            self.assertEqual((d['tat_ca'], d['dot_id'], d['trang_thai_loc']), ('1', '9', 'DA_DANG_KY'))
+
+    def test_nhap_ho_chan_sinh_vien_da_dat(self):
+        with mock.patch('gateway.dangkythi_views.call_api', side_effect=self.fake(them=True)) as api:
+            self.client.post('/admin/dang-ky-thi/9/them/', {'ma_sv': '2591050001', 'loai': 'CDR_TH'})
+        self.assertNotIn('POST', [c.args[1] for c in api.call_args_list])
+        with mock.patch('gateway.dangkythi_views.call_api', side_effect=self.fake()) as api:
+            self.client.post('/admin/dang-ky-thi/9/them/', {'ma_sv': '2591 050001', 'loai': 'CDR_TH'})
+        d = api.call_args.kwargs['data']
+        self.assertEqual((d['ma_sv'], d['ho_ten'], d['ngay_sinh']), ('2591050001', 'Sinh Viên Demo Một', '2005-03-02'))
+        self.assertTrue(api.call_args.args[2].endswith('dangkythi/dot/9/them/'))
+
+    def test_doi_chieu_sao_ke_xem_truoc_va_xac_nhan_mot_lan(self):
+        kq = {'tong': 3, 'cot': 'Theo dòng tiêu đề: Nội dung = cột F', 'giao_dich': [{'ma_giao_dich': 'FT001', 'so_tien': 300000,
+              'noi_dung': 'DT00012 2591050001', 'thoi_gian': '20/12/2026'}],
+              'dem': {'KHOP': 1, 'THIEU_TIEN': 0, 'DA_NOP': 0, 'TRUNG': 0, 'KHONG_KHOP': 2},
+              'items': [{'ma_giao_dich': 'FT001', 'so_tien_text': '300.000 đồng', 'noi_dung': 'DT00012 2591050001',
+                         'thoi_gian': '20/12/2026', 'ket_qua': 'KHOP', 'ma_dang_ky': 'DT00012', 'ho_ten': 'Sinh Viên Demo Một',
+                         'ma_sv': '2591050001', 'dot': 'DEMO Đợt III', 'le_phi_text': '300.000 đồng'}]}
+        tep = SimpleUploadedFile('saoke.xlsx', b'PK', content_type='application/vnd.ms-excel')
+        with mock.patch('gateway.dangkythi_views.call_api', return_value=resp(200, kq)) as api:
+            r = self.client.post('/admin/dang-ky-thi/sao-ke/', {'dot': '9', 'tep': tep})
+        self.assertIn('file', api.call_args.kwargs['files'])
+        self.assertContains(r, 'Xác nhận 1 đăng ký Đã nộp lệ phí')
+        self.assertContains(r, 'Theo dòng tiêu đề')
+        with mock.patch('gateway.dangkythi_views.call_api', return_value=resp(200, {'message': 'Đã xác nhận 1'})) as api:
+            r = self.client.post('/admin/dang-ky-thi/sao-ke/xac-nhan/')
+        self.assertEqual(api.call_args.kwargs['data']['giao_dich'][0]['ma_giao_dich'], 'FT001')
+        self.assertIn('trang_thai=DA_DOI_SOAT', r['Location'])
+        with mock.patch('gateway.dangkythi_views.call_api') as api:
+            self.client.post('/admin/dang-ky-thi/sao-ke/xac-nhan/')           # phiên đã dùng -> không gửi lần hai
+        api.assert_not_called()
+
+    def test_xuat_file_va_quyen(self):
+        ok = resp(200, content=b'PK', headers={'Content-Type': 'application/vnd.ms-excel',
+                                               'Content-Disposition': 'attachment; filename="a.xlsx"'})
+        with mock.patch('gateway.dangkythi_views.call_api', return_value=ok) as api:
+            self.assertEqual(self.client.get('/admin/dang-ky-thi/9/xuat/?kieu=du-thi').content, b'PK')
+            self.assertTrue(api.call_args.args[2].endswith('dot/9/xuat-du-thi/'))
+            self.client.get('/admin/dang-ky-thi/hoan-tien/xuat/')
+            self.assertEqual(api.call_args.kwargs['params'], {'trang_thai': 'CHO_HOAN_TIEN'})
+        tao('cv1', 'teacher')
+        self.client.logout()
+        self.client.login(username='cv1', password=PW)
+        self.assertEqual(self.client.get('/admin/dang-ky-thi/').status_code, 403)
+
+    def test_dashboard_tom_tat(self):
+        def fake(request, urls, ttl=60, timeout=30):
+            return {u: ({'dot': [dict(DOT, dem={'DA_DANG_KY': 5, 'DA_DOI_SOAT': 7})], 'cho_hoan': 1}
+                        if 'dangkythi/dot' in u else None) for u in urls}
+        with mock.patch('gateway.views.parallel_api_get', side_effect=fake):
+            r = self.client.get('/admin/dashboard/')
+        self.assertContains(r, '1 đợt đang mở – 5 chờ nộp lệ phí, 7 đã nộp; 1 chờ hoàn lệ phí')

@@ -415,6 +415,14 @@
 </div>
 {% endif %}
 
+{% if la_quan_tri and dkt_tong.dot_mo or la_quan_tri and dkt_tong.cho_hoan %}
+<div class="alert alert-info d-flex flex-wrap align-items-center gap-2 mb-4" role="status">
+    <i class="fa-solid fa-file-signature"></i>
+    <div class="flex-grow-1"><b>Đăng ký thi CĐR:</b> {% if dkt_tong.dot_mo %}{{ dkt_tong.dot_mo }} đợt đang mở – {{ dkt_tong.cho_nop }} chờ nộp lệ phí, {{ dkt_tong.da_nop }} đã nộp{% endif %}{% if dkt_tong.dot_mo and dkt_tong.cho_hoan %}; {% endif %}{% if dkt_tong.cho_hoan %}{{ dkt_tong.cho_hoan }} chờ hoàn lệ phí{% endif %}.</div>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'dkt_dang_ky' %}">Xem đăng ký</a>
+</div>
+{% endif %}
+
 {% if la_quan_tri and cn_dem.cho_xu_ly %}
 <div class="alert alert-info d-flex flex-wrap align-items-center gap-2 mb-4" role="status">
     <i class="fa-solid fa-award"></i>
