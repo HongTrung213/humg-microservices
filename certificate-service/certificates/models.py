@@ -86,3 +86,78 @@ class ChungChi(models.Model):
 
     def __str__(self):
         return f"{self.so_chung_chi} - SV {self.sinh_vien_id}"
+
+# ====================================================================== ĐĂNG KÝ NHẬN CHỨNG NHẬN CĐR
+HUONG_DAN_CHUNG_NHAN = (
+    'Đăng ký từ ngày 1 đến hết tháng: Trung tâm làm chứng nhận và trả vào tuần đầu tiên của tháng sau. '
+    'Thông báo nhận chứng nhận đăng trên website và fanpage của Trung tâm.\n'
+    'Nhờ người nhận hộ: người nhận mang giấy ủy quyền theo mẫu của Trung tâm.')
+
+
+class CauHinhChungNhan(models.Model):
+    """Một bản ghi duy nhất (pk=1): mở / đóng nhận đăng ký trên Cổng và lời hướng dẫn cho sinh viên."""
+    mo_dang_ky = models.BooleanField('Mở đăng ký trên Cổng', default=True)
+    huong_dan = models.TextField('Hướng dẫn cho sinh viên', blank=True, default=HUONG_DAN_CHUNG_NHAN)
+    link_uy_quyen = models.URLField('Đường dẫn mẫu giấy ủy quyền', max_length=500, blank=True, default='')
+    nguoi_cap_nhat = models.CharField(max_length=150, blank=True, default='')
+    cap_nhat_luc = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Cấu hình đăng ký chứng nhận'
+
+    @classmethod
+    def lay(cls):
+        return cls.objects.get_or_create(pk=1)[0]
+
+
+class DangKyChungNhan(models.Model):
+    """Sinh viên đã đạt CĐR đăng ký nhận chứng nhận Tin học / Ngoại ngữ (thay form đăng ký rời).
+    Mỗi bản ghi một loại; đăng ký cả hai -> hai bản ghi để theo dõi riêng."""
+
+    class Loai(models.TextChoices):
+        TIN_HOC = 'TIN_HOC', 'Tin học'
+        NGOAI_NGU = 'NGOAI_NGU', 'Ngoại ngữ'
+
+    class TrangThai(models.TextChoices):
+        CHO_XU_LY = 'CHO_XU_LY', 'Chờ xử lý'
+        DANG_LAM = 'DANG_LAM', 'Đang làm chứng nhận'
+        DA_CO = 'DA_CO', 'Đã có – mời nhận'
+        DA_NHAN = 'DA_NHAN', 'Đã nhận'
+        TU_CHOI = 'TU_CHOI', 'Không đủ điều kiện'
+        HUY = 'HUY', 'Đã hủy'
+
+    CON_HIEU_LUC = ('CHO_XU_LY', 'DANG_LAM', 'DA_CO', 'DA_NHAN')
+
+    loai = models.CharField(max_length=10, choices=Loai.choices)
+    sinh_vien_id = models.IntegerField(null=True, blank=True, db_index=True)
+    ma_sv = models.CharField('MSSV', max_length=20, db_index=True)
+    ho_ten = models.CharField(max_length=150)
+    ngay_sinh = models.DateField(null=True, blank=True)
+    lop = models.CharField(max_length=50, blank=True, default='')
+    khoa = models.CharField('Khóa', max_length=20, blank=True, default='')
+    sdt = models.CharField(max_length=20, blank=True, default='')
+    email = models.CharField(max_length=150, blank=True, default='')
+    ky = models.CharField('Tháng đăng ký (YYYY-MM)', max_length=7, db_index=True)
+    can_cu = models.CharField('Căn cứ đạt CĐR khi đăng ký', max_length=300, blank=True, default='')
+    ghi_chu = models.CharField('Ghi chú của sinh viên', max_length=255, blank=True, default='')
+    trang_thai = models.CharField(max_length=12, choices=TrangThai.choices, default=TrangThai.CHO_XU_LY, db_index=True)
+    ly_do = models.CharField('Ghi chú của cán bộ / lý do', max_length=255, blank=True, default='')
+    nguoi_nhan_ho = models.CharField('Người nhận hộ (ủy quyền)', max_length=150, blank=True, default='')
+    nguoi_tao = models.CharField('Cán bộ nhập hộ', max_length=150, blank=True, default='')
+    nguoi_xu_ly = models.CharField(max_length=150, blank=True, default='')
+    ngay_dang_ky = models.DateTimeField(auto_now_add=True)
+    ngay_cap_nhat = models.DateTimeField(auto_now=True)
+    ngay_nhan = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-ngay_dang_ky', '-id']
+        constraints = [models.UniqueConstraint(
+            fields=['ma_sv', 'loai'], condition=models.Q(trang_thai__in=('CHO_XU_LY', 'DANG_LAM', 'DA_CO', 'DA_NHAN')),
+            name='cn_mot_dang_ky_hieu_luc_moi_loai')]
+
+    @property
+    def ma_dang_ky(self):
+        return f'CN{self.pk:05d}' if self.pk else ''
+
+    def __str__(self):
+        return f'{self.ma_dang_ky} {self.ma_sv} {self.loai}'

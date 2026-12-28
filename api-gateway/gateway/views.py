@@ -450,6 +450,7 @@ def admin_mofi_dashboard(request):
         EXAM_SERVICE + 'dotthi/',
         REPORT_SERVICE + 'chua-dat-chuan/?loai=th',
         TRAINING_SERVICE + 'dangky/bd/canh-bao/',
+        CERT_SERVICE + 'chungnhan/dem/',
     ]
     res = parallel_api_get(request, urls, ttl=60)
     # Lớp bồi dưỡng CĐR: hình thức nào đủ sĩ số tối thiểu -> cảnh báo cán bộ ngay khi đăng nhập
@@ -546,6 +547,7 @@ def admin_mofi_dashboard(request):
         'dot_dang_dien_ra': dot_dang_dien_ra,
         'tong_khoa': tong_khoa,
         'canh_bao_bd': canh_bao_bd,
+        'cn_dem': res.get(urls[9]) if isinstance(res.get(urls[9]), dict) else {},
     }
     return render(request, 'admin/admin_dashboard.html', context)
 

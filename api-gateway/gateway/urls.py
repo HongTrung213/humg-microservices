@@ -8,6 +8,7 @@ from . import cms_views
 from . import file_admin_views
 from . import dangky_views
 from . import boiduong_views
+from . import chungnhan_views
 from . import cdr_views
 from . import ta_chinh_khoa_views
 from . import support_views
@@ -182,6 +183,12 @@ urlpatterns = [
     path('admin/lop-boi-duong-cdr/doi-soat/xac-nhan/', boiduong_views.bd_doi_soat_xac_nhan, name='bd_doi_soat_xac_nhan'),
     path('admin/lop-boi-duong-cdr/trang-thai/', boiduong_views.bd_trang_thai, name='bd_trang_thai'),
     path('admin/lop-boi-duong-cdr/phan-lop/', boiduong_views.bd_phan_lop, name='bd_phan_lop'),
+    # Đăng ký nhận chứng nhận Tin học, Ngoại ngữ
+    path('admin/dang-ky-chung-nhan/', chungnhan_views.cn_dang_ky, name='cn_dang_ky'),
+    path('admin/dang-ky-chung-nhan/cau-hinh/', chungnhan_views.cn_cau_hinh, name='cn_cau_hinh'),
+    path('admin/dang-ky-chung-nhan/them/', chungnhan_views.cn_them, name='cn_them'),
+    path('admin/dang-ky-chung-nhan/trang-thai/', chungnhan_views.cn_trang_thai, name='cn_trang_thai'),
+    path('admin/dang-ky-chung-nhan/xuat/', chungnhan_views.cn_xuat, name='cn_xuat'),
     path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/si-so/', dangky_views.dk_nhom_si_so, name='dk_nhom_si_so'),
     path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/export/', dangky_views.dk_xuat_nhom, name='dk_xuat_nhom'),
     path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/lich/add/', dangky_views.dk_lich_them, name='dk_lich_them'),

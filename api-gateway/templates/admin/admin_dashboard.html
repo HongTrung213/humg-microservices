@@ -415,6 +415,14 @@
 </div>
 {% endif %}
 
+{% if la_quan_tri and cn_dem.cho_xu_ly %}
+<div class="alert alert-info d-flex flex-wrap align-items-center gap-2 mb-4" role="status">
+    <i class="fa-solid fa-award"></i>
+    <div class="flex-grow-1"><b>Đăng ký chứng nhận:</b> {{ cn_dem.cho_xu_ly }} chờ xử lý{% if cn_dem.dang_lam %}, {{ cn_dem.dang_lam }} đang làm{% endif %}{% if cn_dem.da_co %}, {{ cn_dem.da_co }} chưa đến nhận{% endif %}.</div>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'cn_dang_ky' %}">Xem danh sách</a>
+</div>
+{% endif %}
+
 <!-- ===== 3. CẢNH BÁO + ĐỢT THI ===== -->
 <div class="row g-4 mb-4">
     <div class="col-lg-7">

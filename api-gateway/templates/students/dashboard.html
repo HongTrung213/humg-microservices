@@ -40,6 +40,7 @@
                 <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %} class="sd-action"><i class="fa-solid fa-magnifying-glass"></i>Tra cứu</a>
                 <a href="{% url 'students:nop_chung_chi' %}" class="sd-action"><i class="fa-solid fa-certificate"></i>{% if nop_cc_online %}Nộp chứng chỉ{% else %}Chứng chỉ{% endif %}</a>
                 <a href="{% url 'students:danh_sach_lop' %}" class="sd-action"><i class="fa-solid fa-chalkboard-user"></i>Đăng ký lớp</a>
+                {% if check_dat_ngoai_ngu or check_dat_tin_hoc %}<a href="{% url 'students:cn' %}" class="sd-action"><i class="fa-solid fa-award"></i>Nhận chứng nhận</a>{% endif %}
             </div>
         </div>
 
