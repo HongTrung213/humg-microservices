@@ -10,24 +10,31 @@
 <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i>
     <span>Áp dụng chung cho mọi đợt và mọi nhóm. Buổi học trùng ngày nghỉ được <b>ẩn khỏi lịch tuần</b> của sinh viên và cán bộ, không tính vào số buổi học thực tế. <b>Lịch gốc của nhóm giữ nguyên</b>, xoá ngày nghỉ thì buổi học hiện lại.</span></div>
 
+<div class="hu-mini-stats">
+    <div class="is-blue"><strong>{{ thong_ke.sap_toi }}</strong><span>Sắp tới / đang nghỉ</span></div>
+    <div class="is-orange"><strong>{{ thong_ke.buoi_nghi }}</strong><span>Buổi học được nghỉ (sắp tới)</span></div>
+    <div class="{% if thong_ke.dang_nghi %}is-red{% else %}is-gray{% endif %}"><strong>{{ thong_ke.dang_nghi }}</strong><span>Đang nghỉ hôm nay</span></div>
+    <div class="is-gray"><strong>{{ thong_ke.da_qua }}</strong><span>Đã qua</span></div>
+</div>
+
 <div class="card"><div class="card-body p-0"><div class="table-responsive">
-    <table class="table table-hover align-middle mb-0">
-        <thead><tr><th>Ngày nghỉ</th><th>Thời gian</th><th class="text-center">Số ngày</th><th>Buổi học được nghỉ</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr></thead>
+    <table class="table table-hover align-middle mb-0 table-cards">
+        <thead><tr><th data-card="title">Ngày nghỉ</th><th>Thời gian</th><th class="text-center">Số ngày</th><th>Buổi học được nghỉ</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr></thead>
         <tbody>
         {% for h in items %}
         <tr class="{% if h.state == 'past' %}text-muted{% endif %}">
             <td><strong>{{ h.name }}</strong>{% if h.note %}<div class="small text-muted">{{ h.note }}</div>{% endif %}</td>
             <td class="text-nowrap">{{ h.start|date:"d/m/Y" }}{% if h.days > 1 %} – {{ h.end|date:"d/m/Y" }}{% endif %}</td>
-            <td class="text-center">{{ h.days }}</td>
+            <td class="text-center">{{ h.days }} ngày</td>
             <td>{% if h.lesson_count %}<b>{{ h.lesson_count }}</b> buổi · {{ h.group_count }} nhóm{% else %}<span class="text-muted">Không trùng buổi học</span>{% endif %}</td>
             <td><span class="badge-status badge-{% if h.state == 'now' %}warning{% elif h.state == 'next' %}info{% else %}secondary{% endif %}">{{ h.state_label }}</span></td>
-            <td class="text-end text-nowrap">
+            <td class="text-end text-nowrap"><div class="d-inline-flex gap-1">
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-sua data-id="{{ h.id }}" data-name="{{ h.name }}" data-note="{{ h.note }}"
                         data-start="{{ h.start_date }}" data-end="{{ h.end_date }}" data-version="{{ h.version }}" aria-label="Sửa {{ h.name }}"><i class="feather-edit-2"></i> Sửa</button>
                 <form method="post" class="d-inline" data-ten="{{ h.name }}" onsubmit="return confirm('Xóa “' + this.dataset.ten + '”? Các buổi học trong thời gian này sẽ hiển thị lại trên lịch.')">{% csrf_token %}
                     <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ h.id }}"><input type="hidden" name="version" value="{{ h.version }}">
                     <button class="btn btn-outline-danger btn-sm" aria-label="Xóa {{ h.name }}"><i class="feather-trash-2"></i></button></form>
-            </td>
+            </div></td>
         </tr>
         {% empty %}
         <tr><td colspan="6"><div class="empty-state"><i class="fa-regular fa-calendar"></i><strong>Chưa có ngày nghỉ</strong>Thêm từng ngày lễ hoặc cả kỳ nghỉ dài như Tết.</div></td></tr>

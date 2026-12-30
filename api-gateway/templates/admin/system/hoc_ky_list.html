@@ -7,8 +7,8 @@
 {% block content %}
 <p class="text-muted">Đợt đăng ký lớp chọn học kỳ từ danh mục này. Điền ngày bắt đầu – kết thúc để phần mềm biết học kỳ hiện tại; chưa có ngày thì tạm tính theo tháng (tháng 8–12: học kỳ 1, tháng 1–5: học kỳ 2, tháng 6–7: học kỳ hè).</p>
 <div class="card"><div class="card-body p-0"><div class="table-responsive">
-    <table class="table table-hover align-middle mb-0">
-        <thead><tr><th>Học kỳ</th><th>Năm học</th><th>Bắt đầu</th><th>Kết thúc</th><th>Ghi chú</th><th class="text-end">Thao tác</th></tr></thead>
+    <table class="table table-hover align-middle mb-0 table-cards">
+        <thead><tr><th data-card="title">Học kỳ</th><th>Năm học</th><th>Bắt đầu</th><th>Kết thúc</th><th>Ghi chú</th><th class="text-end">Thao tác</th></tr></thead>
         <tbody>
         {% for r in rows %}
         <tr>
@@ -16,12 +16,12 @@
             <td>{{ r.nam_hoc }}</td>
             <td>{{ r.bd|date:"d/m/Y"|default:"—" }}</td>
             <td>{{ r.kt|date:"d/m/Y"|default:"—" }}</td>
-            <td class="small text-muted">{{ r.ghi_chu|default:"" }}</td>
-            <td class="text-end text-nowrap">
+            <td class="small text-muted"{% if not r.ghi_chu %} data-label=""{% endif %}>{{ r.ghi_chu|default:"" }}</td>
+            <td class="text-end text-nowrap"><div class="d-inline-flex gap-1">
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-hk-sua data-id="{{ r.id }}" data-nam="{{ r.nam_hoc }}" data-loai="{{ r.loai }}" data-bd="{{ r.ngay_bat_dau|default:'' }}" data-kt="{{ r.ngay_ket_thuc|default:'' }}" data-gc="{{ r.ghi_chu }}" aria-label="Sửa {{ r.ten }}"><i class="feather-edit-2"></i></button>
                 <form method="post" class="d-inline" onsubmit="return confirm('Xoá {{ r.ten|escapejs }} khỏi danh mục? Các đợt đã tạo vẫn giữ tên học kỳ.')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ r.id }}">
                     <button class="btn btn-outline-danger btn-sm" aria-label="Xoá {{ r.ten }}"><i class="feather-trash-2"></i></button></form>
-            </td>
+            </div></td>
         </tr>
         {% empty %}
         <tr><td colspan="6"><div class="empty-state"><i class="fa-regular fa-calendar"></i><strong>Chưa có học kỳ</strong>Bấm Thêm học kỳ, hoặc chạy lệnh seed_khoa_nganh_humg để tạo 3 năm học gần nhất.</div></td></tr>

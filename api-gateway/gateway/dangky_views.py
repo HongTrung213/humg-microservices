@@ -400,10 +400,14 @@ def dk_ngay_nghi(request):
     d = _json(resp, {}) if resp is not None and resp.status_code == 200 else {}
     if not d:
         messages.error(request, 'Không tải được danh sách ngày nghỉ (training-service).')
-    for h in d.get('items', []):
+    items = d.get('items', [])
+    for h in items:
         h['start'], h['end'] = _ngay(h.get('start_date')), _ngay(h.get('end_date'))
+    sap = [h for h in items if h.get('state') != 'past']
+    thong_ke = {'sap_toi': len(sap), 'dang_nghi': sum(1 for h in sap if h.get('state') == 'now'),
+                'buoi_nghi': sum(h.get('lesson_count') or 0 for h in sap), 'da_qua': len(items) - len(sap)}
     return render(request, 'admin/dangky/ngay_nghi.html', {
-        'items': d.get('items', []), 'max_days': d.get('max_days', 90), 'goi_y_ten': d.get('goi_y_ten', []),
+        'items': items, 'thong_ke': thong_ke, 'max_days': d.get('max_days', 90), 'goi_y_ten': d.get('goi_y_ten', []),
         'day_choices': (1, 2, 3, 5, 7, 9)})
 
 

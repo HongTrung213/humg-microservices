@@ -1578,10 +1578,12 @@ body.humg-student .student-top-strip a:hover {
 }
 
 html[data-theme="dark"] .humg-student .btn-outline-primary,
-html[data-theme="dark"] .humg-student .btn-outline-red-primary {
+html[data-theme="dark"] .humg-student .btn-outline-red-primary,
+html[data-theme="dark"] .humg-student .btn-outline-humg-blue {
     border-color: #8ec0ff !important;
     color: #8ec0ff !important;
 }
+html[data-theme="dark"] .humg-student .btn-outline-humg-blue:hover { background: #8ec0ff !important; color: #0d1725 !important; }
 
 html[data-theme="dark"] .student-menu-toggle span {
     background: #d3deea;
@@ -3601,6 +3603,16 @@ html[data-theme="dark"] .dk-group-code strong { color: #e6efff; }
 .dk-days-off { align-items: center; color: #4b5768; display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 4px 0 8px; }
 .dk-off-item { background: #fff4e5; border: 1px solid #f1c98a; border-radius: 999px; color: #7a4a00; font-size: 11.5px; padding: 1px 8px; }
 .dk-bulk legend { font-size: 12.5px; }
+/* V17: trang Đề xuất của sinh viên */
+.dk-reason { min-width: 18rem; }
+.dk-req-sv { min-width: 13rem; }
+.dk-req-tt { min-width: 11rem; max-width: 16rem; }
+.dk-decide { margin-left: auto; min-width: 15rem; max-width: 20rem; }
+@media (max-width: 767.98px) {
+    .dk-reason, .dk-req-sv, .dk-req-tt { max-width: none; min-width: 0; }
+    .table-cards td .dk-decide { max-width: none; min-width: 0; width: 100%; }
+    .table-cards tbody td:empty { display: none; }
+}
 .dk-lessons input[type="time"] { min-width: 6.4rem; }
 .dk-lessons input[data-k="room"] { min-width: 6.5rem; }
 .dk-lessons input[type="date"] { min-width: 8.8rem; }
@@ -3608,6 +3620,11 @@ html[data-theme="dark"] .dk-cal-head .is-off, html[data-theme="dark"] .dk-off-it
 html[data-theme="dark"] .dk-cal-col.is-off { background: repeating-linear-gradient(135deg, #241c10 0 10px, #2c2214 10px 20px); }
 html[data-theme="dark"] .dk-cal-off { background: #1d1a14; border-color: #8a6a3a; color: #f6d39a; }
 html[data-theme="dark"] .dk-days-off { color: #c3d2ea; }
+/* Trang chọn nhóm (cổng sinh viên) – chế độ tối: chữ xanh đậm trên nền tối thiếu tương phản */
+html[data-theme="dark"] .dk-day { color: #9cc3ff; }
+html[data-theme="dark"] .dk-tabs button[aria-selected="true"], html[data-theme="dark"] .dk-tabs a[aria-selected="true"] { border-bottom-color: #8ec0ff; color: #8ec0ff; }
+.dk-mine-code span { opacity: 1; }
+.dk-guide a { text-decoration: underline; text-underline-offset: 2px; }
 
 /* ============================================================ Đợt xét CĐR (dx-*) */
 .dx-info .card-body { padding: 16px 20px; }

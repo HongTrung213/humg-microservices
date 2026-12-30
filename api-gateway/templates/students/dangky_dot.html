@@ -46,30 +46,33 @@
     </div>
 
     {% if is_open or change_request %}
-    <section id="de-xuat" class="dk-request card mb-3"><div class="card-body d-flex flex-wrap gap-3 justify-content-between align-items-center">
-        <div class="flex-grow-1">
-            <div class="small fw-bold text-uppercase text-muted mb-1">Đề xuất thay đổi</div>
-            {% if change_request %}
-            <p class="mb-1"><span class="badge-status badge-{% if change_request.status == 'PENDING' %}warning{% elif change_request.status == 'APPROVED' %}success{% elif change_request.status == 'REJECTED' %}danger{% else %}secondary{% endif %}">{{ change_request.status_label }}</span>
-                <b>{{ change_request.summary }}</b></p>
-            <p class="small text-muted mb-1">Lý do: {{ change_request.reason }}</p>
-            {% if change_request.decision_note %}<p class="small mb-1">Trung tâm phản hồi: {{ change_request.decision_note }}</p>{% endif %}
-            {% if change_request.status == 'PENDING' %}<p class="small text-muted mb-0">Nhóm hiện tại được giữ nguyên trong khi chờ duyệt.</p>
-            {% elif change_request.status == 'APPROVED' and change_request.kind == 'MODE' and not sv.group_id %}<p class="small mb-0">Đã chuyển hình thức học: hãy chọn nhóm mới bên dưới khi đợt còn mở.</p>{% endif %}
-            {% else %}
-            <p class="small text-muted mb-0">{% if mode_based and other_mode %}Muốn đổi sang học {{ other_mode_label|lower }} hoặc bảo lưu sang đợt sau?{% else %}Muốn bảo lưu sang đợt sau?{% endif %} Gửi đề xuất kèm lý do để Trung tâm duyệt.</p>
-            {% endif %}
+    <section id="de-xuat" class="hu-panel dk-request" aria-labelledby="deXuatH">
+        <div class="hu-panel-head">
+            <span class="hu-panel-icon is-orange"><i class="fa-regular fa-envelope-open" aria-hidden="true"></i></span>
+            <div><h2 id="deXuatH">Đề xuất thay đổi</h2>
+                <p>{% if change_request.status == 'PENDING' %}Nhóm hiện tại được giữ nguyên trong khi chờ Trung tâm duyệt.{% elif mode_based and other_mode %}Đổi sang học {{ other_mode_label|lower }} hoặc bảo lưu sang đợt sau – gửi kèm lý do để Trung tâm duyệt.{% else %}Muốn bảo lưu sang đợt sau? Gửi đề xuất kèm lý do để Trung tâm duyệt.{% endif %}</p></div>
+            {% if is_open %}<div class="hu-panel-actions">
+                {% if change_request.status == 'PENDING' %}
+                <form method="post" action="{% url 'students:dk_de_xuat' c.id %}" onsubmit="return confirm('Rút đề xuất này?')">{% csrf_token %}
+                    <input type="hidden" name="action" value="withdraw"><input type="hidden" name="request_id" value="{{ change_request.id }}">
+                    <button class="btn btn-outline-secondary btn-sm">Rút đề xuất</button></form>
+                {% elif not deferred %}
+                <button type="button" class="btn btn-outline-humg-blue btn-sm" data-bs-toggle="modal" data-bs-target="#deXuatModal"><i class="fa-regular fa-paper-plane" aria-hidden="true"></i> Gửi đề xuất</button>
+                {% endif %}
+            </div>{% endif %}
         </div>
-        {% if is_open %}
-        {% if change_request.status == 'PENDING' %}
-        <form method="post" action="{% url 'students:dk_de_xuat' c.id %}" onsubmit="return confirm('Rút đề xuất này?')">{% csrf_token %}
-            <input type="hidden" name="action" value="withdraw"><input type="hidden" name="request_id" value="{{ change_request.id }}">
-            <button class="btn btn-outline-secondary btn-sm">Rút đề xuất</button></form>
-        {% elif not deferred %}
-        <button type="button" class="btn btn-outline-humg-blue btn-sm" data-bs-toggle="modal" data-bs-target="#deXuatModal">Gửi đề xuất</button>
+        {% if change_request %}
+        <div class="hu-panel-body">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <span class="hu-pill {% if change_request.status == 'PENDING' %}is-orange{% elif change_request.status == 'APPROVED' %}is-green{% elif change_request.status == 'REJECTED' %}is-red{% else %}is-gray{% endif %}">{{ change_request.status_label }}</span>
+                <b>{{ change_request.summary }}</b>
+            </div>
+            <p class="small text-muted mb-1">Lý do: {{ change_request.reason }}</p>
+            {% if change_request.decision_note %}<p class="small mb-1"><b>Trung tâm phản hồi:</b> {{ change_request.decision_note }}</p>{% endif %}
+            {% if change_request.status == 'APPROVED' and change_request.kind == 'MODE' and not sv.group_id %}<p class="small mb-0">Đã chuyển hình thức học: hãy chọn nhóm mới bên dưới khi đợt còn mở.</p>{% endif %}
+        </div>
         {% endif %}
-        {% endif %}
-    </div></section>
+    </section>
     {% endif %}
 
     <div class="dk-tabs" role="tablist">

@@ -11,23 +11,23 @@
     <div class="is-green"><strong>{{ dang_dao_tao }}</strong><span>Đang đào tạo</span></div>
 </div>
 <div class="card"><div class="card-body p-0"><div class="table-responsive">
-    <table class="table table-hover align-middle mb-0">
-        <thead><tr><th>Khóa</th><th class="text-center">Năm nhập học</th><th class="text-center">MSSV bắt đầu bằng</th><th class="text-center">Tốt nghiệp dự kiến</th><th class="text-end">Sinh viên</th><th>Trạng thái</th><th>Ghi chú</th><th class="text-end">Thao tác</th></tr></thead>
+    <table class="table table-hover align-middle mb-0 table-cards">
+        <thead><tr><th data-card="title">Khóa</th><th class="text-center">Năm nhập học</th><th class="text-center">MSSV bắt đầu bằng</th><th class="text-center">Tốt nghiệp dự kiến</th><th class="text-end">Sinh viên</th><th>Trạng thái</th><th>Ghi chú</th><th class="text-end">Thao tác</th></tr></thead>
         <tbody>
         {% for r in rows %}
         <tr>
             <td><strong>{{ r.ma }}</strong></td>
             <td class="text-center">{{ r.nam_nhap_hoc }}</td>
-            <td class="text-center"><code>{{ r.tien_to_mssv }}…</code></td>
+            <td class="text-center"><span class="badge bg-light text-primary border fw-bold">{{ r.tien_to_mssv }}…</span></td>
             <td class="text-center">{{ r.nam_tot_nghiep_du_kien|default:"—" }}</td>
             <td class="text-end">{{ r.so_sinh_vien }}</td>
             <td>{% if r.is_active %}<span class="badge-status badge-success">Đang đào tạo</span>{% else %}<span class="badge-status badge-secondary">Đã ra trường</span>{% endif %}</td>
-            <td class="small text-muted">{{ r.ghi_chu|default:"" }}</td>
-            <td class="text-end text-nowrap">
+            <td class="small text-muted"{% if not r.ghi_chu %} data-label=""{% endif %}>{{ r.ghi_chu|default:"" }}</td>
+            <td class="text-end text-nowrap"><div class="d-inline-flex gap-1">
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-kh-sua data-id="{{ r.id }}" data-ma="{{ r.ma }}" data-nam="{{ r.nam_nhap_hoc }}" data-tn="{{ r.nam_tot_nghiep_du_kien|default:'' }}" data-gc="{{ r.ghi_chu }}" data-active="{{ r.is_active|yesno:'1,0' }}" aria-label="Sửa {{ r.ma }}"><i class="feather-edit-2"></i></button>
                 <form method="post" class="d-inline" onsubmit="return confirm('Xoá khóa {{ r.ma }} khỏi danh mục?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ r.id }}">
                     <button class="btn btn-outline-danger btn-sm" aria-label="Xoá {{ r.ma }}" {% if r.so_sinh_vien %}disabled title="Còn sinh viên thuộc khóa này"{% endif %}><i class="feather-trash-2"></i></button></form>
-            </td>
+            </div></td>
         </tr>
         {% empty %}
         <tr><td colspan="8"><div class="empty-state"><i class="fa-solid fa-layer-group"></i><strong>Chưa có khóa học</strong>Bấm Thêm khóa, hoặc chạy lệnh seed_khoa_nganh_humg để tạo 10 khóa gần nhất.</div></td></tr>
