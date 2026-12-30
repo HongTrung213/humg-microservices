@@ -18,12 +18,12 @@
 <div class="card">
     <div class="card-header d-block">
         {% include "admin/reports/_bo_loc.html" %}
-        <div class="cdr-tabs mt-2" role="tablist" aria-label="Nhóm">
+        <nav class="cdr-tabs mt-2" aria-label="Lọc theo nhóm">
             {% for code, lbl in nhom_label.items %}
-            <a href="?{{ qs_nhom }}&amp;nhom={{ code }}" class="hu-pill {% if loc.nhom == code %}is-active{% endif %}">{{ lbl.0 }}</a>
+            <a href="?{{ qs_nhom }}&amp;nhom={{ code }}" class="hu-pill {% if loc.nhom == code %}is-active{% endif %}"{% if loc.nhom == code %} aria-current="page"{% endif %}>{{ lbl.0 }}</a>
             {% endfor %}
-            <a href="?{{ qs_nhom }}" class="hu-pill {% if not loc.nhom %}is-active{% endif %}">Tất cả</a>
-        </div>
+            <a href="?{{ qs_nhom }}" class="hu-pill {% if not loc.nhom %}is-active{% endif %}"{% if not loc.nhom %} aria-current="page"{% endif %}>Tất cả</a>
+        </nav>
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">

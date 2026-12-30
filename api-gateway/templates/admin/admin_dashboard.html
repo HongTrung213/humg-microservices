@@ -87,8 +87,8 @@
     .hd-hero .btn { border-radius: 10px; font-weight: 700; min-height: 44px; padding: 10px 18px; }
     .hd-btn-light { background: #fff; border: 0; color: var(--hd-navy); }
     .hd-btn-light:hover { background: var(--hd-sky); color: var(--hd-navy); }
-    .hd-btn-orange { background: var(--hd-orange); border: 0; color: #fff; }
-    .hd-btn-orange:hover { background: #e08e00; color: #fff; }
+    .hd-btn-orange, .hd-btn-orange:focus { background: var(--hd-orange); border: 0; color: #1f2937 !important; }
+    .hd-btn-orange:hover { background: #e08e00; color: #1f2937 !important; }
 
     /* ---------- 2. Dải số liệu (giống khối "Nghiên cứu") ---------- */
     .hd-stats { margin-top: -64px; position: relative; z-index: 2; }
@@ -559,10 +559,10 @@
             {% for item in thong_ke_khoa %}
             <div class="hd-khoa">
                 <div class="hd-khoa-row"><span>{{ item.ten_khoa }}</span><span>NN {{ item.ti_le_nn|default:0 }}% · Tin {{ item.ti_le_th|default:0 }}% <span class="text-muted fw-normal">/ {{ item.tong_sv|default:0 }} SV</span></span></div>
-                <div class="progress mb-1" role="progressbar" aria-label="Tỷ lệ đạt CĐR Ngoại ngữ {{ item.ten_khoa }}" aria-valuenow="{{ item.ti_le_nn|default:0 }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress mb-1" role="progressbar" aria-label="Tỷ lệ đạt CĐR Ngoại ngữ {{ item.ten_khoa }}" aria-valuenow="{{ item.ti_le_nn|default:0|unlocalize }}" aria-valuemin="0" aria-valuemax="100">
                     <div class="progress-bar" style="width: {{ item.ti_le_nn|default:0|unlocalize }}%"></div>
                 </div>
-                <div class="progress is-th" role="progressbar" aria-label="Tỷ lệ đạt CĐR Tin học {{ item.ten_khoa }}" aria-valuenow="{{ item.ti_le_th|default:0 }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress is-th" role="progressbar" aria-label="Tỷ lệ đạt CĐR Tin học {{ item.ten_khoa }}" aria-valuenow="{{ item.ti_le_th|default:0|unlocalize }}" aria-valuemin="0" aria-valuemax="100">
                     <div class="progress-bar" style="width: {{ item.ti_le_th|default:0|unlocalize }}%"></div>
                 </div>
             </div>

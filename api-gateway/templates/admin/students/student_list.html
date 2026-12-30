@@ -34,7 +34,7 @@
                         <input type="text" class="form-control form-control-sm" placeholder="Tìm kiếm..." id="searchInput">
                     </div>
                     <div class="col-md-3">
-                        <select class="form-select form-select-sm" id="filterKhoa">
+                        <select class="form-select form-select-sm" id="filterKhoa" aria-label="Lọc theo khoa">
                             <option value="">Tất cả khoa</option>
                             {% for khoa in list_khoa %}
                             <option value="{{ khoa.ten_khoa }}">{{ khoa.ten_khoa }}</option>

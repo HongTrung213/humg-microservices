@@ -3692,3 +3692,161 @@ html[data-theme="dark"] .home-welcome .sd-chip.is-ok { color: #6ee7b7; }
 .mon-chip { border-radius: 999px; display: inline-block; white-space: nowrap; font-size: 12px; font-weight: 700; padding: 2px 10px; }
 .mon-chip.is-nn { background: #e3ecfb; color: #0b2a5b; }
 .mon-chip.is-th { background: #fdf0dc; color: #92400e; }
+
+/* =====================================================================
+   TRUY CẬP – NHÓM 1 (12/2026)
+   1. Màu chữ, nút đủ tương phản WCAG AA (≥ 4,5:1 chữ thường; ≥ 3:1 chữ lớn).
+   2. Viền đánh dấu rõ khi dùng bàn phím (theme DreamLMS tắt outline của link, nút).
+   3. Vùng bấm tối thiểu 24px (chấm chuyển ảnh, số trang).
+   Đặt cuối tệp để ghi đè; giữ nguyên màu navy HUMG.
+   ===================================================================== */
+:root {
+    --a11y-text-orange: #b45309;     /* cam dùng cho CHỮ trên nền sáng: 5,0:1 trên trắng */
+    --a11y-text-orange-strong: #9a3412;
+    --a11y-on-orange: #1f2937;       /* chữ trên nút cam: 6,8:1 */
+    --a11y-muted: #5f6368;           /* chữ phụ: 5,7:1 trên #f8f9fa */
+    --a11y-th: #475467;              /* tiêu đề bảng: 6,9:1 trên #edf3fc */
+    --a11y-focus: #0b3b8c;
+    --a11y-focus-gap: #ffffff;
+    --humg-muted: #555f73;           /* trước #667085: 4,45:1 trên nền xanh nhạt; nay 5,8:1 */
+}
+html[data-theme="dark"] {
+    --a11y-muted: #a8b5c5;
+    --a11y-th: #a8b5c5;              /* 7,2:1 trên #13283f */
+    --a11y-link: #7cb3f0;            /* 7,3:1 trên #142234 */
+    --a11y-focus: #7cb3f0;
+    --a11y-focus-gap: #0d1725;
+}
+
+/* ---- 1a. Tiêu đề bảng: đậm hơn, 12px ---- */
+.humg-admin .table thead th,
+.humg-student .table thead th,
+.hu-panel .table > thead th,
+body.humg-admin .card .table > thead th {
+    color: var(--a11y-th) !important;
+    font-size: 12px !important;
+}
+
+/* ---- 1a2. Chữ nhỏ trong ô thống kê ---- */
+.sd-parts small { font-size: 12px; }
+
+/* ---- 1b. Chữ phụ (text-muted của theme là #757575 – thiếu tương phản trên nền xám nhạt) ---- */
+.humg-admin .text-muted,
+.humg-student .text-muted,
+.humg-admin .form-text,
+.humg-student .form-text {
+    color: var(--a11y-muted) !important;
+}
+
+/* ---- 1c. Cam: chỉ dùng làm nền/biểu tượng; chữ cam dùng tông đậm ---- */
+.home-section-kicker { color: var(--a11y-text-orange); }
+html:not([data-theme="dark"]) body.humg-student .home-banner-kicker { color: var(--a11y-text-orange); }
+html:not([data-theme="dark"]) body.humg-student .home-banner-sub { color: var(--a11y-text-orange-strong); }
+html[data-theme="dark"] .home-section-kicker { color: #fbbf24; }
+body.humg-student a.home-banner-btn.is-orange,
+body.humg-student a.home-banner-btn.is-orange:hover,
+body.humg-student a.home-banner-btn.is-orange:focus { color: var(--a11y-on-orange) !important; }
+
+/* ---- 1d. Tab trang hồ sơ (theme dùng đỏ cam #ff5837, Bootstrap dùng #0d6efd) ---- */
+.humg-student .nav-tabs .nav-link { color: #344054; }
+.humg-student .nav-tabs .nav-link:hover { color: var(--humg-blue); }
+.humg-student .nav-tabs .nav-link.active { color: var(--humg-blue); font-weight: 600; }
+html[data-theme="dark"] .humg-student .nav-tabs .nav-link { color: #c7d2e0; }
+html[data-theme="dark"] .humg-student .nav-tabs .nav-link.active { color: var(--a11y-link); background: transparent; }
+
+/* ---- 1e. Số đếm trong nút lọc trạng thái (trước dùng opacity-75 nên nhạt) ---- */
+.btn .dk-tab-n { font-weight: 500; margin-left: 2px; }
+
+/* ---- 1f. Chế độ tối: chữ, link, bảng, huy hiệu còn dùng màu của nền sáng ---- */
+html[data-theme="dark"] body.humg-student .card,
+html[data-theme="dark"] body.humg-student .card-body,
+html[data-theme="dark"] body.humg-student .tab-content,
+html[data-theme="dark"] body.humg-student .modal-content { color: var(--humg-ink); }
+html[data-theme="dark"] .humg-student .table,
+html[data-theme="dark"] .humg-admin .table {
+    --bs-table-color: var(--humg-ink);
+    --bs-table-bg: transparent;
+    --bs-table-hover-color: var(--humg-ink);
+    --bs-table-striped-color: var(--humg-ink);
+    color: var(--humg-ink);
+}
+html[data-theme="dark"] body.humg-student main a:not(.btn):not(.nav-link):not(.page-link):not(.dropdown-item):not(.badge-status):not(.hu-pill):not(.home-banner-btn),
+html[data-theme="dark"] .humg-student .hu-link,
+html[data-theme="dark"] .humg-student .text-primary { color: var(--a11y-link) !important; }
+html[data-theme="dark"] .humg-student .breadcrumb-item.active { color: var(--humg-muted); }
+html[data-theme="dark"] .humg-student .badge-status.badge-primary,
+html[data-theme="dark"] .humg-student .post-tag,
+html[data-theme="dark"] .humg-student .is-active > span { color: #9cc3f5 !important; }
+
+/* ---- 2. Viền đánh dấu khi dùng bàn phím (Tab) ---- */
+.humg-admin a:focus-visible,
+.humg-admin button:focus-visible,
+.humg-admin [role="button"]:focus-visible,
+.humg-admin [tabindex]:focus-visible,
+.humg-admin .btn-check:focus-visible + .btn,
+.humg-student a:focus-visible,
+.humg-student button:focus-visible,
+.humg-student [role="button"]:focus-visible,
+.humg-student [tabindex]:focus-visible,
+.humg-student .btn-check:focus-visible + .btn {
+    outline: 3px solid var(--a11y-focus) !important;
+    outline-offset: 2px !important;
+    box-shadow: 0 0 0 2px var(--a11y-focus-gap) !important;
+    border-radius: 6px;
+}
+.humg-admin .form-control:focus,
+.humg-admin .form-select:focus,
+.humg-admin input:focus,
+.humg-admin select:focus,
+.humg-admin textarea:focus,
+.humg-student .form-control:focus,
+.humg-student .form-select:focus,
+.humg-student input:focus,
+.humg-student select:focus,
+.humg-student textarea:focus {
+    border-color: var(--a11y-focus) !important;
+    box-shadow: 0 0 0 3px rgba(11, 59, 140, .45) !important;
+    outline: 0;
+}
+html[data-theme="dark"] .humg-admin .form-control:focus,
+html[data-theme="dark"] .humg-student .form-control:focus,
+html[data-theme="dark"] .humg-admin .form-select:focus,
+html[data-theme="dark"] .humg-student .form-select:focus {
+    box-shadow: 0 0 0 3px rgba(124, 179, 240, .55) !important;
+}
+.humg-admin .form-check-input:focus-visible,
+.humg-student .form-check-input:focus-visible {
+    outline: 3px solid var(--a11y-focus) !important;
+    outline-offset: 2px;
+}
+
+/* ---- 3. Vùng bấm tối thiểu 24px ---- */
+.home-banner .home-banner-dots [data-bs-target] {
+    background: transparent !important;
+    height: 24px;
+    margin: 0 2px 0 0;
+    position: relative;
+    width: 24px;
+}
+.home-banner .home-banner-dots [data-bs-target]::before {
+    background: rgba(10, 61, 145, .28);
+    border-radius: 999px;
+    content: "";
+    height: 10px;
+    left: 6px;
+    position: absolute;
+    top: 7px;
+    transition: width .2s ease, background-color .2s ease;
+    width: 12px;
+}
+.home-banner .home-banner-dots [data-bs-target].active { width: 36px; }
+.home-banner .home-banner-dots [data-bs-target].active::before { background: #ff9800; width: 28px; left: 4px; }
+html[data-theme="dark"] .home-banner .home-banner-dots [data-bs-target]::before { background: rgba(255, 255, 255, .35); }
+html[data-theme="dark"] .home-banner .home-banner-dots [data-bs-target].active::before { background: #ff9800; }
+.pagination .page-link { min-width: 32px; min-height: 32px; text-align: center; }
+
+/* Viền đánh dấu trên nền navy (hero, chân trang, thanh trên cùng): dùng màu sáng để nhìn thấy */
+.sd-hero, .hd-hero, .hd-stat, .student-footer, .student-top-strip {
+    --a11y-focus: #fbbf24;
+    --a11y-focus-gap: #0b2e59;
+}

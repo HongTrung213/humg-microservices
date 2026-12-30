@@ -87,7 +87,8 @@ class StudentForm(forms.Form):
     ly_do_mien = forms.CharField(label='Lý do miễn', required=False, max_length=255,
                                  widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Chọn hoặc nhập lý do', 'list': 'lyDoMien'}))
     so_qd_mien = forms.CharField(label='Số quyết định miễn', required=False, max_length=100,
-                                 widget=forms.TextInput(attrs={'class': 'form-control'}))
+                                 widget=forms.TextInput(attrs={'class': 'form-control', 'aria-label': 'Số quyết định miễn',
+                                                               'placeholder': 'Số QĐ miễn'}))
 
     anh_dai_dien = forms.ImageField(
         label='Ảnh đại diện', required=False,

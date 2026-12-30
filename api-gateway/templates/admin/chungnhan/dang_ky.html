@@ -26,7 +26,7 @@
     <div class="card-header d-block">
         <form method="get" class="dk-roster-filter">
             <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Lọc trạng thái">
-                {% for k, t, n in tabs %}<input type="radio" class="btn-check" name="trang_thai" id="tt-{{ k }}" value="{{ k }}" {% if loc.trang_thai == k %}checked{% endif %} onchange="this.form.submit()"><label class="btn btn-outline-primary" for="tt-{{ k }}">{{ t }} <span class="opacity-75">{{ n }}</span></label>{% endfor %}
+                {% for k, t, n in tabs %}<input type="radio" class="btn-check" name="trang_thai" id="tt-{{ k }}" value="{{ k }}" {% if loc.trang_thai == k %}checked{% endif %} onchange="this.form.submit()"><label class="btn btn-outline-primary" for="tt-{{ k }}">{{ t }} <span class="dk-tab-n">{{ n }}</span></label>{% endfor %}
             </div>
             <select name="ky" class="form-select form-select-sm" aria-label="Tháng đăng ký" onchange="this.form.submit()"><option value="">Mọi tháng</option>{% for k in cac_ky %}<option value="{{ k.ky }}" {% if loc.ky == k.ky %}selected{% endif %}>Tháng {{ k.label }} ({{ k.n }})</option>{% endfor %}</select>
             <select name="loai" class="form-select form-select-sm" aria-label="Loại chứng nhận" onchange="this.form.submit()"><option value="">Tin học và Ngoại ngữ</option>{% for k, t in cac_loai %}<option value="{{ k }}" {% if loc.loai == k %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>

@@ -55,7 +55,7 @@
         <form method="get" class="dk-roster-filter">
             <input type="hidden" name="dot" value="{{ dot_id }}">
             <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Lọc trạng thái">
-                {% for k, t, n in tabs %}<input type="radio" class="btn-check" name="trang_thai" id="tt-{{ k }}" value="{{ k }}" {% if loc_tt == k %}checked{% endif %} onchange="this.form.submit()"><label class="btn btn-outline-primary" for="tt-{{ k }}">{{ t }} <span class="opacity-75">{{ n }}</span></label>{% endfor %}
+                {% for k, t, n in tabs %}<input type="radio" class="btn-check" name="trang_thai" id="tt-{{ k }}" value="{{ k }}" {% if loc_tt == k %}checked{% endif %} onchange="this.form.submit()"><label class="btn btn-outline-primary" for="tt-{{ k }}">{{ t }} <span class="dk-tab-n">{{ n }}</span></label>{% endfor %}
             </div>
             <input type="search" name="q" value="{{ loc_q }}" class="form-control form-control-sm" placeholder="Tìm mã ĐK, MSSV, tên, lớp, SĐT" aria-label="Tìm đăng ký">
             <select name="size" class="form-select form-select-sm dk-size" aria-label="Số dòng mỗi trang" onchange="this.form.submit()">{% for n in co_trang %}<option value="{{ n }}" {% if size == n %}selected{% endif %}>{{ n }} dòng</option>{% endfor %}</select>

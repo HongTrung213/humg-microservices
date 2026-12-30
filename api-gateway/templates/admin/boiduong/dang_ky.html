@@ -44,7 +44,7 @@
         <form method="get" class="dk-roster-filter">
             <input type="hidden" name="loai" value="{{ loai }}">
             <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Lọc trạng thái">
-                {% for k, t, n in loc %}<input type="radio" class="btn-check" name="trang_thai" id="tt-{{ k }}" value="{{ k }}" {% if loc_tt == k %}checked{% endif %} onchange="this.form.submit()"><label class="btn btn-outline-primary" for="tt-{{ k }}">{{ t }} <span class="opacity-75">{{ n }}</span></label>{% endfor %}
+                {% for k, t, n in loc %}<input type="radio" class="btn-check" name="trang_thai" id="tt-{{ k }}" value="{{ k }}" {% if loc_tt == k %}checked{% endif %} onchange="this.form.submit()"><label class="btn btn-outline-primary" for="tt-{{ k }}">{{ t }} <span class="dk-tab-n">{{ n }}</span></label>{% endfor %}
             </div>
             <select name="hinh_thuc" class="form-select form-select-sm" aria-label="Hình thức học" onchange="this.form.submit()"><option value="">Mọi hình thức</option><option value="OFFLINE" {% if loc_ht == 'OFFLINE' %}selected{% endif %}>Trực tiếp</option><option value="ONLINE" {% if loc_ht == 'ONLINE' %}selected{% endif %}>Trực tuyến</option></select>
             <input type="search" name="q" value="{{ loc_q }}" class="form-control form-control-sm" placeholder="Tìm mã đăng ký, MSSV, tên, lớp, SĐT" aria-label="Tìm đăng ký">
