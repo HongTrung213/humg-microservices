@@ -260,3 +260,10 @@ class CanBoTests(TestCase):
         r = api('staff').delete(f'/api/dotthi/{self.dot.id}/')
         self.assertEqual(r.status_code, 400)
         self.assertIn('không xóa được', r.json()['detail'])
+        # cán bộ thêm ?xoa_dang_ky=1 vẫn bị chặn; chỉ lệnh nội bộ (vai trò service, vd. xoá dữ liệu demo) mới xoá được
+        r = api('staff').delete(f'/api/dotthi/{self.dot.id}/?xoa_dang_ky=1')
+        self.assertEqual(r.status_code, 400)
+        self.assertTrue(DotThi.objects.filter(pk=self.dot.id).exists())
+        r = api('service').delete(f'/api/dotthi/{self.dot.id}/?xoa_dang_ky=1')
+        self.assertEqual(r.status_code, 204)
+        self.assertFalse(DotThi.objects.filter(pk=self.dot.id).exists())

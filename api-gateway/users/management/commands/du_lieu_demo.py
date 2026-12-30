@@ -178,6 +178,8 @@ class Command(BaseCommand):
         self.dot_xet()
         self.buoc('Tin tức và ảnh trang chủ')
         self.cms()
+        self.buoc('Đăng ký kiểm tra chuẩn đầu ra (thay form MS Forms): 2 đợt đang mở, lệ phí, sao kê mẫu')
+        self.dang_ky_thi()
         self.mf['da_nap'] = datetime.now().isoformat(timespec='seconds')
         self.luu_manifest()
         self.lam_moi()
@@ -484,6 +486,7 @@ class Command(BaseCommand):
         d = self._tao_dot('DEMO-CNTT-III-2627', 'CDR_TH', 3, '2026-2027', '2027-01-16', '2027-01-17', 'Chuẩn đầu ra Công nghệ thông tin')
         ung = [s for s in k66 + k67 + k68 if s['ma_sv'] not in self.dat_th and rnd.random() < 0.8] + \
               [s for s in k69 if rnd.random() < 0.35]
+        self.lich_cntt_iii = {s['ma_sv'] for s in ung}
         n = self._nhap(d, 'lich', self._luu_file(self.file_lich('Đợt III năm học 2026-2027', 'CNTT',
                                                                 self._lich_rows(ung, '16/01/2027', ['C401', 'C402', 'C403', 'C404'])),
                                                  'da_nap_08_DS_thi_CDR_CNTT_Dot_III_2026-2027.xlsx'), 'DS_thi.xlsx')
@@ -514,6 +517,7 @@ class Command(BaseCommand):
         ung = [s for s in k66 + k67 + k68 if s['ma_sv'] not in self.dat_nn and s is not anh and rnd.random() < 0.7]
         if huy not in ung:
             ung.insert(0, huy)
+        self.lich_nn_i = {s['ma_sv'] for s in ung}
         rows_l = self._lich_rows(ung, '05/12/2026', ['C401', 'C402', 'C403'], ngay2='06/12/2026')
         n = self._nhap(d, 'lich', self._luu_file(self.file_lich('Đợt I năm học 2026-2027', 'NN', rows_l, vd=True),
                                                  'da_nap_11_DS_thi_CDR_NN_Dot_I_2026-2027.xlsx'), 'DS_thi.xlsx')
@@ -869,6 +873,140 @@ class Command(BaseCommand):
         self.luu_manifest()
         self.ok(f'{len(ds)} tài khoản demo')
 
+    # ------------------------------------------------------------------ đăng ký kiểm tra CĐR (thay form MS Forms)
+    def dang_ky_thi(self):
+        """Giống form "Đăng ký kiểm tra CĐR ngoại ngữ, CNTT" Trung tâm đang dùng: mỗi môn một đợt, lệ phí 250.000 đồng
+        vào tài khoản Nhà trường, hạn 17h00. Đăng ký mẫu do cán bộ nhập hộ (không có số điện thoại). Một sinh viên
+        khóa 67 có tài khoản để tự đăng ký khi demo; file sao kê mẫu có cả giao dịch ghi nội dung kiểu cũ của form
+        (MSSV.Họ tên.MS02). Dùng chuỗi ngẫu nhiên riêng nên không đổi số liệu các bước trước."""
+        rnd = random.Random(2027)
+        dkt = EXAM_SERVICE + 'dangkythi/'
+        tk = self.get(dkt + 'tai-khoan/')
+        if not tk.get('du'):
+            self._req('PATCH', dkt + 'tai-khoan/', json={
+                'ngan_hang_bin': '970418', 'so_tai_khoan': '1234567890',
+                'ten_tai_khoan': 'TRUONG DAI HOC MO - DIA CHAT (DEMO)'})
+            self.mf['tai_khoan_le_phi_demo'] = True
+        hd = ('(Dữ liệu demo) Sinh viên làm đủ 2 bước trước hạn mới có tên trong danh sách kiểm tra: (1) đăng ký trên '
+              'Cổng sinh viên; (2) quét mã QR để chuyển khoản lệ phí – mã QR đã điền sẵn tài khoản Nhà trường, số tiền và '
+              'nội dung, không sửa nội dung. Sinh viên thi bảo lưu một phần kết quả (lệ phí 150.000 đồng) liên hệ '
+              'trực tiếp Trung tâm. Lịch kiểm tra công bố trên Cổng sinh viên, fanpage và website Trung tâm sau khi '
+              'hết hạn đăng ký.')
+        han = '2027-02-26T17:00'
+        dot_th = self._tao_dot('DEMO-CNTT-IV-2627', 'CDR_TH', 4, '2026-2027', '2027-03-13', '2027-03-14',
+                               'Chuẩn đầu ra Công nghệ thông tin')
+        dot_nn = self._tao_dot('DEMO-CDRNN-III-2627', 'CDR_NN', 3, '2026-2027', '2027-03-20', '2027-03-21',
+                               'Chuẩn đầu ra Ngoại ngữ')
+        for d in (dot_th, dot_nn):
+            self._req('PATCH', dkt + f"dot/{d['id']}/cau-hinh/", json={
+                'mo_dang_ky': '1', 'han_dang_ky': han, 'le_phi': '250000', 'huong_dan_nop_tien': hd})
+
+        nhan_vat = {nv['ma_sv'] for nv in NHAN_VAT}
+        lich_th, lich_nn = getattr(self, 'lich_cntt_iii', set()), getattr(self, 'lich_nn_i', set())
+        cu = sorted([s for nam in (2021, 2022, 2023) for s in self.khoa_sv(nam)], key=lambda s: s['ma_sv'])
+        # Sinh viên tự đăng ký khi demo: khóa 67, chưa đạt CĐR Tin học, chưa có lịch đợt III; ưu tiên đã đạt Ngoại ngữ
+        ten_nv = {nv['ten'] for nv in NHAN_VAT}                   # tránh trùng tên với sinh viên demo khác khi trình bày
+        k67 = [s for s in cu if s.get('_nam') == 2022 and s['ma_sv'] not in self.dat_th and s['ma_sv'] not in lich_th
+               and s['ma_sv'] not in nhan_vat and s.get('_ten') not in ten_nv]
+        k67.sort(key=lambda s: (s['ma_sv'] not in self.dat_nn, s['ma_sv']))
+        if not k67:
+            raise Loi('Không tìm được sinh viên khóa 67 chưa đạt CĐR Tin học để demo đăng ký thi.')
+        sv_demo = k67[0]
+        self.sv_dang_ky_thi = sv_demo
+
+        cho_th = [s for s in cu if s['ma_sv'] not in self.dat_th and s['ma_sv'] not in lich_th
+                  and s['ma_sv'] not in nhan_vat and s is not sv_demo]
+        if len(cho_th) < 12:
+            cho_th += [s for s in self.khoa_sv(2024) if s['ma_sv'] not in self.dat_th and s['ma_sv'] not in lich_th][:12 - len(cho_th)]
+        cho_nn = [s for s in cu if s['ma_sv'] not in self.dat_nn and s['ma_sv'] not in lich_nn
+                  and s['ma_sv'] not in nhan_vat and s is not sv_demo]
+        rnd.shuffle(cho_th)
+        rnd.shuffle(cho_nn)
+        tao = {'th': [], 'nn': []}
+
+        def them(dot, nhom, s):
+            try:
+                x = self.post(dkt + f"dot/{dot['id']}/them/", json_body={
+                    'ma_sv': s['ma_sv'], 'ho_ten': s['ho_ten'], 'lop': s.get('lop') or '',
+                    'khoa': f"K{s['_nam'] - 1955}", 'sinh_vien_id': s['id']})
+            except Loi:
+                return None
+            tao[nhom].append((x['id'], x['ma_dang_ky'], s))
+            return x
+
+        for s in cho_th[:12]:
+            them(dot_th, 'th', s)
+        for s in cho_nn[:8]:
+            them(dot_nn, 'nn', s)
+
+        def doi(items, tt, ly_do=''):
+            if items:
+                self.post(dkt + 'trang-thai/', json_body={'ids': [i for i, _, _ in items], 'trang_thai': tt, 'ly_do': ly_do})
+
+        th, nn = tao['th'], tao['nn']
+        doi(th[:6] + nn[:3], 'DA_DOI_SOAT')                       # đã nộp lệ phí (đã đối soát đợt trước)
+        doi(th[5:6], 'CHO_HOAN_TIEN', 'Sinh viên hủy, đề nghị hoàn lệ phí')
+        self.luu_manifest()
+
+        # Sao kê mẫu (giống file tải từ ngân hàng) để demo đối soát trực tiếp
+        def bo_dau(t):
+            import unicodedata
+            t = unicodedata.normalize('NFD', t.replace('Đ', 'D').replace('đ', 'd'))
+            return ''.join(c for c in t if unicodedata.category(c) != 'Mn')
+
+        cho_nop_th, cho_nop_nn = th[6:], nn[3:]
+        dong = []
+        for _, ma, s in cho_nop_th[:3]:                          # quét QR: nội dung đúng mã đăng ký
+            dong.append((250000, f"MBVCB.{rnd.randint(10**9, 10**10 - 1)}.{ma} {s['ma_sv']}.CT tu {rnd.randint(10**9, 10**10 - 1)}"))
+        if cho_nop_nn:
+            _, ma, s = cho_nop_nn[0]
+            dong.append((250000, f"{ma} {s['ma_sv']}"))
+        if len(cho_nop_nn) > 1:                                   # ghi kiểu cũ của form, không có mã đăng ký
+            _, _, s = cho_nop_nn[1]
+            dong.append((250000, f"{s['ma_sv']}.{bo_dau(s['ho_ten'])}.MS01"))
+        dong.append((250000, f"{sv_demo['ma_sv']}.{bo_dau(sv_demo['ho_ten'])}.MS02"))   # sinh viên tự đăng ký khi demo
+        if len(cho_nop_th) > 3:                                   # nộp mức bảo lưu 150.000 -> thiếu tiền
+            _, ma, s = cho_nop_th[3]
+            dong.append((150000, f"{ma} {s['ma_sv']} MS04"))
+        if th:                                                    # chuyển lần hai cho đăng ký đã nộp
+            _, ma, s = th[0]
+            dong.append((250000, f"{ma} {s['ma_sv']}"))
+        dong += [(4500000, 'NOP HOC PHI HOC KY 2 NAM HOC 2026-2027'), (1200000, 'THANH TOAN HOP DONG BAO TRI MAY TINH')]
+        rnd.shuffle(dong)
+        wb = Workbook()
+        ws = wb.active
+        ws.title = 'SaoKe'
+        ws.append(['SAO KÊ TÀI KHOẢN (DỮ LIỆU DEMO)'])
+        ws.append(['Tài khoản: 1234567890 – TRUONG DAI HOC MO - DIA CHAT (DEMO)'])
+        ws.append([])
+        ws.append(['STT', 'Ngày giao dịch', 'Số tham chiếu', 'Ghi nợ', 'Ghi có', 'Mô tả'])
+        for i, (tien, nd) in enumerate(dong, 1):
+            ws.append([i, f'{2 + i % 8:02d}/01/2027', f'FT27{rnd.randint(10**8, 10**9 - 1)}', None, tien, nd])
+        for c, w in zip('ABCDEF', (6, 16, 18, 10, 12, 70)):
+            ws.column_dimensions[c].width = w
+        self._luu_file(wb, '1_SAO_KE_LE_PHI_THI_DEMO.xlsx')
+
+        # Tài khoản cho sinh viên tự đăng ký khi demo
+        u, _ = User.objects.get_or_create(username=sv_demo['ma_sv'])
+        u.last_name, u.first_name = sv_demo['_ho'], sv_demo['_ten']
+        u.email = f"{sv_demo['ma_sv']}@student.humg.edu.vn"
+        u.is_active, u.is_staff, u.is_superuser = True, False, False
+        u.set_password(PASSWORD)
+        u.save()
+        p, _ = UserProfile.objects.get_or_create(user=u)
+        p.role, p.ma_sv = 'student', sv_demo['ma_sv']
+        if hasattr(p, 'phai_doi_mat_khau'):
+            p.phai_doi_mat_khau = False
+        p.save()
+        self.ghi('tai_khoan', u.username)
+        getattr(self, 'tk_list', []).append((u.username, f"Sinh viên {sv_demo['ho_ten']} – tự đăng ký kiểm tra CĐR Tin học"))
+        self.luu_manifest()
+        nn_dat = 'đã đạt CĐR Ngoại ngữ' if sv_demo['ma_sv'] in self.dat_nn else 'chưa đạt CĐR Ngoại ngữ'
+        self.ok(f"{dot_th['ma_dot']}: {len(th)} đăng ký (6 đã nộp, 1 chờ hoàn); {dot_nn['ma_dot']}: {len(nn)} đăng ký "
+                f"(3 đã nộp). Lệ phí 250.000 đồng, hạn 17:00 26/02/2027. Sinh viên tự đăng ký khi demo: "
+                f"{sv_demo['ma_sv']} {sv_demo['ho_ten']} (khóa 67, chưa đạt CĐR Tin học, {nn_dat}). "
+                f"File sao kê mẫu: 1_SAO_KE_LE_PHI_THI_DEMO.xlsx ({len(dong)} giao dịch)")
+
     # ================================================================== XOÁ
     def xoa(self):
         mf = self.mf
@@ -902,7 +1040,13 @@ class Command(BaseCommand):
         xoa_url('canh_bao', NOTIFICATION_SERVICE + 'canhbao/{}/')
         xoa_url('yeu_cau', NOTIFICATION_SERVICE + 'yeucau/{}/')
         xoa_url('thong_bao', NOTIFICATION_SERVICE + 'thongbao/{}/')
-        xoa_url('dot_thi', EXAM_SERVICE + 'dotthi/{}/')
+        xoa_url('dot_thi', EXAM_SERVICE + 'dotthi/{}/?xoa_dang_ky=1')   # kèm đăng ký dự thi, giao dịch lệ phí
+        if mf.pop('tai_khoan_le_phi_demo', None):                     # chỉ xoá nếu chính lệnh demo đã điền
+            try:
+                self._req('PATCH', EXAM_SERVICE + 'dangkythi/tai-khoan/',
+                          json={'ngan_hang_bin': '', 'so_tai_khoan': '', 'ten_tai_khoan': ''})
+            except Loi as e:
+                self.stdout.write(self.style.WARNING(f'   Không xoá được tài khoản nhận lệ phí demo: {e}'))
         xoa_url('lop', TRAINING_SERVICE + 'lop/{}/')
         xoa_url('dang_ky_bd', DANGKY + 'bd/dang-ky/{}/')       # đăng ký đang trong đợt phân lớp: xoá đợt đó trước
         for i in mf.get('dot_dang_ky', []):          # đợt đang mở phải đóng trước khi xoá

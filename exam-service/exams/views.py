@@ -25,6 +25,13 @@ class DotThiViewSet(viewsets.ModelViewSet):
     def destroy(self, request, *args, **kwargs):
         dot = self.get_object()
         n = dot.dang_ky.count()
+        if n and str(request.query_params.get('xoa_dang_ky') or '') == '1' and \
+                (getattr(request.user, 'role', '') or '') == 'service':
+            # Chỉ lệnh nội bộ (vd. xoá dữ liệu demo) mới được xoá đợt kèm đăng ký dự thi và giao dịch lệ phí
+            from .models import DangKyThi, GiaoDichLePhi
+            GiaoDichLePhi.objects.filter(dang_ky__dot=dot).delete()
+            DangKyThi.objects.filter(dot=dot).delete()
+            n = 0
         if n:
             msg = (f'Đợt "{dot.ten_dot}" đã có {n} đăng ký dự thi (có dữ liệu lệ phí) nên không xóa được. '
                    'Đóng đăng ký thay vì xóa đợt.')

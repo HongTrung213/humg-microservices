@@ -51,6 +51,7 @@ Nạp thẳng vào CSDL đang chạy thì số liệu sẽ cộng thêm dữ li�
 | `2391040012` | SV Trần Đức Huy (K68, Mỏ) | Ngoại ngữ 78 điểm – chưa đạt, đang chờ kết quả đợt I |
 | `2694010007` | SV Lê Thu Trang (K71, Kế toán) | TĐNN 38 → học TATC đạt → đủ điều kiện học TA chính khóa |
 | `2591060021` | SV Phạm Quang Khải (K70, Điện) | Đang mở đăng ký nhóm học TATC |
+| `2294010066` | SV Vũ Hồng Giang (K67, Kế toán) | Chưa đạt CĐR Tin học – tự đăng ký kiểm tra CĐR, nộp lệ phí bằng mã QR |
 
 ## 3. Có gì trong dữ liệu
 
@@ -59,6 +60,9 @@ Nạp thẳng vào CSDL đang chạy thì số liệu sẽ cộng thêm dữ li�
   TĐNN đợt I 2026-2027, kết quả học TATC 11/2026, CĐR CNTT đợt III 2025-2026 và đợt II 2026-2027 (có QĐ công nhận),
   CĐR CNTT đợt III 2026-2027 (sắp thi), CĐR Ngoại ngữ đợt IV 2025-2026 (có QĐ), đợt I 2026-2027 (đã thi, **chưa nhập kết quả**),
   đợt II 2026-2027 (sắp thi).
+- 2 đợt **đang mở đăng ký kiểm tra CĐR** (giống form MS Forms Trung tâm đang dùng): CĐR CNTT đợt IV và CĐR Ngoại ngữ đợt III
+  năm học 2026-2027, hạn 17:00 26/02/2027, lệ phí 250.000 đồng, tài khoản nhận lệ phí demo (BIDV, số 1234567890 –
+  không phải tài khoản thật). 20 đăng ký do cán bộ nhập hộ (không có số điện thoại): 9 đã nộp, 1 chờ hoàn lệ phí, còn lại chờ nộp.
 - Đăng ký lớp bồi dưỡng CĐR (cán bộ nhập hộ, **không có số điện thoại**): CĐR Tin học 27 đăng ký – hình thức trực tiếp
   đã đủ sĩ số tối thiểu 20 (trang tổng quan hiện cảnh báo), có người đã đối soát, bảo lưu học phí, đã hủy;
   CĐR Ngoại ngữ 6 đăng ký. Sinh viên `2694010007` (Trang) có đăng ký CĐR Tin học chờ đối soát.
@@ -81,6 +85,26 @@ File `scripts/demo/file_mau/0_NHAP_TRUC_TIEP_KQ_CDR_NN_Dot_I_2026-2027.xlsx` (t�
    chọn file trên → **Xem trước** → **Xác nhận import**.
 3. Tải lại trang của Huy: Ngoại ngữ **Đạt** (93 điểm).
 4. Danh sách "CĐR Ngoại ngữ – rà soát … khóa 68": số "Đạt" tăng ngay (danh sách Tin học không đổi).
+
+## 4b. Demo đăng ký kiểm tra CĐR (thay form MS Forms)
+
+Giống 2 bước của form "Đăng ký kiểm tra CĐR ngoại ngữ, CNTT": sinh viên đăng ký, rồi chuyển khoản lệ phí vào tài khoản
+Nhà trường; Trung tâm đối chiếu sao kê, ai đã nộp mới có tên dự thi. File
+`scripts/demo/file_mau/1_SAO_KE_LE_PHI_THI_DEMO.xlsx` (tạo khi nạp dữ liệu) là sao kê mẫu, 10 giao dịch.
+
+1. Cửa sổ ẩn danh, đăng nhập `2294010066` (Giang) → **Đăng ký** → **Thi chuẩn đầu ra**: đợt CNTT IV đang mở
+   (hạn, lệ phí 250.000 đồng, hướng dẫn); đợt Ngoại ngữ báo **Bạn đã đạt**. Họ tên, lớp lấy theo hồ sơ.
+2. Nhập số điện thoại (bắt buộc; khi demo dùng số văn phòng Trung tâm) → **Đăng ký dự thi** → mã QR điền sẵn
+   tài khoản, số tiền, nội dung `DTxxxxx MSSV`; trạng thái **Chờ nộp lệ phí**.
+3. `demo_canbo` → Đợt thi → **Đăng ký dự thi CĐR** → chọn đợt CNTT IV: thấy đăng ký của Giang vừa tạo.
+4. **Tải sao kê để đối chiếu** → chọn file sao kê mẫu → **Xem trước**: 6 khớp (có 2 giao dịch ghi kiểu cũ của form
+   `MSSV.Hoten.MS0x`, trong đó có của Giang – khớp theo MSSV), 1 chuyển thiếu (150.000 đồng, mức bảo lưu),
+   1 đăng ký đã nộp trước đó, 2 giao dịch không liên quan (học phí, thu khác: chỉ đếm, không lưu) → **Xác nhận**.
+5. Tải lại trang của Giang: **Đã nộp lệ phí**. Cán bộ **Xuất Excel → Danh sách dự thi (đã nộp lệ phí)** để xếp lịch.
+   Trang tổng quan: thẻ **Việc cần làm** cập nhật ngay số chờ nộp / chờ hoàn.
+
+Chưa có (chờ chốt): đăng ký thi bảo lưu một phần (lệ phí 150.000 đồng, mã MS03/MS04 của form), chuyển đăng ký khi
+hoãn thi, lọc đối tượng theo khóa / hệ / khoa. Sao kê chỉ dùng được một lần: muốn chạy lại thì nạp lại dữ liệu demo.
 
 ## 5. Demo đăng ký lớp bồi dưỡng CĐR (đối soát, phân lớp, bảo lưu)
 

@@ -27,7 +27,7 @@ from django.views.decorators.http import require_POST
 from .access import admin_required, vai_tro
 from .boiduong_views import _ho_so
 from .dangky_views import _json, _ma_sv, _tep
-from .views import EXAM_SERVICE, STUDENT_SERVICE, _svc_headers, call_api
+from .views import EXAM_SERVICE, STUDENT_SERVICE, _cache, _svc_headers, call_api
 
 DKT = EXAM_SERVICE + 'dangkythi/'
 LOC = [('DA_DANG_KY', 'Chờ nộp lệ phí'), ('DA_DOI_SOAT', 'Đã nộp lệ phí'), ('CHO_HOAN_TIEN', 'Chờ hoàn lệ phí'),
@@ -44,6 +44,10 @@ def _bao(request, resp, ok=(200, 201)):
     if resp is not None and resp.status_code in ok:
         if isinstance(data, dict) and data.get('message'):
             messages.success(request, data['message'])
+        try:                                   # thẻ "Việc cần làm" ở Tổng quan thấy ngay số chờ nộp / đã nộp mới
+            _cache.incr('api_cache_ver')
+        except ValueError:
+            _cache.set('api_cache_ver', 1, None)
         return True
     if resp is None:
         messages.error(request, 'Không kết nối được exam-service (cổng 8003). Vui lòng thử lại sau ít phút.')
