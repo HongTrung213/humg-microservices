@@ -27,11 +27,11 @@
             {% if r.decided_at %}<p class="small text-muted mb-0">{{ r.status_label }} lúc {{ r.duyet_luc|date:"H:i d/m/Y" }}{% if r.decided_by %} bởi {{ r.decided_by }}{% endif %}{% if r.decision_note %} · {{ r.decision_note }}{% endif %}</p>{% endif %}
         </div>
         {% if r.status == 'PENDING' %}
-        <form method="post" action="{% url 'dk_de_xuat_duyet' c.id r.id %}" class="dk-decide d-flex flex-column gap-2" style="min-width:16rem"
+        <form method="post" action="{% url 'dk_de_xuat_duyet' c.id r.id %}" class="dk-decide" style="min-width:16rem;max-width:22rem;flex:0 1 22rem"
               data-person="{{ r.student.full_name }}" data-group="{{ r.student.group_code }}" data-what="{{ r.summary }}">{% csrf_token %}
             <input type="hidden" name="_status" value="{{ selected }}">
             <label class="visually-hidden" for="ph{{ r.id }}">Phản hồi cho {{ r.student.full_name }}</label>
-            <input id="ph{{ r.id }}" name="decision_note" maxlength="255" class="form-control form-control-sm" placeholder="Phản hồi (bắt buộc khi từ chối)">
+            <input id="ph{{ r.id }}" name="decision_note" maxlength="255" class="form-control form-control-sm mb-2" placeholder="Phản hồi (bắt buộc khi từ chối)">
             <div class="d-flex gap-2 justify-content-end"><button class="btn btn-outline-danger btn-sm" name="action" value="reject">Từ chối</button><button class="btn btn-success btn-sm" name="action" value="approve">Duyệt</button></div>
         </form>
         {% elif r.status == 'APPROVED' and r.kind == 'DEFER' %}
