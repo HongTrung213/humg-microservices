@@ -180,4 +180,6 @@ class ChungNhanCanBoTests(TestCase):
             return {u: ({'cho_xu_ly': 4, 'dang_lam': 2, 'da_co': 1} if 'chungnhan/dem' in u else None) for u in urls}
         with mock.patch('gateway.views.parallel_api_get', side_effect=fake):
             r = self.client.get('/admin/dashboard/')
-        self.assertContains(r, '4 chờ xử lý, 2 đang làm, 1 chưa đến nhận')
+        self.assertContains(r, '<span class="hd-todo-n">4</span>', html=True)
+        self.assertContains(r, 'Đăng ký nhận chứng nhận chờ xử lý')
+        self.assertContains(r, '2 đang làm · 1 đã có, chưa đến nhận')

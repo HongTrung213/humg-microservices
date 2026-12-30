@@ -194,4 +194,10 @@ class DangKyThiCanBoTests(TestCase):
                         if 'dangkythi/dot' in u else None) for u in urls}
         with mock.patch('gateway.views.parallel_api_get', side_effect=fake):
             r = self.client.get('/admin/dashboard/')
-        self.assertContains(r, '1 đợt đang mở – 5 chờ nộp lệ phí, 7 đã nộp; 1 chờ hoàn lệ phí')
+        # Thẻ "Việc cần làm": số chờ nộp, số đợt mở / đã nộp, số chờ hoàn
+        self.assertContains(r, 'Việc cần làm')
+        self.assertContains(r, '<span class="hd-todo-n">5</span>', html=True)
+        self.assertContains(r, 'Đăng ký thi CĐR chờ nộp lệ phí')
+        self.assertContains(r, '1 đợt đang mở, 7 đã nộp')
+        self.assertContains(r, '<span class="hd-todo-n is-red">1</span>', html=True)
+        self.assertContains(r, 'Yêu cầu hoàn lệ phí thi')

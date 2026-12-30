@@ -33,7 +33,7 @@
         color: #fff;
         margin: 0;
         overflow: hidden;
-        padding: 34px 32px 92px;
+        padding: 22px 32px 80px;
         position: relative;
     }
     .hd-hero::after {
@@ -56,14 +56,14 @@
     }
     .admin-dashboard-page .hd-hero h1 {
         color: #fff;
-        font-size: clamp(26px, 3.4vw, 40px);
+        font-size: clamp(22px, 2.4vw, 30px);
         font-weight: 800;
         letter-spacing: -.02em;
         line-height: 1.15;
         margin: 0 0 8px;
     }
-    .admin-dashboard-page .hd-hero p { color: #d6e4f7; font-size: 15px; margin: 0 0 16px; }
-    .hd-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+    .admin-dashboard-page .hd-hero p { color: #d6e4f7; font-size: 14px; margin: 0 0 12px; }
+    .hd-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
     .hd-chip {
         background: rgba(255, 255, 255, .12);
         border: 1px solid rgba(255, 255, 255, .2);
@@ -91,7 +91,7 @@
     .hd-btn-orange:hover { background: #e08e00; color: #1f2937 !important; }
 
     /* ---------- 2. Dải số liệu (giống khối "Nghiên cứu") ---------- */
-    .hd-stats { margin-top: -64px; position: relative; z-index: 2; }
+    .hd-stats { margin-top: -56px; position: relative; z-index: 2; }
     .hd-stat {
         background: var(--hd-navy-2);
         border: 1px solid rgba(255, 255, 255, .14);
@@ -181,6 +181,27 @@
     .hd-more:hover { color: var(--hd-navy); }
     .hd-more i { font-size: 12px; margin-left: 4px; }
 
+    /* Việc cần làm */
+    .hd-todo { height: auto; }
+    .hd-todo-list { display: grid; gap: 0 28px; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); list-style: none; margin: 0; padding: 0; }
+    .hd-todo-item { align-items: center; border-bottom: 1px dashed #e4eaf1; display: flex; gap: 12px; padding: 11px 0; }
+    .hd-todo-n {
+        align-items: center; background: var(--hd-sky); border-radius: 12px; color: var(--hd-navy);
+        display: flex; flex: 0 0 44px; font-size: 16px; font-weight: 800; height: 44px; justify-content: center;
+    }
+    .hd-todo-n.is-orange { background: #fff4e0; color: #9a3412; }
+    .hd-todo-n.is-red { background: #fdecec; color: #b42318; }
+    .hd-todo-n.is-green { background: #e7f7ef; color: #0b6e4f; }
+    .hd-todo-text { flex: 1 1 auto; min-width: 0; }
+    .hd-todo-text b { color: #1a1a1a; display: block; font-size: 15px; line-height: 1.3; }
+    .hd-todo-text span { color: #5f6368; display: block; font-size: 13px; margin-top: 2px; }
+    .hd-todo-item .btn { flex: 0 0 auto; min-height: 36px; min-width: 76px; }
+    .hd-todo-empty { color: #0b6e4f; font-weight: 600; }
+    @media (max-width: 575.98px) { .hd-todo-list { grid-template-columns: 1fr; } }
+    html[data-theme="dark"] .hd-todo-text b { color: #e6eef8; }
+    html[data-theme="dark"] .hd-todo-text span { color: #a8b5c5; }
+    html[data-theme="dark"] .hd-todo-item { border-color: #283a50; }
+
     /* Danh sách cảnh báo */
     .hd-list-item {
         align-items: center;
@@ -209,7 +230,7 @@
         border-radius: 6px;
         color: var(--hd-navy);
         display: inline-block;
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 800;
         letter-spacing: .03em;
         padding: 3px 8px;
@@ -231,7 +252,7 @@
         background: #fff;
         border-radius: 999px;
         color: var(--hd-navy);
-        font-size: 11px;
+        font-size: 12px;
         margin-left: 4px;
         padding: 1px 7px;
     }
@@ -248,7 +269,7 @@
         text-align: center;
     }
     .hd-date b { display: block; font-size: 20px; font-weight: 800; line-height: 1.1; }
-    .hd-date span { display: block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; }
+    .hd-date span { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; }
     .admin-dashboard-page .hd-event-title { color: #1a1a1a; display: block; font-size: 14.5px; font-weight: 700; line-height: 1.35; }
     .admin-dashboard-page .hd-event:hover .hd-event-title { color: var(--hd-blue); }
     .hd-event-meta { color: #667085; font-size: 12.5px; margin-top: 3px; }
@@ -329,10 +350,10 @@
     .hd-table th { background: #f8fafc; color: #667085; font-size: 12px; text-transform: uppercase; }
 
     @media (max-width: 991.98px) {
-        .hd-hero { padding: 26px 20px 84px; }
+        .hd-hero { padding: 20px 20px 76px; }
     }
     @media (max-width: 575.98px) {
-        .hd-hero { border-radius: 0 0 18px 18px; padding: 22px 16px 80px; }
+        .hd-hero { border-radius: 0 0 18px 18px; padding: 18px 16px 72px; }
         .hd-hero .btn { flex: 1 1 auto; }
         .hd-stat-body { gap: 10px; padding: 14px 14px 12px; }
         .hd-stat-icon { flex-basis: 36px; font-size: 15px; height: 36px; }
@@ -406,30 +427,65 @@
     </div>
 </div>
 
-{% if canh_bao_bd and la_quan_tri %}
-<div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mb-4" role="status">
-    <i class="fa-solid fa-bell"></i>
-    <div class="flex-grow-1"><b>Đủ sĩ số mở lớp bồi dưỡng:</b>
-        {% for x in canh_bao_bd %}{{ x.loai_label }} – {% for h in x.du_ds %}{{ h.label|lower }} {{ h.tong }}/{{ x.si_so_toi_thieu }} sinh viên ({{ h.da_doi_soat }} đã đối soát){% if not forloop.last %}, {% endif %}{% endfor %}{% if not forloop.last %}; {% endif %}{% endfor %}.</div>
-    {% for x in canh_bao_bd %}<a class="btn btn-sm btn-warning" href="{% url 'bd_dang_ky' %}?loai={{ x.loai }}">Xem {{ x.loai_label }}</a>{% endfor %}
-</div>
-{% endif %}
-
-{% if la_quan_tri and dkt_tong.dot_mo or la_quan_tri and dkt_tong.cho_hoan %}
-<div class="alert alert-info d-flex flex-wrap align-items-center gap-2 mb-4" role="status">
-    <i class="fa-solid fa-file-signature"></i>
-    <div class="flex-grow-1"><b>Đăng ký thi CĐR:</b> {% if dkt_tong.dot_mo %}{{ dkt_tong.dot_mo }} đợt đang mở – {{ dkt_tong.cho_nop }} chờ nộp lệ phí, {{ dkt_tong.da_nop }} đã nộp{% endif %}{% if dkt_tong.dot_mo and dkt_tong.cho_hoan %}; {% endif %}{% if dkt_tong.cho_hoan %}{{ dkt_tong.cho_hoan }} chờ hoàn lệ phí{% endif %}.</div>
-    <a class="btn btn-sm btn-outline-primary" href="{% url 'dkt_dang_ky' %}">Xem đăng ký</a>
-</div>
-{% endif %}
-
-{% if la_quan_tri and cn_dem.cho_xu_ly %}
-<div class="alert alert-info d-flex flex-wrap align-items-center gap-2 mb-4" role="status">
-    <i class="fa-solid fa-award"></i>
-    <div class="flex-grow-1"><b>Đăng ký chứng nhận:</b> {{ cn_dem.cho_xu_ly }} chờ xử lý{% if cn_dem.dang_lam %}, {{ cn_dem.dang_lam }} đang làm{% endif %}{% if cn_dem.da_co %}, {{ cn_dem.da_co }} chưa đến nhận{% endif %}.</div>
-    <a class="btn btn-sm btn-outline-primary" href="{% url 'cn_dang_ky' %}">Xem danh sách</a>
-</div>
-{% endif %}
+<!-- ===== VIỆC CẦN LÀM: gom các việc đang chờ cán bộ xử lý ===== -->
+<section class="hd-panel hd-todo mb-4" aria-labelledby="hd-todo-title">
+    <div class="hd-panel-head">
+        <div class="hd-panel-title">
+            <span class="hd-panel-ic is-orange"><i class="fas fa-list-check" aria-hidden="true"></i></span>
+            <h2 id="hd-todo-title">Việc cần làm</h2>
+        </div>
+    </div>
+    {% if pending_registrations or cc_cho_duyet or la_quan_tri and canh_bao_bd or la_quan_tri and dkt_tong.cho_nop or la_quan_tri and dkt_tong.cho_hoan or la_quan_tri and cn_dem.cho_xu_ly %}
+    <ul class="hd-todo-list">
+        {% if pending_registrations %}
+        <li class="hd-todo-item">
+            <span class="hd-todo-n is-orange">{{ pending_registrations }}</span>
+            <div class="hd-todo-text"><b>Đơn đăng ký lớp chờ duyệt</b><span>Duyệt hoặc từ chối để sinh viên biết kết quả.</span></div>
+            <a class="btn btn-sm btn-primary" href="{% url 'registration_list' %}">Duyệt</a>
+        </li>
+        {% endif %}
+        {% if cc_cho_duyet %}
+        <li class="hd-todo-item">
+            <span class="hd-todo-n is-orange">{{ cc_cho_duyet }}</span>
+            <div class="hd-todo-text"><b>Chứng chỉ sinh viên nộp chờ xét</b><span>Đối chiếu bản gốc rồi duyệt để cập nhật chuẩn đầu ra.</span></div>
+            <a class="btn btn-sm btn-primary" href="{% url 'cert_list' %}?trang_thai=CHO">Xét</a>
+        </li>
+        {% endif %}
+        {% if la_quan_tri %}
+        {% for x in canh_bao_bd %}
+        <li class="hd-todo-item">
+            <span class="hd-todo-n is-green"><i class="fa-solid fa-users" aria-hidden="true"></i></span>
+            <div class="hd-todo-text"><b>Đủ sĩ số mở lớp bồi dưỡng {{ x.loai_label }}</b><span>{% for h in x.du_ds %}{{ h.label }}: {{ h.tong }}/{{ x.si_so_toi_thieu }} sinh viên ({{ h.da_doi_soat }} đã đối soát){% if not forloop.last %} · {% endif %}{% endfor %}</span></div>
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'bd_dang_ky' %}?loai={{ x.loai }}">Xem</a>
+        </li>
+        {% endfor %}
+        {% if dkt_tong.cho_nop %}
+        <li class="hd-todo-item">
+            <span class="hd-todo-n">{{ dkt_tong.cho_nop }}</span>
+            <div class="hd-todo-text"><b>Đăng ký thi CĐR chờ nộp lệ phí</b><span>{{ dkt_tong.dot_mo }} đợt đang mở, {{ dkt_tong.da_nop }} đã nộp. Tải sao kê để đối soát.</span></div>
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'dkt_sao_ke' %}">Đối soát</a>
+        </li>
+        {% endif %}
+        {% if dkt_tong.cho_hoan %}
+        <li class="hd-todo-item">
+            <span class="hd-todo-n is-red">{{ dkt_tong.cho_hoan }}</span>
+            <div class="hd-todo-text"><b>Yêu cầu hoàn lệ phí thi</b><span>Chuyển khoản hoàn rồi đánh dấu “Đã hoàn lệ phí”.</span></div>
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'dkt_dang_ky' %}?trang_thai=CHO_HOAN_TIEN">Xem</a>
+        </li>
+        {% endif %}
+        {% if cn_dem.cho_xu_ly %}
+        <li class="hd-todo-item">
+            <span class="hd-todo-n">{{ cn_dem.cho_xu_ly }}</span>
+            <div class="hd-todo-text"><b>Đăng ký nhận chứng nhận chờ xử lý</b><span>{% if cn_dem.dang_lam %}{{ cn_dem.dang_lam }} đang làm{% endif %}{% if cn_dem.dang_lam and cn_dem.da_co %} · {% endif %}{% if cn_dem.da_co %}{{ cn_dem.da_co }} đã có, chưa đến nhận{% endif %}{% if not cn_dem.dang_lam and not cn_dem.da_co %}Làm chứng nhận và hẹn ngày nhận.{% endif %}</span></div>
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'cn_dang_ky' %}">Xem</a>
+        </li>
+        {% endif %}
+        {% endif %}
+    </ul>
+    {% else %}
+    <p class="hd-todo-empty mb-0"><i class="fa-regular fa-circle-check me-2" aria-hidden="true"></i>Không có việc nào đang chờ xử lý.</p>
+    {% endif %}
+</section>
 
 <!-- ===== 3. CẢNH BÁO + ĐỢT THI ===== -->
 <div class="row g-4 mb-4">

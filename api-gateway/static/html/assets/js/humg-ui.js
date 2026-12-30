@@ -130,3 +130,60 @@
         initAlerts();
     });
 })();
+
+/* Bảng cuộn ngang: khi bảng rộng hơn khung, cho phép dùng bàn phím (Tab rồi phím mũi tên) để cuộn. */
+(function () {
+    function capNhat() {
+        document.querySelectorAll('.table-responsive').forEach(function (w) {
+            var cuon = w.scrollWidth > w.clientWidth + 1;
+            if (cuon && !w.hasAttribute('tabindex')) {
+                w.setAttribute('tabindex', '0');
+                w.setAttribute('role', 'region');
+                var cap = w.querySelector('caption');
+                var tieuDe = cap ? cap.textContent.trim() : 'Bảng dữ liệu';
+                w.setAttribute('aria-label', tieuDe + ' (cuộn ngang để xem thêm)');
+                w.dataset.tcScroll = '1';
+            } else if (!cuon && w.dataset.tcScroll === '1') {
+                w.removeAttribute('tabindex'); w.removeAttribute('role'); w.removeAttribute('aria-label');
+                delete w.dataset.tcScroll;
+            }
+        });
+    }
+    var hen;
+    function hoan() { clearTimeout(hen); hen = setTimeout(capNhat, 150); }
+    window.addEventListener('load', capNhat);
+    window.addEventListener('resize', hoan);
+})();
+
+/* Bảng dạng thẻ trên điện thoại (.table-cards): gắn nhãn cột vào từng ô để CSS hiển thị
+   "Nhãn: giá trị" khi màn hình hẹp. Cột có th[data-card="title"] làm tiêu đề thẻ. */
+(function () {
+    function ganNhan(table) {
+        var ths = table.querySelectorAll('thead th');
+        if (!ths.length) return;
+        var nhan = [], tieuDe = -1;
+        ths.forEach(function (th, i) {
+            var t = (th.textContent || '').trim();
+            if (!t && th.querySelector('input[type="checkbox"]')) t = 'Chọn';
+            nhan.push(t);
+            if (th.getAttribute('data-card') === 'title') tieuDe = i;
+        });
+        table.querySelectorAll('tbody tr').forEach(function (tr) {
+            var tds = tr.children;
+            if (tds.length === 1) { tr.classList.add('tc-empty'); return; }
+            for (var i = 0; i < tds.length; i++) {
+                if (!tds[i].hasAttribute('data-label')) tds[i].setAttribute('data-label', nhan[i] || '');
+                if (i === tieuDe) tds[i].classList.add('tc-title');
+                else if (tds[i].childNodes.length > 1 && !tds[i].querySelector(':scope > .tc-val')) {
+                    // gom nội dung ô vào một khối để trên điện thoại nằm gọn bên phải nhãn
+                    var w = document.createElement('div');
+                    w.className = 'tc-val';
+                    while (tds[i].firstChild) w.appendChild(tds[i].firstChild);
+                    tds[i].appendChild(w);
+                }
+            }
+        });
+    }
+    function chay() { document.querySelectorAll('table.table-cards').forEach(ganNhan); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', chay); else chay();
+})();

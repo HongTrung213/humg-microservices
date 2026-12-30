@@ -544,6 +544,7 @@ def admin_mofi_dashboard(request):
         'active_classes': active_classes,
         'pending_registrations': len(pending),
         'certificates_issued': len(chung_chi),
+        'cc_cho_duyet': sum(1 for cc in chung_chi if isinstance(cc, dict) and cc.get('trang_thai') == 'CHO'),
         'chua_dat': chua_dat,
         'ti_le': ti_le,
         'so_dat': so_dat,

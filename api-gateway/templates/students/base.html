@@ -46,7 +46,20 @@
 
                     <nav class="student-main-nav" data-student-menu aria-label="Điều hướng chính">
                         <a href="{% url 'students:home' %}" {% if request.resolver_match.url_name == 'home' %}class="active"{% endif %}>Trang chủ</a>
-                        <a href="{% url 'students:danh_sach_lop' %}" {% if request.resolver_match.url_name == 'danh_sach_lop' %}class="active"{% endif %}>Lớp bồi dưỡng</a>
+                        {% with un=request.resolver_match.url_name %}
+                        <div class="student-nav-dd dropdown">
+                            <button type="button" class="student-nav-dd-btn dropdown-toggle{% if un == 'bd' or un == 'dkt' or un == 'cn' or un == 'danh_sach_lop' or un == 'dk_list' or un == 'dk_dot' %} active{% endif %}" data-bs-toggle="dropdown" aria-expanded="false"><span>Đăng ký</span></button>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{% url 'students:bd' %}"><i class="fa-solid fa-user-graduate me-2" aria-hidden="true"></i>Lớp bồi dưỡng chuẩn đầu ra</a></li>
+                                <li><a class="dropdown-item" href="{% url 'students:dkt' %}"><i class="fa-solid fa-file-signature me-2" aria-hidden="true"></i>Thi chuẩn đầu ra</a></li>
+                                <li><a class="dropdown-item" href="{% url 'students:cn' %}"><i class="fa-solid fa-award me-2" aria-hidden="true"></i>Nhận chứng nhận</a></li>
+                                <li><a class="dropdown-item" href="{% url 'students:dk_list' %}"><i class="fa-solid fa-people-group me-2" aria-hidden="true"></i>Chọn nhóm học</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item" href="{% url 'students:danh_sach_lop' %}"><i class="fa-solid fa-chalkboard-user me-2" aria-hidden="true"></i>Các lớp đang mở</a></li>
+                            </ul>
+                        </div>
+                        <a href="{% url 'students:danh_sach_lop' %}" class="student-nav-mobile-only{% if un == 'danh_sach_lop' %} active{% endif %}">Lớp bồi dưỡng</a>
+                        {% endwith %}
                         <a href="{{ lich_thi_url }}" {% if tra_cuu_ngoai %}target="_blank" rel="noopener"{% endif %} {% if request.resolver_match.url_name == 'lich_thi' %}class="active"{% endif %}>Lịch thi{% if tra_cuu_ngoai %} <i class="fa-solid fa-arrow-up-right-from-square small" aria-hidden="true"></i>{% endif %}</a>
                         <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %} {% if request.resolver_match.url_name == 'tra_cuu' %}class="active"{% endif %}>Tra cứu{% if tra_cuu_ngoai %} <i class="fa-solid fa-arrow-up-right-from-square small" aria-hidden="true"></i>{% endif %}</a>
                         <a href="{% url 'students:quy_che_list' %}" {% if request.resolver_match.url_name == 'quy_che_list' or request.resolver_match.url_name == 'quy_che_detail' %}class="active"{% endif %}>Văn bản</a>
@@ -149,15 +162,33 @@
             </div>
         </footer>
 
-        <div class="student-mobile-actions">
-            <a href="tel:{{ tt_dien_thoai_so }}"><i class="fa-solid fa-phone"></i><span>Gọi ngay</span></a>
-            <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %}><i class="fa-solid fa-magnifying-glass"></i><span>Tra cứu</span></a>
-            {% if request.user.is_authenticated %}
-            <a href="{% url 'students:dashboard' %}"><i class="fa-regular fa-user"></i><span>Hồ sơ</span></a>
+        <nav class="student-mobile-actions" aria-label="Điều hướng nhanh">
+            {% with un=request.resolver_match.url_name %}
+            {% if request.user.is_authenticated and not la_can_bo %}
+            <a href="{% url 'students:dashboard' %}"{% if un == 'dashboard' %} class="active" aria-current="page"{% endif %}><i class="fa-solid fa-house-user" aria-hidden="true"></i><span>Trang của tôi</span></a>
+            <div class="dropup">
+                <button type="button" class="{% if un == 'bd' or un == 'dkt' or un == 'cn' or un == 'dk_list' %}active{% endif %}" data-bs-toggle="dropdown" aria-expanded="false"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i><span>Đăng ký</span></button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="{% url 'students:bd' %}">Lớp bồi dưỡng chuẩn đầu ra</a></li>
+                    <li><a class="dropdown-item" href="{% url 'students:dkt' %}">Thi chuẩn đầu ra</a></li>
+                    <li><a class="dropdown-item" href="{% url 'students:cn' %}">Nhận chứng nhận</a></li>
+                    <li><a class="dropdown-item" href="{% url 'students:dk_list' %}">Chọn nhóm học</a></li>
+                </ul>
+            </div>
+            <a href="{{ lich_thi_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %}><i class="fa-regular fa-calendar" aria-hidden="true"></i><span>Lịch thi</span></a>
+            <a href="{% url 'students:student_profile' %}"{% if un == 'student_profile' %} class="active" aria-current="page"{% endif %}><i class="fa-regular fa-user" aria-hidden="true"></i><span>Hồ sơ</span></a>
             {% else %}
-            <a href="{% url 'students:dang_nhap' %}"><i class="fa-regular fa-user"></i><span>Đăng nhập</span></a>
+            <a href="{% url 'students:home' %}"{% if un == 'home' %} class="active" aria-current="page"{% endif %}><i class="fa-solid fa-house" aria-hidden="true"></i><span>Trang chủ</span></a>
+            <a href="{{ lich_thi_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %}><i class="fa-regular fa-calendar" aria-hidden="true"></i><span>Lịch thi</span></a>
+            <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %}><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span>Tra cứu</span></a>
+            {% if la_can_bo %}
+            <a href="{% url 'admin_dashboard' %}"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i><span>Quản trị</span></a>
+            {% else %}
+            <a href="{% url 'students:dang_nhap' %}"{% if un == 'dang_nhap' %} class="active" aria-current="page"{% endif %}><i class="fa-regular fa-user" aria-hidden="true"></i><span>Đăng nhập</span></a>
             {% endif %}
-        </div>
+            {% endif %}
+            {% endwith %}
+        </nav>
     </div>
 
     <script src="{% static 'html/assets/js/jquery-3.7.1.min.js' %}"></script>
