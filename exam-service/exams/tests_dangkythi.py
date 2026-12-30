@@ -81,8 +81,11 @@ class SinhVienTests(TestCase):
                                                               'ten_tai_khoan': 'DEMO'})
         tq = self.gw.get(f'/api/dangkythi/sv/{MA}/').json()
         x = tq['dang_ky'][0]
-        self.assertIn(f'0818{x["ma_dang_ky"]} {MA}', x['qr'])
-        self.assertEqual(x['noi_dung_ck'], f'{x["ma_dang_ky"]} {MA}')
+        nd = f'{MA}.Sinh Vien Demo Mot.0900000000.MS02'                 # đúng cú pháp form: MSSV.Hoten.SĐT.MS0x
+        self.assertEqual(x['noi_dung_ck'], nd)
+        self.assertIn(f'08{len(nd)}{nd}', x['qr'])
+        self.assertIn('5406300000', x['qr'])
+        self.assertEqual((x['ma_le_phi'], x['so_tien_phai_nop']), ('MS02', 300000))
         self.assertEqual(tq['dot_mo'][0]['le_phi_text'], '300.000 đồng')
         self.assertEqual(tq['tai_khoan']['ngan_hang'], 'BIDV')
 
@@ -229,9 +232,11 @@ class CanBoTests(TestCase):
     def test_file_danh_x_va_danh_sach_du_thi(self):
         x = self.cb.get(f'/api/dangkythi/dot/{self.dot.id}/xuat-doi-soat/')
         ws = load_workbook(BytesIO(x.content)).active
-        self.assertEqual(ws['L1'].value, 'Đã đối soát')
+        self.assertEqual((ws['K1'].value, ws['L1'].value, ws['M1'].value, ws['P1'].value),
+                         ('Hình thức', 'Mã lệ phí', 'Phải nộp', 'Đã đối soát'))
+        self.assertEqual((ws['L2'].value, ws['M2'].value), ('MS02', 300000))
         rows = [list(r) for r in ws.iter_rows(values_only=True)]
-        rows[1][11] = 'x'
+        rows[1][15] = 'x'
         r = self.cb.post(f'/api/dangkythi/dot/{self.dot.id}/doi-soat/xem-truoc/', {'file': file_xlsx(rows, 'a.xlsx')},
                          format='multipart').json()
         self.assertEqual(r['dem']['se_doi_soat'], 1)
@@ -267,3 +272,113 @@ class CanBoTests(TestCase):
         r = api('service').delete(f'/api/dotthi/{self.dot.id}/?xoa_dang_ky=1')
         self.assertEqual(r.status_code, 204)
         self.assertFalse(DotThi.objects.filter(pk=self.dot.id).exists())
+
+
+class HinhThucVaNoiDungTests(TestCase):
+    """Theo form đăng ký: thi đủ (MS01, MS02) / bảo lưu một phần (MS03, MS04) – lệ phí và nội dung chuyển khoản."""
+
+    def setUp(self):
+        self.gw, self.cb = api('service'), api('staff')
+        CauHinhLePhi.objects.update_or_create(pk=1, defaults={'ngan_hang_bin': '970418', 'so_tai_khoan': '1234567890'})
+        hom_nay = timezone.localdate()
+        self.cu = DotThi.objects.create(ma_dot='DEMO-NN-CU', ten_dot='Đợt I năm học 2025-2026', loai='CDR_NN',
+                                        ngay_bat_dau=hom_nay - timedelta(days=300), ngay_ket_thuc=hom_nay - timedelta(days=299))
+        DotThi.objects.create(ma_dot='DEMO-NN-XA', ten_dot='Đợt cũ hơn 24 tháng', loai='CDR_NN',
+                              ngay_bat_dau=hom_nay - timedelta(days=900), ngay_ket_thuc=hom_nay - timedelta(days=899))
+        self.nn = tao_dot('DEMO-NN-1', loai='CDR_NN', le_phi=250000, le_phi_bao_luu=150000)
+        self.th = tao_dot('DEMO-TH-1', loai='CDR_TH', le_phi=250000)
+
+    def dang_ky(self, dot, ma=MA, **kw):
+        return self.gw.post(f'/api/dangkythi/sv/{ma}/dang-ky/{dot.id}/', dict(SV, **kw), format='json')
+
+    def test_dien_mau_va_kiem_tra_cu_phap(self):
+        self.assertEqual(dkt.dien_mau(dkt.MAU_MAC_DINH, '2121060001', 'Nguyễn Văn Ánh-Đức', '034 245 3637', 'MS01'),
+                         '2121060001.Nguyen Van Anh Duc.0342453637.MS01')
+        self.assertEqual(dkt.dien_mau(dkt.MAU_MAC_DINH, '2121060001', 'Lê A', '', 'MS02'), '2121060001.Le A.MS02')
+        self.assertEqual(dkt.dien_mau('{MSSV} {HOTEN} {SDT} {MA}', '2121060001', 'Lê A', '0342453637', 'MS03'),
+                         '2121060001 Le A 0342453637 MS03')
+        self.assertEqual(dkt.dien_mau('LPT {MADK} {MSSV}', '2121060001', 'x', '', 'MS01', 'DT00007'),
+                         'LPT DT00007 2121060001')
+        for sai in ('{HOTEN}.{MA}', '{MSSV}.{TEN}', '{MSSV}#{MA}'):
+            with self.assertRaises(dkt.DangKyThiError):
+                dkt.kiem_mau(sai)
+        r = self.cb.patch('/api/dangkythi/tai-khoan/', {'ngan_hang_bin': '970418', 'so_tai_khoan': '1234567890',
+                                                         'mau_noi_dung': '{MSSV} {HOTEN} {SDT} {MA}'}, format='json')
+        self.assertEqual(r.json()['mau_vi_du'], '2121060001 Nguyen Van A 0342453637 MS01')
+        self.assertIn('phải có {MSSV}', self.cb.patch('/api/dangkythi/tai-khoan/', {'mau_noi_dung': '{HOTEN}'},
+                                                      format='json').json()['detail'])
+
+    def test_bao_luu_lep_phi_dong_va_qr(self):
+        tq = self.gw.get(f'/api/dangkythi/sv/{MA}/').json()
+        nn = next(d for d in tq['dot_mo'] if d['id'] == self.nn.id)
+        self.assertEqual(nn['cac_dot_bao_luu'], ['Đợt I năm học 2025-2026'])            # chỉ đợt trong 24 tháng
+        self.assertEqual((nn['ma_toan_phan'], nn['ma_bao_luu'], nn['le_phi_bao_luu_text']),
+                         ('MS01', 'MS03', '150.000 đồng'))
+        self.assertIn('Chọn phần', self.dang_ky(self.nn, hinh_thuc='BAO_LUU').json()['detail'])
+        self.assertIn('không có trong danh sách', self.dang_ky(
+            self.nn, hinh_thuc='BAO_LUU', phan_bao_luu='NDV', dot_bao_luu='Đợt cũ hơn 24 tháng').json()['detail'])
+        self.assertIn('không nhận đăng ký thi bảo lưu', self.dang_ky(
+            self.th, hinh_thuc='BAO_LUU', phan_bao_luu='TN', dot_bao_luu='x').json()['detail'])
+        r = self.dang_ky(self.nn, hinh_thuc='BAO_LUU', phan_bao_luu='NDV', dot_bao_luu='Đợt I năm học 2025-2026')
+        self.assertEqual(r.status_code, 201, r.content)
+        x = next(d for d in self.gw.get(f'/api/dangkythi/sv/{MA}/').json()['dang_ky'] if d['dot_id'] == self.nn.id)
+        self.assertEqual((x['ma_le_phi'], x['so_tien_phai_nop_text'], x['phan_du_thi']),
+                         ('MS03', '150.000 đồng', 'Phần 2: Nói'))
+        self.assertEqual(x['noi_dung_ck'], f'{MA}.Sinh Vien Demo Mot.0900000000.MS03')
+        self.assertIn('5406150000', x['qr'])
+        self.assertIn(f'{MA}.Sinh Vien Demo Mot.0900000000.MS03', x['qr'])
+
+    def test_doi_chieu_theo_mssv_ma_ms_va_so_tien(self):
+        self.dang_ky(self.nn, hinh_thuc='BAO_LUU', phan_bao_luu='NOI', dot_bao_luu='Đợt I năm học 2025-2026')
+        self.dang_ky(self.th)                                              # cùng MSSV, chờ nộp cả hai môn
+        self.dang_ky(self.nn, ma='2591050002')
+        a = DK.objects.get(ma_sv=MA, dot=self.nn)
+        b = DK.objects.get(ma_sv=MA, dot=self.th)
+        c = DK.objects.get(ma_sv='2591050002')
+        self.assertEqual(dkt.tim_dang_ky(f'MBVCB.123.{MA}.Sinh Vien Demo Mot.0900000000.MS02.CT tu 9'), b)
+        self.assertEqual(dkt.tim_dang_ky(f'{MA} SINH VIEN DEMO MOT 0900000000 MS03'), a)
+        self.assertEqual(dkt.tim_dang_ky(f'{MA}.Sinh Vien Demo Mot.09'), None)    # bị cắt mất mã MS, không đoán
+        self.assertEqual(dkt.tim_dang_ky(f'{MA}.Sinh Vien Demo Mot.09', 150000), a)  # ... trừ khi số tiền chỉ ra
+        rows = [['Số tham chiếu', 'Ghi có', 'Mô tả'],
+                ['FT1', 150000, f'{MA}.Sinh Vien Demo Mot.0900000000.MS03'],      # bảo lưu: 150.000 là đủ
+                ['FT2', 150000, '2591050002.Sinh Vien Demo Mot.0900000000.MS03'],  # thi đủ mà nộp mức bảo lưu
+                ['FT3', 250000, f'{MA}.Sinh Vien Demo Mot.09']]                    # cắt mất mã, nhiều đăng ký
+        kq = self.cb.post('/api/dangkythi/sao-ke/xem-truoc/', {'file': file_xlsx(rows)}, format='multipart').json()
+        self.assertEqual((kq['dem']['KHOP'], kq['dem']['THIEU_TIEN']), (2, 1))
+        it = {i['ma_giao_dich']: i for i in kq['items']}
+        self.assertEqual((it['FT1']['ma_le_phi'], it['FT1']['le_phi_text']), ('MS03', '150.000 đồng'))
+        self.assertEqual((it['FT2']['ket_qua'], it['FT2']['le_phi_text']), ('THIEU_TIEN', '250.000 đồng'))
+        self.assertEqual(it['FT3']['ma_dang_ky'], b.ma_dang_ky)                 # 250.000 chỉ khớp đăng ký CNTT
+        self.cb.post('/api/dangkythi/sao-ke/xac-nhan/', {'giao_dich': kq['giao_dich']}, format='json')
+        a.refresh_from_db(); b.refresh_from_db(); c.refresh_from_db()
+        self.assertEqual((a.trang_thai, a.so_tien_da_nop, b.trang_thai, c.trang_thai),
+                         ('DA_DOI_SOAT', 150000, 'DA_DOI_SOAT', 'DA_DANG_KY'))
+
+    def test_can_bo_nhap_ho_va_sua_hinh_thuc(self):
+        r = self.cb.post(f'/api/dangkythi/dot/{self.nn.id}/them/', dict(SV, ma_sv=MA, sdt='', hinh_thuc='BAO_LUU',
+                         phan_bao_luu='NDV', dot_bao_luu='Đợt II+III năm học 2024-2025'), format='json')
+        self.assertEqual(r.status_code, 201, r.content)                     # cán bộ ghi được đợt ngoài danh sách
+        self.assertEqual(r.json()['noi_dung_ck'], f'{MA}.Sinh Vien Demo Mot.MS03')
+        x = DK.objects.get(pk=r.json()['id'])
+        r = self.cb.patch(f'/api/dangkythi/dang-ky/{x.id}/hinh-thuc/', {'hinh_thuc': 'TOAN_PHAN'}, format='json')
+        self.assertIn('250.000 đồng (MS01)', r.json()['message'])
+        x.refresh_from_db()
+        self.assertEqual((x.hinh_thuc, x.dot_bao_luu, x.phan_bao_luu), ('TOAN_PHAN', '', ''))
+        dkt.doi_trang_thai(DK.objects.filter(pk=x.pk), 'DA_DOI_SOAT', 'nv1')
+        x.refresh_from_db()
+        self.assertEqual(x.so_tien_da_nop, 250000)
+        r = self.cb.patch(f'/api/dangkythi/dang-ky/{x.id}/hinh-thuc/', {'hinh_thuc': 'BAO_LUU', 'phan_bao_luu': 'NOI',
+                                                                         'dot_bao_luu': 'x'}, format='json')
+        self.assertIn('chỉ sửa được khi chưa nộp', r.json()['detail'])
+        y = self.cb.get(f'/api/dangkythi/dot/{self.nn.id}/xuat-du-thi/')
+        ws = load_workbook(BytesIO(y.content)).active
+        self.assertEqual((ws['J1'].value, ws['K1'].value, ws['K2'].value), ('Hình thức', 'Phần dự thi', 'Tất cả các phần'))
+
+    def test_cau_hinh_le_phi_bao_luu(self):
+        url = f'/api/dangkythi/dot/{self.th.id}/cau-hinh/'
+        self.assertIn('không được cao hơn', self.cb.patch(url, {'le_phi_bao_luu': '300.000'}, format='json').json()['detail'])
+        r = self.cb.patch(url, {'le_phi_bao_luu': '150.000', 'cac_dot_bao_luu': 'Đợt I 2025-2026\n\n Đợt II  2025-2026 \n'},
+                          format='json').json()
+        self.assertEqual((r['le_phi_bao_luu'], r['nhan_bao_luu'], r['ma_bao_luu']), (150000, True, 'MS04'))
+        self.th.refresh_from_db()
+        self.assertEqual(dkt.cac_dot_bao_luu(self.th), ['Đợt I 2025-2026', 'Đợt II 2025-2026'])

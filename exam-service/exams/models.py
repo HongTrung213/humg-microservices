@@ -86,7 +86,11 @@ class DotThi(models.Model):
     # Đăng ký dự thi trên Cổng (chỉ đợt CĐR CNTT / CĐR Ngoại ngữ). Lệ phí thi nộp vào tài khoản của Nhà trường.
     mo_dang_ky = models.BooleanField('Mở đăng ký dự thi trên Cổng', default=False)
     han_dang_ky = models.DateTimeField('Hạn đăng ký', null=True, blank=True)
-    le_phi = models.PositiveIntegerField('Lệ phí thi (đồng)', null=True, blank=True)
+    le_phi = models.PositiveIntegerField('Lệ phí thi đủ các phần (đồng)', null=True, blank=True)
+    le_phi_bao_luu = models.PositiveIntegerField('Lệ phí thi bảo lưu một phần (đồng)', null=True, blank=True,
+                                                 help_text='Bỏ trống: đợt này không nhận đăng ký thi bảo lưu')
+    cac_dot_bao_luu = models.TextField('Các đợt được bảo lưu (mỗi dòng một đợt)', blank=True, default='',
+                                       help_text='Bỏ trống: lấy các đợt cùng môn trong 24 tháng trước đợt này')
     huong_dan_nop_tien = models.TextField('Hướng dẫn nộp lệ phí', blank=True, default='')
     han_hoan_tien = models.DateTimeField('Hạn sinh viên tự hủy được hoàn lệ phí', null=True, blank=True,
                                          help_text='Bỏ trống: lấy theo hạn đăng ký')
@@ -199,6 +203,8 @@ class CauHinhLePhi(models.Model):
     ngan_hang_bin = models.CharField('Mã BIN ngân hàng (NAPAS)', max_length=8, blank=True, default='')
     so_tai_khoan = models.CharField('Số tài khoản', max_length=30, blank=True, default='')
     ten_tai_khoan = models.CharField('Tên chủ tài khoản', max_length=120, blank=True, default='')
+    mau_noi_dung = models.CharField('Cú pháp nội dung chuyển khoản', max_length=100, blank=True,
+                                    default='{MSSV}.{HOTEN}.{SDT}.{MA}')
     nguoi_cap_nhat = models.CharField(max_length=150, blank=True, default='')
     cap_nhat_luc = models.DateTimeField(auto_now=True)
 
@@ -218,6 +224,10 @@ class DangKyThi(models.Model):
         DA_HOAN_TIEN = 'DA_HOAN_TIEN', 'Đã hoàn lệ phí'
         HUY = 'HUY', 'Đã hủy'
 
+    class HinhThuc(models.TextChoices):
+        TOAN_PHAN = 'TOAN_PHAN', 'Thi đủ các phần'
+        BAO_LUU = 'BAO_LUU', 'Bảo lưu một phần, thi phần còn lại'
+
     CON_HIEU_LUC = ('DA_DANG_KY', 'DA_DOI_SOAT')
 
     dot = models.ForeignKey(DotThi, on_delete=models.PROTECT, related_name='dang_ky')
@@ -230,6 +240,11 @@ class DangKyThi(models.Model):
     sdt = models.CharField(max_length=20, blank=True, default='')
     email = models.CharField(max_length=150, blank=True, default='')
     ghi_chu = models.CharField('Ghi chú của sinh viên', max_length=255, blank=True, default='')
+    # Theo form đăng ký: thi đủ (MS01 ngoại ngữ, MS02 CNTT) hoặc bảo lưu một phần (MS03, MS04) – quyết định lệ phí
+    hinh_thuc = models.CharField('Hình thức dự thi', max_length=10, choices=HinhThuc.choices,
+                                 default=HinhThuc.TOAN_PHAN)
+    dot_bao_luu = models.CharField('Đợt có kết quả bảo lưu', max_length=100, blank=True, default='')
+    phan_bao_luu = models.CharField('Phần được bảo lưu', max_length=10, blank=True, default='')
     trang_thai = models.CharField(max_length=14, choices=TrangThai.choices, default=TrangThai.DA_DANG_KY, db_index=True)
     ly_do = models.CharField('Ghi chú của cán bộ / lý do', max_length=255, blank=True, default='')
     nguoi_tao = models.CharField('Cán bộ nhập hộ', max_length=150, blank=True, default='')

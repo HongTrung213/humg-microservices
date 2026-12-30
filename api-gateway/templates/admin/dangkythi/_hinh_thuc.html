@@ -1,0 +1,14 @@
+{# Hình thức dự thi theo form đăng ký (Câu 5–7) – dùng ở Nhập hộ và Sửa hình thức. Biến: dot, p (tiền tố id) #}
+<div class="col-12"><label class="form-label" for="{{ p }}Ht">Hình thức dự thi</label>
+    <select id="{{ p }}Ht" name="hinh_thuc" class="form-select" data-ht>
+        <option value="TOAN_PHAN">Thi đủ các phần – {{ dot.le_phi_text|default:"chưa nhập lệ phí" }} ({{ dot.ma_toan_phan }})</option>
+        {% if dot.nhan_bao_luu %}<option value="BAO_LUU">Bảo lưu một phần, thi phần còn lại – {{ dot.le_phi_bao_luu_text }} ({{ dot.ma_bao_luu }})</option>{% endif %}
+    </select>
+    {% if not dot.nhan_bao_luu %}<div class="form-text">Đợt này chưa nhận thi bảo lưu. Muốn nhận: nhập lệ phí bảo lưu trong Cấu hình đợt.</div>{% endif %}
+</div>
+{% if dot.nhan_bao_luu %}
+<div class="col-12" data-bl hidden><label class="form-label" for="{{ p }}Dbl">Đợt có kết quả bảo lưu</label>
+    <input id="{{ p }}Dbl" name="dot_bao_luu" class="form-control" list="dsDotBaoLuu" maxlength="100" placeholder="vd Đợt I năm học 2025-2026" disabled></div>
+<div class="col-12" data-bl hidden><label class="form-label" for="{{ p }}Pbl">Phần được bảo lưu</label>
+    <select id="{{ p }}Pbl" name="phan_bao_luu" class="form-select" disabled><option value="">Chọn phần</option>{% for x in dot.phan_bao_luu %}<option value="{{ x.ma }}">{{ x.ten }} → thi lại {{ x.thi|cut:"Phần 1: "|cut:"Phần 2: " }}</option>{% endfor %}</select></div>
+{% endif %}

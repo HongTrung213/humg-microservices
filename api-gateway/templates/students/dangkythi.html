@@ -17,13 +17,34 @@
                     <h2 class="h5 fw-bold mb-0" id="dot-{{ x.d.id }}">{{ x.d.ten_dot }}</h2>
                     {% if x.dat %}<span class="badge-status badge-success">Bạn đã đạt</span>{% else %}<span class="badge-status badge-success">Đang mở đăng ký</span>{% endif %}
                 </div>
-                <p class="small text-muted mb-3">{{ x.d.mon }}{% if x.d.thi_thu %} (thi thử){% endif %} · Thi dự kiến {{ x.d.ngay_bat_dau }}{% if x.d.ngay_ket_thuc != x.d.ngay_bat_dau %}–{{ x.d.ngay_ket_thuc }}{% endif %}{% if x.d.han_dang_ky_text %} · Hạn đăng ký {{ x.d.han_dang_ky_text }}{% endif %}{% if x.d.le_phi_text %} · Lệ phí {{ x.d.le_phi_text }}{% endif %}</p>
+                <p class="small text-muted mb-3">{{ x.d.mon }}{% if x.d.thi_thu %} (thi thử){% endif %} · Thi dự kiến {{ x.d.ngay_bat_dau }}{% if x.d.ngay_ket_thuc != x.d.ngay_bat_dau %}–{{ x.d.ngay_ket_thuc }}{% endif %}{% if x.d.han_dang_ky_text %} · Hạn đăng ký {{ x.d.han_dang_ky_text }}{% endif %}{% if x.d.le_phi_text %} · Lệ phí {{ x.d.le_phi_text }}{% if x.d.nhan_bao_luu %}, bảo lưu một phần {{ x.d.le_phi_bao_luu_text }}{% endif %}{% endif %}</p>
                 {% if x.hien_tai %}{% include 'students/_dkt_dang_ky.html' with r=x.hien_tai %}
                 {% elif x.dat %}<p class="mb-0">Bạn đã đạt (hoặc được miễn) {{ x.d.mon }}, không cần đăng ký thi.</p>
                 {% else %}
-                <form method="post" class="row g-2">{% csrf_token %}<input type="hidden" name="dot_id" value="{{ x.d.id }}">
+                <form method="post" class="row g-2" data-dkt-form>{% csrf_token %}<input type="hidden" name="dot_id" value="{{ x.d.id }}">
+                    <fieldset class="col-12"><legend class="form-label mb-1 fs-6">Hình thức dự thi</legend>
+                        <div class="form-check mb-1"><input class="form-check-input" type="radio" name="hinh_thuc" value="TOAN_PHAN" id="ht-tp-{{ x.d.id }}" data-tien="{{ x.d.le_phi_text }}" data-ma="{{ x.d.ma_toan_phan }}" checked>
+                            <label class="form-check-label" for="ht-tp-{{ x.d.id }}"><b>Thi đủ các phần</b><small class="d-block text-muted">{% if x.d.cdr == 'nn' %}Thi đủ 4 kỹ năng Nghe, Đọc, Viết, Nói{% else %}Thi đủ 2 phần Trắc nghiệm và Thực hành{% endif %}{% if x.d.le_phi_text %} · {{ x.d.le_phi_text }}{% endif %} · mã {{ x.d.ma_toan_phan }}</small></label></div>
+                        {% if x.d.nhan_bao_luu %}
+                        <div class="form-check"><input class="form-check-input" type="radio" name="hinh_thuc" value="BAO_LUU" id="ht-bl-{{ x.d.id }}" data-tien="{{ x.d.le_phi_bao_luu_text }}" data-ma="{{ x.d.ma_bao_luu }}" aria-controls="bl-{{ x.d.id }}">
+                            <label class="form-check-label" for="ht-bl-{{ x.d.id }}"><b>Bảo lưu một phần, thi phần còn lại</b><small class="d-block text-muted">Đã đạt một phần ở đợt trước (trong 24 tháng) · {{ x.d.le_phi_bao_luu_text }} · mã {{ x.d.ma_bao_luu }}</small></label></div>
+                        {% endif %}
+                    </fieldset>
+                    {% if x.d.nhan_bao_luu %}
+                    <div class="col-12" id="bl-{{ x.d.id }}" data-bao-luu hidden><div class="row g-2 bg-light rounded-3 p-2 mx-0">
+                        <div class="col-sm-6"><label class="form-label" for="dbl-{{ x.d.id }}">Đợt có kết quả được bảo lưu</label>
+                            {% if x.d.cac_dot_bao_luu %}<select id="dbl-{{ x.d.id }}" name="dot_bao_luu" class="form-select" disabled><option value="">Chọn đợt</option>{% for o in x.d.cac_dot_bao_luu %}<option>{{ o }}</option>{% endfor %}</select>
+                            {% else %}<input id="dbl-{{ x.d.id }}" name="dot_bao_luu" class="form-control" maxlength="100" placeholder="VD: Đợt I năm học 2025-2026" disabled>{% endif %}
+                            <div class="form-text">Kết quả phần bảo lưu còn hạn 24 tháng tính từ ngày thi.</div></div>
+                        <fieldset class="col-sm-6"><legend class="form-label fs-6 mb-1">Phần được bảo lưu</legend>
+                            {% for p in x.d.phan_bao_luu %}<div class="form-check"><input class="form-check-input" type="radio" name="phan_bao_luu" value="{{ p.ma }}" id="pbl-{{ x.d.id }}-{{ p.ma }}" disabled>
+                                <label class="form-check-label" for="pbl-{{ x.d.id }}-{{ p.ma }}">{{ p.ten }}<small class="d-block text-muted">Thi lại {{ p.thi }}</small></label></div>{% endfor %}
+                        </fieldset>
+                    </div></div>
+                    {% endif %}
                     <div class="col-sm-6"><label class="form-label" for="sdt-{{ x.d.id }}">Số điện thoại</label><input id="sdt-{{ x.d.id }}" name="sdt" type="tel" class="form-control" value="{{ sdt }}" required autocomplete="tel"></div>
                     <div class="col-sm-6"><label class="form-label" for="gc-{{ x.d.id }}">Ghi chú (nếu có)</label><input id="gc-{{ x.d.id }}" name="ghi_chu" class="form-control" maxlength="255"></div>
+                    {% if x.d.le_phi_text %}<p class="col-12 small mb-0" aria-live="polite">Lệ phí phải nộp: <b data-tien>{{ x.d.le_phi_text }}</b> · mã <b data-ma>{{ x.d.ma_toan_phan }}</b> (ghi trong nội dung chuyển khoản, mã QR tự điền).</p>{% endif %}
                     <div class="col-12"><button class="btn btn-primary" {% if not co_cdr %}disabled{% endif %}>Đăng ký dự thi</button>
                         <span class="small text-muted ms-2">Họ tên, ngày sinh, lớp lấy theo hồ sơ{% if sv %} ({{ sv.ho_ten }}{% if sv.lop %}, {{ sv.lop }}{% endif %}){% endif %}.</span></div>
                 </form>
@@ -51,4 +72,25 @@
     </table></div>
     {% endif %}
 </div>
+{% endblock %}
+{% block extra_js %}
+<script>
+/* Hình thức dự thi: hiện phần bảo lưu và đổi số tiền / mã lệ phí theo lựa chọn. */
+document.querySelectorAll('[data-dkt-form]').forEach(function (f) {
+    var khung = f.querySelector('[data-bao-luu]');
+    function cap_nhat() {
+        var chon = f.querySelector('input[name="hinh_thuc"]:checked');
+        var bl = chon && chon.value === 'BAO_LUU';
+        if (khung) {
+            khung.hidden = !bl;
+            khung.querySelectorAll('select, input').forEach(function (el) { el.disabled = !bl; el.required = bl; });
+        }
+        var t = f.querySelector('[data-tien]:not(input)'), m = f.querySelector('[data-ma]:not(input)');
+        if (chon && t) { t.textContent = chon.dataset.tien; }
+        if (chon && m) { m.textContent = chon.dataset.ma; }
+    }
+    f.querySelectorAll('input[name="hinh_thuc"]').forEach(function (r) { r.addEventListener('change', cap_nhat); });
+    cap_nhat();
+});
+</script>
 {% endblock %}

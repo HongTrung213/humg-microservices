@@ -19,6 +19,7 @@ urlpatterns = [
     path('dangkythi/dot/<int:dot_id>/doi-soat/xem-truoc/', dkt.doi_soat_xem_truoc, name='dkt_doi_soat'),
     path('dangkythi/tai-khoan/', dkt.tai_khoan, name='dkt_tai_khoan'),
     path('dangkythi/trang-thai/', dkt.doi_trang_thai, name='dkt_trang_thai'),
+    path('dangkythi/dang-ky/<int:dk_id>/hinh-thuc/', dkt.hinh_thuc, name='dkt_hinh_thuc'),
     path('dangkythi/hoan-tien/xuat/', dkt.xuat_hoan_tien, name='dkt_xuat_hoan'),
     path('dangkythi/sao-ke/xem-truoc/', dkt.sao_ke_xem_truoc, name='dkt_sao_ke'),
     path('dangkythi/sao-ke/xac-nhan/', dkt.sao_ke_xac_nhan, name='dkt_sao_ke_xac_nhan'),

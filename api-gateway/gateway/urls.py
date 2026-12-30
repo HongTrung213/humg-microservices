@@ -200,6 +200,7 @@ urlpatterns = [
     path('admin/dang-ky-thi/', dangkythi_views.dkt_dang_ky, name='dkt_dang_ky'),
     path('admin/dang-ky-thi/tai-khoan/', dangkythi_views.dkt_tai_khoan, name='dkt_tai_khoan'),
     path('admin/dang-ky-thi/trang-thai/', dangkythi_views.dkt_trang_thai, name='dkt_trang_thai'),
+    path('admin/dang-ky-thi/dang-ky/<int:dk_id>/hinh-thuc/', dangkythi_views.dkt_hinh_thuc, name='dkt_hinh_thuc'),
     path('admin/dang-ky-thi/sao-ke/', dangkythi_views.dkt_sao_ke, name='dkt_sao_ke'),
     path('admin/dang-ky-thi/sao-ke/xac-nhan/', dangkythi_views.dkt_sao_ke_xac_nhan, name='dkt_sao_ke_xac_nhan'),
     path('admin/dang-ky-thi/doi-soat/xac-nhan/', dangkythi_views.dkt_doi_soat_xac_nhan, name='dkt_doi_soat_xac_nhan'),

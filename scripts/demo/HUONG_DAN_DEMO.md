@@ -94,21 +94,32 @@ File `scripts/demo/file_mau/0_NHAP_TRUC_TIEP_KQ_CDR_NN_Dot_I_2026-2027.xlsx` (t�
 
 Giống 2 bước của form "Đăng ký kiểm tra CĐR ngoại ngữ, CNTT": sinh viên đăng ký, rồi chuyển khoản lệ phí vào tài khoản
 Nhà trường; Trung tâm đối chiếu sao kê, ai đã nộp mới có tên dự thi. File
-`scripts/demo/file_mau/1_SAO_KE_LE_PHI_THI_DEMO.xlsx` (tạo khi nạp dữ liệu) là sao kê mẫu, 10 giao dịch.
+`scripts/demo/file_mau/1_SAO_KE_LE_PHI_THI_DEMO.xlsx` (tạo khi nạp dữ liệu) là sao kê mẫu, 11 giao dịch.
+
+Lệ phí và nội dung chuyển khoản theo đúng form: thi đủ 250.000 đồng (MS01 ngoại ngữ, MS02 CNTT), bảo lưu một phần
+150.000 đồng (MS03, MS04), nội dung `MSSV.Hoten.SĐT.MS0x` (họ tên không dấu). Cú pháp sửa được ở **Tài khoản nhận lệ
+phí** nếu form đổi.
 
 1. Cửa sổ ẩn danh, đăng nhập `2294010066` (Giang) → **Đăng ký** → **Thi chuẩn đầu ra**: đợt CNTT IV đang mở
-   (hạn, lệ phí 250.000 đồng, hướng dẫn); đợt Ngoại ngữ báo **Bạn đã đạt**. Họ tên, lớp lấy theo hồ sơ.
-2. Nhập số điện thoại (bắt buộc; khi demo dùng số văn phòng Trung tâm) → **Đăng ký dự thi** → mã QR điền sẵn
-   tài khoản, số tiền, nội dung `DTxxxxx MSSV`; trạng thái **Chờ nộp lệ phí**.
-3. `demo_canbo` → Đợt thi → **Đăng ký dự thi CĐR** → chọn đợt CNTT IV: thấy đăng ký của Giang vừa tạo.
-4. **Tải sao kê để đối chiếu** → chọn file sao kê mẫu → **Xem trước**: 6 khớp (có 2 giao dịch ghi kiểu cũ của form
-   `MSSV.Hoten.MS0x`, trong đó có của Giang – khớp theo MSSV), 1 chuyển thiếu (150.000 đồng, mức bảo lưu),
-   1 đăng ký đã nộp trước đó, 2 giao dịch không liên quan (học phí, thu khác: chỉ đếm, không lưu) → **Xác nhận**.
-5. Tải lại trang của Giang: **Đã nộp lệ phí**. Cán bộ **Xuất Excel → Danh sách dự thi (đã nộp lệ phí)** để xếp lịch.
-   Trang tổng quan: thẻ **Việc cần làm** cập nhật ngay số chờ nộp / chờ hoàn.
+   (hạn, lệ phí 250.000 đồng, bảo lưu một phần 150.000 đồng, hướng dẫn); đợt Ngoại ngữ báo **Bạn đã đạt**.
+2. Bấm **Bảo lưu một phần, thi phần còn lại**: hiện ô chọn đợt (như Câu 5 của form) và phần được bảo lưu (Câu 6),
+   dòng "Lệ phí phải nộp" đổi thành **150.000 đồng · mã MS04**. Bấm lại **Thi đủ các phần** (250.000 đồng · MS02).
+3. Nhập số điện thoại (bắt buộc; khi demo dùng số văn phòng Trung tâm) → **Đăng ký dự thi** → mã QR điền sẵn
+   tài khoản, **250.000 đồng**, nội dung `2294010066.Vu Hong Giang.<SĐT>.MS02`; trạng thái **Chờ nộp lệ phí**.
+4. `demo_canbo` → Đợt thi → **Đăng ký dự thi CĐR** → chọn đợt CNTT IV: thấy đăng ký của Giang, cột Lệ phí ghi
+   "Phải nộp 250.000 đồng · MS02". Bấm **Sửa hình thức** (khi sinh viên chọn nhầm) → Bảo lưu → Lưu: tải lại trang của
+   Giang, mã QR thành 150.000 đồng, nội dung đuôi MS04. Sửa lại **Thi đủ các phần** trước khi đối chiếu.
+5. **Tải sao kê để đối chiếu** → chọn file sao kê mẫu → **Xem trước**: 7 khớp (3 quét QR – có 1 bảo lưu 150.000 đồng
+   MS04; 1 chuyển tay cách bằng dấu cách như ví dụ trên form; 1 bảo lưu ngoại ngữ MS03; 1 nội dung kiểu cũ có mã DT;
+   của Giang – khớp theo MSSV và MS02), 1 chuyển thiếu (đăng ký thi đủ mà chuyển 150.000 đồng), 1 đăng ký đã nộp
+   trước đó, 2 giao dịch không liên quan (học phí, thu khác: chỉ đếm, không lưu) → **Xác nhận**.
+6. Tải lại trang của Giang: **Đã nộp lệ phí**. Cán bộ **Xuất Excel → Danh sách dự thi (đã nộp lệ phí)**: có cột Hình
+   thức, Phần dự thi (bảo lưu chỉ thi phần còn lại) để xếp phòng. Trang tổng quan: thẻ **Việc cần làm** cập nhật ngay.
 
-Chưa có (chờ chốt): đăng ký thi bảo lưu một phần (lệ phí 150.000 đồng, mã MS03/MS04 của form), chuyển đăng ký khi
-hoãn thi, lọc đối tượng theo khóa / hệ / khoa. Sao kê chỉ dùng được một lần: muốn chạy lại thì nạp lại dữ liệu demo.
+Một sinh viên có cả đăng ký CNTT và ngoại ngữ cùng chờ nộp: phần mềm phân biệt bằng mã MS0x, mất mã (app ngân hàng cắt
+nội dung) thì phân biệt bằng số tiền; vẫn không rõ thì để cán bộ xem. Chưa có (chờ chốt): Câu 8 của form (hoãn / vắng
+đợt trước – có chuyển lệ phí sang đợt này không) đang ghi ở ô Ghi chú; lọc đối tượng theo khóa / hệ / khoa. Sao kê chỉ
+dùng được một lần: muốn chạy lại thì nạp lại dữ liệu demo.
 
 ## 4c. Demo ngày nghỉ, giờ học, đề xuất của sinh viên, file điểm danh (port bản V18 phần mềm TATC)
 

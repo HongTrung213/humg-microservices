@@ -934,10 +934,11 @@ class Command(BaseCommand):
         self.ok(' · '.join(ok))
 
     def dang_ky_thi(self):
-        """Giống form "Đăng ký kiểm tra CĐR ngoại ngữ, CNTT" Trung tâm đang dùng: mỗi môn một đợt, lệ phí 250.000 đồng
-        vào tài khoản Nhà trường, hạn 17h00. Đăng ký mẫu do cán bộ nhập hộ (không có số điện thoại). Một sinh viên
-        khóa 67 có tài khoản để tự đăng ký khi demo; file sao kê mẫu có cả giao dịch ghi nội dung kiểu cũ của form
-        (MSSV.Họ tên.MS02). Dùng chuỗi ngẫu nhiên riêng nên không đổi số liệu các bước trước."""
+        """Giống form "Đăng ký kiểm tra CĐR ngoại ngữ, CNTT" Trung tâm đang dùng: mỗi môn một đợt, thi đủ 250.000 đồng
+        (MS01 ngoại ngữ, MS02 CNTT), bảo lưu một phần 150.000 đồng (MS03, MS04), vào tài khoản Nhà trường, hạn 17h00,
+        nội dung "MSSV.Hoten.SĐT.MS0x". Đăng ký mẫu do cán bộ nhập hộ (không có số điện thoại), vài đăng ký bảo lưu. Một
+        sinh viên khóa 67 có tài khoản để tự đăng ký khi demo; file sao kê mẫu có giao dịch quét QR, chuyển tay theo cú
+        pháp form, kiểu cũ có mã DT. Dùng chuỗi ngẫu nhiên riêng nên không đổi số liệu các bước trước."""
         rnd = random.Random(2027)
         dkt = EXAM_SERVICE + 'dangkythi/'
         tk = self.get(dkt + 'tai-khoan/')
@@ -948,17 +949,21 @@ class Command(BaseCommand):
             self.mf['tai_khoan_le_phi_demo'] = True
         hd = ('(Dữ liệu demo) Sinh viên làm đủ 2 bước trước hạn mới có tên trong danh sách kiểm tra: (1) đăng ký trên '
               'Cổng sinh viên; (2) quét mã QR để chuyển khoản lệ phí – mã QR đã điền sẵn tài khoản Nhà trường, số tiền và '
-              'nội dung, không sửa nội dung. Sinh viên thi bảo lưu một phần kết quả (lệ phí 150.000 đồng) liên hệ '
-              'trực tiếp Trung tâm. Lịch kiểm tra công bố trên Cổng sinh viên, fanpage và website Trung tâm sau khi '
+              'nội dung, không sửa nội dung. Chuyển khoản thủ công thì ghi đúng cú pháp MSSV.Hoten.SĐT.MS0x. Sinh viên '
+              'đã đạt một phần ở đợt trước (trong 24 tháng) chọn "Bảo lưu một phần" khi đăng ký. Lịch kiểm tra công bố trên Cổng sinh viên, fanpage và website Trung tâm sau khi '
               'hết hạn đăng ký.')
         han = '2027-02-26T17:00'
         dot_th = self._tao_dot('DEMO-CNTT-IV-2627', 'CDR_TH', 4, '2026-2027', '2027-03-13', '2027-03-14',
                                'Chuẩn đầu ra Công nghệ thông tin')
         dot_nn = self._tao_dot('DEMO-CDRNN-III-2627', 'CDR_NN', 3, '2026-2027', '2027-03-20', '2027-03-21',
                                'Chuẩn đầu ra Ngoại ngữ')
+        cac_dot_bl = '\n'.join(('Đợt I năm học 2025-2026', 'Đợt II+III năm học 2025-2026',
+                                 'Đợt IV, V, VI, VII năm học 2025-2026', 'Đợt I năm học 2026-2027',
+                                 'Đợt II năm học 2026-2027'))                 # như Câu 5 của form
         for d in (dot_th, dot_nn):
             self._req('PATCH', dkt + f"dot/{d['id']}/cau-hinh/", json={
-                'mo_dang_ky': '1', 'han_dang_ky': han, 'le_phi': '250000', 'huong_dan_nop_tien': hd})
+                'mo_dang_ky': '1', 'han_dang_ky': han, 'le_phi': '250000', 'le_phi_bao_luu': '150000',
+                'cac_dot_bao_luu': cac_dot_bl, 'huong_dan_nop_tien': hd})
 
         nhan_vat = {nv['ma_sv'] for nv in NHAN_VAT}
         lich_th, lich_nn = getattr(self, 'lich_cntt_iii', set()), getattr(self, 'lich_nn_i', set())
@@ -982,15 +987,22 @@ class Command(BaseCommand):
         rnd.shuffle(cho_th)
         rnd.shuffle(cho_nn)
         tao = {'th': [], 'nn': []}
+        ck = {}                                                   # id -> (nội dung CK, số tiền phải nộp)
+        # Vị trí (trong danh sách tạo được) đăng ký bảo lưu một phần: CNTT 1 đã nộp, 6 chờ nộp; Ngoại ngữ 4 chờ nộp
+        bao_luu = {'th': {1: 'TN', 6: 'TH'}, 'nn': {4: 'NOI'}}
 
         def them(dot, nhom, s):
+            phan = bao_luu[nhom].get(len(tao[nhom]))
+            body = {'ma_sv': s['ma_sv'], 'ho_ten': s['ho_ten'], 'lop': s.get('lop') or '',
+                    'khoa': f"K{s['_nam'] - 1955}", 'sinh_vien_id': s['id']}
+            if phan:
+                body.update(hinh_thuc='BAO_LUU', phan_bao_luu=phan, dot_bao_luu='Đợt I năm học 2026-2027')
             try:
-                x = self.post(dkt + f"dot/{dot['id']}/them/", json_body={
-                    'ma_sv': s['ma_sv'], 'ho_ten': s['ho_ten'], 'lop': s.get('lop') or '',
-                    'khoa': f"K{s['_nam'] - 1955}", 'sinh_vien_id': s['id']})
+                x = self.post(dkt + f"dot/{dot['id']}/them/", json_body=body)
             except Loi:
                 return None
             tao[nhom].append((x['id'], x['ma_dang_ky'], s))
+            ck[x['id']] = (x['noi_dung_ck'], x['so_tien_phai_nop'])
             return x
 
         for s in cho_th[:12]:
@@ -1015,18 +1027,22 @@ class Command(BaseCommand):
 
         cho_nop_th, cho_nop_nn = th[6:], nn[3:]
         dong = []
-        for _, ma, s in cho_nop_th[:3]:                          # quét QR: nội dung đúng mã đăng ký
-            dong.append((250000, f"MBVCB.{rnd.randint(10**9, 10**10 - 1)}.{ma} {s['ma_sv']}.CT tu {rnd.randint(10**9, 10**10 - 1)}"))
-        if cho_nop_nn:
-            _, ma, s = cho_nop_nn[0]
+        for i, _, _ in cho_nop_th[:3]:                           # quét QR: app ngân hàng thêm tiền tố, giữ nội dung
+            nd, tien = ck[i]                                      # (có 1 đăng ký bảo lưu: đúng 150.000 đồng)
+            dong.append((tien, f"MBVCB.{rnd.randint(10**9, 10**10 - 1)}.{nd}.CT tu {rnd.randint(10**9, 10**10 - 1)}"))
+        if cho_nop_nn:                                            # chuyển tay, cách bằng dấu cách như ví dụ trên form
+            i, _, s = cho_nop_nn[0]
+            dong.append((ck[i][1], f"{s['ma_sv']} {bo_dau(s['ho_ten'])} MS01"))
+        if len(cho_nop_nn) > 1:                                   # bảo lưu ngoại ngữ, ghi đúng cú pháp MS03
+            nd, tien = ck[cho_nop_nn[1][0]]
+            dong.append((tien, nd))
+        if len(cho_nop_nn) > 2:                                   # nội dung kiểu cũ có mã đăng ký vẫn khớp
+            _, ma, s = cho_nop_nn[2]
             dong.append((250000, f"{ma} {s['ma_sv']}"))
-        if len(cho_nop_nn) > 1:                                   # ghi kiểu cũ của form, không có mã đăng ký
-            _, _, s = cho_nop_nn[1]
-            dong.append((250000, f"{s['ma_sv']}.{bo_dau(s['ho_ten'])}.MS01"))
         dong.append((250000, f"{sv_demo['ma_sv']}.{bo_dau(sv_demo['ho_ten'])}.MS02"))   # sinh viên tự đăng ký khi demo
-        if len(cho_nop_th) > 3:                                   # nộp mức bảo lưu 150.000 -> thiếu tiền
-            _, ma, s = cho_nop_th[3]
-            dong.append((150000, f"{ma} {s['ma_sv']} MS04"))
+        if len(cho_nop_th) > 3:                                   # thi đủ mà chuyển mức bảo lưu 150.000 -> thiếu tiền
+            _, _, s = cho_nop_th[3]
+            dong.append((150000, f"{s['ma_sv']}.{bo_dau(s['ho_ten'])}.MS04"))
         if th:                                                    # chuyển lần hai cho đăng ký đã nộp
             _, ma, s = th[0]
             dong.append((250000, f"{ma} {s['ma_sv']}"))
@@ -1062,7 +1078,8 @@ class Command(BaseCommand):
         self.luu_manifest()
         nn_dat = 'đã đạt CĐR Ngoại ngữ' if sv_demo['ma_sv'] in self.dat_nn else 'chưa đạt CĐR Ngoại ngữ'
         self.ok(f"{dot_th['ma_dot']}: {len(th)} đăng ký (6 đã nộp, 1 chờ hoàn); {dot_nn['ma_dot']}: {len(nn)} đăng ký "
-                f"(3 đã nộp). Lệ phí 250.000 đồng, hạn 17:00 26/02/2027. Sinh viên tự đăng ký khi demo: "
+                f"(3 đã nộp). Lệ phí thi đủ 250.000 đồng, bảo lưu một phần 150.000 đồng (3 đăng ký), "
+                f"hạn 17:00 26/02/2027. Sinh viên tự đăng ký khi demo: "
                 f"{sv_demo['ma_sv']} {sv_demo['ho_ten']} (khóa 67, chưa đạt CĐR Tin học, {nn_dat}). "
                 f"File sao kê mẫu: 1_SAO_KE_LE_PHI_THI_DEMO.xlsx ({len(dong)} giao dịch)")
 

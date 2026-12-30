@@ -5,8 +5,11 @@ Luồng:
   1. Cán bộ mở đăng ký cho từng đợt thi CĐR: hạn đăng ký, lệ phí, hướng dẫn nộp lệ phí (tài khoản Nhà trường).
   2. Sinh viên CHƯA ĐẠT môn đó đăng ký trên Cổng (Gateway kiểm tra kết quả CĐR trước khi gọi) -> "Chờ nộp lệ phí",
      có mã đăng ký DTxxxxx để ghi trong nội dung chuyển khoản. Tự hủy được khi chưa đối soát và chưa hết hạn.
-  3. Sinh viên quét mã VietQR (tài khoản Nhà trường, đúng số tiền, nội dung "DTxxxxx MSSV") để chuyển khoản.
-  4. Đối chiếu: cán bộ tải file sao kê -> phần mềm tự tìm mã đăng ký trong nội dung, so số tiền -> xem trước -> xác nhận.
+  3. Như form đăng ký: sinh viên chọn thi đủ các phần (MS01 ngoại ngữ, MS02 CNTT) hoặc bảo lưu một phần (MS03, MS04,
+     kèm đợt và phần được bảo lưu). Lệ phí theo hình thức (vd 250.000 / 150.000 đồng). Sinh viên quét mã VietQR (tài
+     khoản Nhà trường, đúng số tiền, nội dung theo cú pháp đã thông báo, mặc định "MSSV.Hoten.SĐT.MS0x").
+  4. Đối chiếu: cán bộ tải file sao kê -> phần mềm tìm MSSV (hoặc mã DTxxxxx) và mã MS0x trong nội dung, so số tiền
+     phải nộp của đăng ký -> xem trước -> xác nhận.
      Khi Nhà trường ký API báo có với ngân hàng: ngân hàng gọi /api/dangkythi/bao-co/ và phần mềm tự xác nhận.
      Cách cũ vẫn dùng được: tải danh sách, đánh x cột "Đã đối soát", tải lên.
   5. Hủy sau khi đã nộp: trong hạn hoàn tiền -> "Chờ hoàn lệ phí" -> Phòng Tài chính – Kế toán hoàn về tài khoản đã
@@ -34,7 +37,23 @@ LOAI_DK = ('CDR_TH', 'CDR_NN')
 TEN_MON = {'CDR_TH': 'CĐR Công nghệ thông tin', 'CDR_NN': 'CĐR Ngoại ngữ'}
 TEN_TT = dict(TT.choices)
 HUONG_DAN_MAC_DINH = ('Quét mã QR để chuyển đúng tài khoản của Nhà trường, đúng số tiền và nội dung. Nếu chuyển khoản '
-                      'thủ công, ghi nội dung đúng như trên (mã đăng ký và MSSV) để phần mềm tự đối chiếu.')
+                      'thủ công, ghi nội dung đúng như trên (MSSV.Họ tên không dấu.SĐT.Mã lệ phí) để phần mềm tự đối '
+                      'chiếu.')
+HF = DK.HinhThuc
+# Mã lệ phí theo form đăng ký: môn (Câu 4) x thi đủ / bảo lưu một phần (Câu 5–7)
+MA_LE_PHI = {('CDR_NN', HF.TOAN_PHAN): 'MS01', ('CDR_TH', HF.TOAN_PHAN): 'MS02',
+             ('CDR_NN', HF.BAO_LUU): 'MS03', ('CDR_TH', HF.BAO_LUU): 'MS04'}
+MON_THEO_MA = {'1': 'CDR_NN', '2': 'CDR_TH', '3': 'CDR_NN', '4': 'CDR_TH'}
+# Phần được bảo lưu (Câu 6 CNTT, Câu 7 ngoại ngữ): (mã, phần bảo lưu, phần phải thi)
+PHAN_BAO_LUU = {
+    'CDR_NN': (('NDV', 'Phần 1: Nghe + Đọc + Viết', 'Phần 2: Nói'),
+               ('NOI', 'Phần 2: Nói', 'Phần 1: Nghe + Đọc + Viết')),
+    'CDR_TH': (('TN', 'Phần 1: Trắc nghiệm', 'Phần 2: Thực hành'), ('TH', 'Phần 2: Thực hành', 'Phần 1: Trắc nghiệm')),
+}
+MAU_MAC_DINH = '{MSSV}.{HOTEN}.{SDT}.{MA}'
+TU_MAU = {'MSSV': 'MSSV', 'HOTEN': 'họ tên không dấu', 'SDT': 'số điện thoại', 'MA': 'mã lệ phí MS01–MS04',
+          'MADK': 'mã đăng ký DTxxxxx'}
+_PHAN_CACH = r'[ .\-_]*'
 # Trạng thái đích -> trạng thái nguồn được phép (cán bộ)
 DUOC_CHUYEN = {
     TT.DA_DOI_SOAT: {TT.DA_DANG_KY, TT.CHO_HOAN_TIEN},   # xác nhận nộp / sinh viên rút yêu cầu hoàn
@@ -101,8 +120,78 @@ def vietqr(bin_nh, so_tk, so_tien, noi_dung):
     return s + f'{_crc16(s.encode("ascii")):04X}'
 
 
-def noi_dung_ck(dk):
-    return f'{dk.ma_dang_ky} {dk.ma_sv}'
+def _ascii(v):
+    """Bỏ dấu, chỉ giữ chữ, số và dấu cách – app ngân hàng không nhận ký tự đặc biệt trong nội dung chuyển khoản."""
+    s = unicodedata.normalize('NFD', str(v or '').replace('Đ', 'D').replace('đ', 'd'))
+    s = ''.join(c for c in s if not unicodedata.combining(c))
+    return ' '.join(re.sub(r'[^0-9A-Za-z ]', ' ', s).split())
+
+
+def dien_mau(mau, ma_sv, ho_ten, sdt, ma, ma_dk=''):
+    """Điền cú pháp nội dung chuyển khoản. Giá trị trống (vd chưa có SĐT) thì bỏ luôn dấu phân cách đi kèm."""
+    gia_tri = {'MSSV': ma_sv, 'HOTEN': _ascii(ho_ten), 'SDT': re.sub(r'\D', '', sdt or ''), 'MA': ma, 'MADK': ma_dk}
+    out, cho = '', ''
+    for phan in re.split(r'(\{[A-Z]+\})', mau or MAU_MAC_DINH):
+        m = re.fullmatch(r'\{([A-Z]+)\}', phan)
+        if not m:
+            if cho and re.fullmatch(_PHAN_CACH, cho) and re.fullmatch(_PHAN_CACH, phan):
+                continue                                  # vừa bỏ một giá trị trống: giữ một dấu phân cách
+            cho += phan
+            continue
+        v = gia_tri.get(m.group(1), '')
+        if not v:
+            continue
+        if out or not re.fullmatch(_PHAN_CACH, cho):
+            out += cho
+        out, cho = out + v, ''
+    if not re.fullmatch(_PHAN_CACH, cho):
+        out += cho
+    return ' '.join(out.split())
+
+
+def kiem_mau(mau):
+    mau = ' '.join(str(mau or '').split())
+    if not mau:
+        return MAU_MAC_DINH
+    if len(mau) > 100:
+        raise DangKyThiError('Cú pháp nội dung chuyển khoản quá dài.')
+    sai = [t for t in re.findall(r'\{([^}]*)\}', mau) if t not in TU_MAU]
+    if sai:
+        raise DangKyThiError('Cú pháp chỉ dùng được: ' + ', '.join('{' + k + '}' for k in TU_MAU) + '.')
+    if '{MSSV}' not in mau:
+        raise DangKyThiError('Cú pháp phải có {MSSV} để phần mềm đối chiếu được sao kê.')
+    if re.search(r'[^0-9A-Za-z .\-_]', re.sub(r'\{[A-Z]+\}', '', mau)):
+        raise DangKyThiError('Ngoài các mục {…}, cú pháp chỉ dùng chữ không dấu, số, dấu chấm, gạch ngang, '
+                             'dấu cách.')
+    return mau
+
+
+def ma_le_phi(dk):
+    return MA_LE_PHI.get((dk.dot.loai, dk.hinh_thuc), '')
+
+
+def phai_nop(dk):
+    """Số tiền đăng ký này phải nộp, theo hình thức dự thi."""
+    return dk.dot.le_phi_bao_luu if dk.hinh_thuc == HF.BAO_LUU else dk.dot.le_phi
+
+
+def _phan(loai, ma):
+    return next((p for p in PHAN_BAO_LUU.get(loai, ()) if p[0] == ma), None)
+
+
+def phan_du_thi(dk):
+    if dk.hinh_thuc != HF.BAO_LUU:
+        return 'Tất cả các phần'
+    p = _phan(dk.dot.loai, dk.phan_bao_luu)
+    return p[2] if p else ''
+
+
+def _mau():
+    return CauHinhLePhi.lay().mau_noi_dung or MAU_MAC_DINH
+
+
+def noi_dung_ck(dk, mau=None):
+    return dien_mau(mau or _mau(), dk.ma_sv, dk.ho_ten, dk.sdt, ma_le_phi(dk), dk.ma_dang_ky)
 
 
 def tai_khoan_dict(ch=None):
@@ -110,6 +199,9 @@ def tai_khoan_dict(ch=None):
     return {'ngan_hang_bin': ch.ngan_hang_bin, 'ngan_hang': NGAN_HANG.get(ch.ngan_hang_bin, ch.ngan_hang_bin),
             'so_tai_khoan': ch.so_tai_khoan, 'ten_tai_khoan': ch.ten_tai_khoan,
             'du': bool(ch.ngan_hang_bin and ch.so_tai_khoan), 'nguoi_cap_nhat': ch.nguoi_cap_nhat,
+            'mau_noi_dung': ch.mau_noi_dung or MAU_MAC_DINH, 'mau_mac_dinh': MAU_MAC_DINH,
+            'mau_vi_du': dien_mau(ch.mau_noi_dung, '2121060001', 'Nguyễn Văn A', '0342453637', 'MS01', 'DT00001'),
+            'tu_mau': [{'ma': '{' + k + '}', 'ten': v} for k, v in TU_MAU.items()],
             'cac_ngan_hang': [{'bin': k, 'ten': v} for k, v in NGAN_HANG.items()]}
 
 
@@ -123,6 +215,8 @@ def cap_nhat_tai_khoan(data, nguoi):
         raise DangKyThiError('Số tài khoản không hợp lệ.')
     ch.ngan_hang_bin, ch.so_tai_khoan = bin_nh, so_tk
     ch.ten_tai_khoan = _chuoi(data.get('ten_tai_khoan'), 120).upper()
+    if 'mau_noi_dung' in data:
+        ch.mau_noi_dung = kiem_mau(data.get('mau_noi_dung'))
     ch.nguoi_cap_nhat = nguoi or ch.nguoi_cap_nhat
     ch.save()
     return ch
@@ -147,16 +241,41 @@ def lay_dot(dot_id):
     return dot
 
 
-def dot_dict(dot, dem=None):
+def _lui_24_thang(d):
+    try:
+        return d.replace(year=d.year - 2)
+    except ValueError:                                     # 29/02
+        return d.replace(year=d.year - 2, day=28)
+
+
+def cac_dot_bao_luu(dot):
+    """Đợt được chọn ở Câu 5 của form: danh sách cán bộ nhập cho đợt, không có thì lấy các đợt cùng môn (không tính
+    thi thử) bắt đầu trong 24 tháng trước đợt này – kết quả phần bảo lưu còn hạn 24 tháng tính từ ngày thi."""
+    dong = [' '.join(x.split())[:100] for x in (dot.cac_dot_bao_luu or '').splitlines() if x.strip()]
+    if dong or not dot.ngay_bat_dau:
+        return list(dict.fromkeys(dong))
+    qs = DotThi.objects.filter(loai=dot.loai, thi_thu=False, ngay_bat_dau__lt=dot.ngay_bat_dau,
+                               ngay_bat_dau__gte=_lui_24_thang(dot.ngay_bat_dau)).order_by('-ngay_bat_dau', '-id')
+    return list(dict.fromkeys(d.ten_dot[:100] for d in qs[:24]))
+
+
+def dot_dict(dot, dem=None, bao_luu=False):
     d = {'id': dot.id, 'ma_dot': dot.ma_dot, 'ten_dot': dot.ten_dot, 'loai': dot.loai,
          'mon': TEN_MON.get(dot.loai, dot.get_loai_display()), 'cdr': 'th' if dot.loai == 'CDR_TH' else 'nn',
          'thi_thu': dot.thi_thu, 'ngay_bat_dau': _ngay(dot.ngay_bat_dau), 'ngay_ket_thuc': _ngay(dot.ngay_ket_thuc),
          'mo_dang_ky': dot.mo_dang_ky, 'dang_mo': dang_mo(dot),
          'han_dang_ky': timezone.localtime(dot.han_dang_ky).strftime('%Y-%m-%dT%H:%M') if dot.han_dang_ky else '',
          'han_dang_ky_text': _gio(dot.han_dang_ky), 'le_phi': dot.le_phi, 'le_phi_text': _tien(dot.le_phi),
+         'le_phi_bao_luu': dot.le_phi_bao_luu, 'le_phi_bao_luu_text': _tien(dot.le_phi_bao_luu),
+         'nhan_bao_luu': bool(dot.le_phi_bao_luu), 'cac_dot_bao_luu_text': dot.cac_dot_bao_luu,
+         'ma_toan_phan': MA_LE_PHI.get((dot.loai, HF.TOAN_PHAN), ''),
+         'ma_bao_luu': MA_LE_PHI.get((dot.loai, HF.BAO_LUU), ''),
+         'phan_bao_luu': [{'ma': m, 'ten': t, 'thi': th} for m, t, th in PHAN_BAO_LUU.get(dot.loai, ())],
          'huong_dan_nop_tien': dot.huong_dan_nop_tien or HUONG_DAN_MAC_DINH,
          'han_hoan_tien': timezone.localtime(dot.han_hoan_tien).strftime('%Y-%m-%dT%H:%M') if dot.han_hoan_tien else '',
          'han_hoan_text': _gio(han_hoan(dot))}
+    if bao_luu:
+        d['cac_dot_bao_luu'] = cac_dot_bao_luu(dot)
     if dem is not None:
         d['dem'] = dem
     return d
@@ -168,7 +287,7 @@ def _dem(dot):
     return d
 
 
-def dang_ky_dict(dk, kem_dot=False):
+def dang_ky_dict(dk, kem_dot=False, mau=None):
     d = {'id': dk.id, 'ma_dang_ky': dk.ma_dang_ky, 'dot_id': dk.dot_id, 'sinh_vien_id': dk.sinh_vien_id,
          'ma_sv': dk.ma_sv, 'ho_ten': dk.ho_ten, 'ngay_sinh': dk.ngay_sinh.isoformat() if dk.ngay_sinh else None,
          'ngay_sinh_text': _ngay(dk.ngay_sinh), 'lop': dk.lop, 'khoa': dk.khoa, 'sdt': dk.sdt, 'email': dk.email,
@@ -178,7 +297,12 @@ def dang_ky_dict(dk, kem_dot=False):
          'so_tien_da_nop': dk.so_tien_da_nop, 'so_tien_da_nop_text': _tien(dk.so_tien_da_nop),
          'ma_giao_dich': dk.ma_giao_dich, 'so_tien_hoan_text': _tien(dk.so_tien_hoan),
          'ngay_yeu_cau_hoan_text': _gio(dk.ngay_yeu_cau_hoan), 'ngay_hoan_text': _gio(dk.ngay_hoan),
-         'nguoi_hoan': dk.nguoi_hoan, 'noi_dung_ck': noi_dung_ck(dk)}
+         'nguoi_hoan': dk.nguoi_hoan, 'noi_dung_ck': noi_dung_ck(dk, mau),
+         'hinh_thuc': dk.hinh_thuc, 'hinh_thuc_label': dk.get_hinh_thuc_display(),
+         'bao_luu': dk.hinh_thuc == HF.BAO_LUU,
+         'dot_bao_luu': dk.dot_bao_luu, 'phan_bao_luu': dk.phan_bao_luu,
+         'phan_bao_luu_label': (_phan(dk.dot.loai, dk.phan_bao_luu) or ('', ''))[1], 'phan_du_thi': phan_du_thi(dk),
+         'ma_le_phi': ma_le_phi(dk), 'so_tien_phai_nop': phai_nop(dk), 'so_tien_phai_nop_text': _tien(phai_nop(dk))}
     if kem_dot:
         now = timezone.now()
         d['dot'] = dot_dict(dk.dot)
@@ -188,11 +312,13 @@ def dang_ky_dict(dk, kem_dot=False):
 
 
 def qr_cho(dk, tk=None):
-    """Mã VietQR cho đăng ký đang chờ nộp lệ phí ('' nếu chưa nhập tài khoản hoặc lệ phí)."""
+    """Mã VietQR cho đăng ký đang chờ nộp lệ phí: số tiền theo hình thức dự thi, nội dung theo cú pháp đã thông báo
+    ('' nếu chưa nhập tài khoản hoặc lệ phí)."""
     tk = tk or CauHinhLePhi.lay()
-    if dk.trang_thai != TT.DA_DANG_KY or not (tk.ngan_hang_bin and tk.so_tai_khoan and dk.dot.le_phi):
+    tien = phai_nop(dk)
+    if dk.trang_thai != TT.DA_DANG_KY or not (tk.ngan_hang_bin and tk.so_tai_khoan and tien):
         return ''
-    return vietqr(tk.ngan_hang_bin, tk.so_tai_khoan, dk.dot.le_phi, noi_dung_ck(dk))
+    return vietqr(tk.ngan_hang_bin, tk.so_tai_khoan, tien, noi_dung_ck(dk, tk.mau_noi_dung))
 
 
 # ------------------------------------------------------------------ cấu hình đợt
@@ -221,9 +347,20 @@ def cap_nhat_cau_hinh(dot_id, data):
         dot.le_phi = int(so) if so else None
         if dot.le_phi is not None and dot.le_phi > 100_000_000:
             raise DangKyThiError('Lệ phí không hợp lệ.')
+    if 'le_phi_bao_luu' in data:
+        so = re.sub(r'\D', '', str(data.get('le_phi_bao_luu') or ''))
+        dot.le_phi_bao_luu = int(so) if so else None
+        if dot.le_phi_bao_luu is not None and dot.le_phi_bao_luu > 100_000_000:
+            raise DangKyThiError('Lệ phí thi bảo lưu không hợp lệ.')
+    if dot.le_phi_bao_luu and dot.le_phi and dot.le_phi_bao_luu > dot.le_phi:
+        raise DangKyThiError('Lệ phí thi bảo lưu một phần không được cao hơn lệ phí thi đủ các phần.')
+    if 'cac_dot_bao_luu' in data:
+        dong = [' '.join(x.split())[:100] for x in str(data.get('cac_dot_bao_luu') or '').splitlines() if x.strip()]
+        dot.cac_dot_bao_luu = '\n'.join(dict.fromkeys(dong[:30]))
     if 'huong_dan_nop_tien' in data:
         dot.huong_dan_nop_tien = str(data.get('huong_dan_nop_tien') or '').strip()[:4000]
-    dot.save(update_fields=['mo_dang_ky', 'han_dang_ky', 'han_hoan_tien', 'le_phi', 'huong_dan_nop_tien'])
+    dot.save(update_fields=['mo_dang_ky', 'han_dang_ky', 'han_hoan_tien', 'le_phi', 'le_phi_bao_luu', 'cac_dot_bao_luu',
+                            'huong_dan_nop_tien'])
     return dot
 
 
@@ -237,13 +374,36 @@ def cac_dot():
 
 
 # ------------------------------------------------------------------ tạo, hủy đăng ký
-def _tao(dot, ma_sv, data, nguoi_tao=''):
+def _hinh_thuc(dot, data, chi_trong_ds=True):
+    """Câu 5–7 của form: thi đủ hay bảo lưu một phần (đợt nào, phần nào). Trả (hinh_thuc, dot_bao_luu, phan_bao_luu)."""
+    ht = str(data.get('hinh_thuc') or HF.TOAN_PHAN).strip().upper()
+    if ht not in HF.values:
+        raise DangKyThiError('Hình thức dự thi không hợp lệ.')
+    if ht == HF.TOAN_PHAN:
+        return ht, '', ''
+    if not dot.le_phi_bao_luu:
+        raise DangKyThiError(f'Đợt "{dot.ten_dot}" không nhận đăng ký thi bảo lưu một phần.')
+    phan = str(data.get('phan_bao_luu') or '').strip().upper()
+    if not _phan(dot.loai, phan):
+        raise DangKyThiError('Chọn phần được bảo lưu.')
+    dot_bl = _chuoi(data.get('dot_bao_luu'), 100)
+    if not dot_bl:
+        raise DangKyThiError('Chọn đợt có kết quả phần được bảo lưu.')
+    ds = cac_dot_bao_luu(dot) if chi_trong_ds else []
+    if ds and dot_bl not in ds:
+        raise DangKyThiError('Đợt bảo lưu không có trong danh sách của đợt thi này (kết quả chỉ được bảo lưu '
+                             'trong 24 tháng).')
+    return ht, dot_bl, phan
+
+
+def _tao(dot, ma_sv, data, nguoi_tao='', chi_trong_ds=True):
     ma_sv = ''.join(str(ma_sv or '').split())
     if not ma_sv.isdigit() or len(ma_sv) > 20:
         raise DangKyThiError('MSSV không hợp lệ.')
     ho_ten = _chuoi(data.get('ho_ten'), 150)
     if not ho_ten:
         raise DangKyThiError('Thiếu họ tên sinh viên.')
+    ht, dot_bl, phan_bl = _hinh_thuc(dot, data, chi_trong_ds)
     cu = DK.objects.filter(dot=dot, ma_sv=ma_sv, trang_thai__in=DK.CON_HIEU_LUC).first()
     if cu:
         raise DangKyThiError(f'{ho_ten} ({ma_sv}) đã đăng ký đợt này – mã {cu.ma_dang_ky}, trạng thái '
@@ -261,6 +421,7 @@ def _tao(dot, ma_sv, data, nguoi_tao=''):
                 lop=_chuoi(data.get('lop'), 50), khoa=_chuoi(data.get('khoa'), 20),
                 sdt=''.join(c for c in str(data.get('sdt') or '') if c.isdigit() or c == '+')[:20],
                 email=_chuoi(data.get('email'), 150), ghi_chu=_chuoi(data.get('ghi_chu'), 255),
+                hinh_thuc=ht, dot_bao_luu=dot_bl, phan_bao_luu=phan_bl,
                 sinh_vien_id=int(sv_id) if str(sv_id or '').isdigit() else None, nguoi_tao=_chuoi(nguoi_tao, 150))
     except IntegrityError:
         raise DangKyThiError('Đăng ký này vừa được ghi nhận, vui lòng tải lại trang.')
@@ -277,7 +438,21 @@ def sinh_vien_dang_ky(dot_id, ma_sv, data):
 
 def can_bo_them(dot_id, data, nguoi):
     """Nhập hộ cho sinh viên đăng ký tại Trung tâm – được cả khi đã đóng / hết hạn đăng ký trên Cổng."""
-    return _tao(lay_dot(dot_id), data.get('ma_sv'), data, nguoi_tao=nguoi or 'cán bộ')
+    return _tao(lay_dot(dot_id), data.get('ma_sv'), data, nguoi_tao=nguoi or 'cán bộ', chi_trong_ds=False)
+
+
+def doi_hinh_thuc(dk_id, data, nguoi):
+    """Cán bộ sửa hình thức dự thi khi sinh viên chọn nhầm (chỉ khi chưa nộp lệ phí) – số tiền và mã QR đổi theo."""
+    dk = DK.objects.select_related('dot').filter(pk=dk_id).first()
+    if not dk:
+        raise DangKyThiError('Không tìm thấy đăng ký.')
+    if dk.trang_thai != TT.DA_DANG_KY:
+        raise DangKyThiError(f'{dk.ma_dang_ky} đã "{dk.get_trang_thai_display()}" – chỉ sửa được khi chưa nộp lệ phí.')
+    dk.hinh_thuc, dk.dot_bao_luu, dk.phan_bao_luu = _hinh_thuc(dk.dot, data, chi_trong_ds=False)
+    ghi = f'{_chuoi(nguoi, 60) or "Cán bộ"} sửa hình thức: {dk.get_hinh_thuc_display()} ({ma_le_phi(dk)})'
+    dk.ly_do = _chuoi(ghi, 255)
+    dk.save(update_fields=['hinh_thuc', 'dot_bao_luu', 'phan_bao_luu', 'ly_do', 'ngay_cap_nhat'])
+    return dk
 
 
 def sinh_vien_huy(ma_sv, dk_id):
@@ -310,10 +485,10 @@ def sv_tong_quan(ma_sv):
     tk = CauHinhLePhi.lay()
     ds = []
     for x in regs:
-        d = dang_ky_dict(x, kem_dot=True)
+        d = dang_ky_dict(x, kem_dot=True, mau=tk.mau_noi_dung)
         d['qr'] = qr_cho(x, tk)
         ds.append(d)
-    return {'dot_mo': [dot_dict(d) for d in mo], 'dang_ky': ds, 'tai_khoan': tai_khoan_dict(tk)}
+    return {'dot_mo': [dot_dict(d, bao_luu=True) for d in mo], 'dang_ky': ds, 'tai_khoan': tai_khoan_dict(tk)}
 
 
 # ------------------------------------------------------------------ danh sách, đổi trạng thái
@@ -335,8 +510,10 @@ def loc(dot, params):
 def danh_sach(dot_id, params):
     dot = lay_dot(dot_id)
     qs = loc(dot, params)
-    return {'dot': dot_dict(dot, _dem(dot)), 'tong': qs.count(),
-            'rows': [dang_ky_dict(x) for x in qs.order_by('trang_thai', 'lop', 'ma_sv')[:5000]]}
+    mau = _mau()
+    return {'dot': dot_dict(dot, _dem(dot), bao_luu=True), 'tong': qs.count(),
+            'rows': [dang_ky_dict(x, mau=mau)
+                     for x in qs.select_related('dot').order_by('trang_thai', 'lop', 'ma_sv')[:5000]]}
 
 
 def doi_trang_thai(qs, trang_thai, nguoi, ly_do='', so_tien_hoan=None):
@@ -364,7 +541,7 @@ def doi_trang_thai(qs, trang_thai, nguoi, ly_do='', so_tien_hoan=None):
         dk.trang_thai = trang_thai
         if trang_thai == TT.DA_DOI_SOAT and cu == TT.DA_DANG_KY:
             dk.ngay_doi_soat, dk.nguoi_doi_soat = now, nguoi or dk.nguoi_doi_soat
-            dk.so_tien_da_nop = dk.so_tien_da_nop or dk.dot.le_phi
+            dk.so_tien_da_nop = dk.so_tien_da_nop or phai_nop(dk)
         elif trang_thai == TT.DA_DOI_SOAT:                       # rút yêu cầu hoàn
             dk.ngay_yeu_cau_hoan = None
         elif trang_thai == TT.DA_DANG_KY:                        # xác nhận nhầm / mở lại
@@ -373,7 +550,7 @@ def doi_trang_thai(qs, trang_thai, nguoi, ly_do='', so_tien_hoan=None):
             dk.ngay_yeu_cau_hoan = now
         elif trang_thai == TT.DA_HOAN_TIEN:
             dk.ngay_hoan, dk.nguoi_hoan = now, nguoi or dk.nguoi_hoan
-            dk.so_tien_hoan = hoan if hoan is not None else (dk.so_tien_da_nop or dk.dot.le_phi)
+            dk.so_tien_hoan = hoan if hoan is not None else (dk.so_tien_da_nop or phai_nop(dk))
         if ly_do or trang_thai == TT.HUY:
             dk.ly_do = ly_do
         elif cu == TT.HUY:
@@ -401,9 +578,26 @@ def _so_tien(v):
     return int(so) if so else 0
 
 
-def tim_dang_ky(noi_dung):
-    """Tìm đăng ký theo mã DTxxxxx trong nội dung chuyển khoản (ngân hàng có thể bỏ dấu cách); không có thì theo MSSV
-    của một đăng ký đang chờ nộp. Trả DangKyThi hoặc None."""
+def _ma_ms(txt):
+    """Mã lệ phí MS01–MS04 ghi trong nội dung (đã bỏ dấu, viết hoa)."""
+    return {f'MS0{x}' for x in re.findall(r'MS\s?0?([1-4])(?!\d)', txt)}
+
+
+def _loc_theo_ma(ds, ms, so_tien=None):
+    """Nhiều đăng ký đang chờ cùng MSSV (vd vừa thi CNTT vừa thi ngoại ngữ): chọn theo mã MS0x, rồi theo số tiền."""
+    if len(ds) > 1 and ms:
+        dung = [d for d in ds if ma_le_phi(d) in ms]
+        cung_mon = [d for d in ds if d.dot.loai in {MON_THEO_MA[m[-1]] for m in ms}]
+        ds = dung or cung_mon or ds
+    if len(ds) > 1 and so_tien:
+        dung_tien = [d for d in ds if phai_nop(d) == so_tien]
+        ds = dung_tien or ds
+    return ds
+
+
+def tim_dang_ky(noi_dung, so_tien=None):
+    """Tìm đăng ký theo nội dung chuyển khoản: mã DTxxxxx nếu có (ngân hàng có thể bỏ dấu cách); không có thì theo MSSV
+    của đăng ký đang chờ nộp, phân biệt môn bằng mã MS0x và số tiền. Trả DangKyThi hoặc None."""
     txt = _khong_dau(noi_dung).upper()
     so = re.sub(r'\D', ' ', txt)
     ung_vien = {int(x) for x in re.findall(r'DT\s?(\d{5})', txt)} | {int(x) for x in re.findall(r'DT\s?(\d{6})', txt)}
@@ -417,6 +611,7 @@ def tim_dang_ky(noi_dung):
     cac_so = {x for x in so.split() if len(x) >= 8}
     if cac_so:
         ds = list(DK.objects.select_related('dot').filter(ma_sv__in=cac_so, trang_thai=TT.DA_DANG_KY))
+        ds = _loc_theo_ma(ds, _ma_ms(txt), so_tien)
         if len(ds) == 1:
             return ds[0]
     return None
@@ -433,12 +628,13 @@ def phan_loai(gd):
     """gd: {ma_giao_dich, so_tien, noi_dung, thoi_gian}. Trả (ket_qua, dang_ky)."""
     if GiaoDichLePhi.objects.filter(ma_giao_dich=gd['ma_giao_dich']).exists():
         return 'TRUNG', None
-    dk = tim_dang_ky(gd['noi_dung'])
+    dk = tim_dang_ky(gd['noi_dung'], gd['so_tien'])
     if dk is None:
         return 'KHONG_KHOP', None
     if dk.trang_thai != TT.DA_DANG_KY:
         return 'DA_NOP', dk
-    if dk.dot.le_phi and gd['so_tien'] < dk.dot.le_phi:
+    tien = phai_nop(dk)
+    if tien and gd['so_tien'] < tien:
         return 'THIEU_TIEN', dk
     return 'KHOP', dk
 
@@ -574,17 +770,20 @@ def xem_truoc_sao_ke(f):
     gds, mo_ta = doc_sao_ke(f)
     dem = {'KHOP': 0, 'THIEU_TIEN': 0, 'DA_NOP': 0, 'TRUNG': 0, 'KHONG_KHOP': 0}
     items, giu, da_thay = [], [], set()
+    cho_nop = set(DK.objects.filter(trang_thai=TT.DA_DANG_KY).values_list('ma_sv', flat=True))
     for gd in gds:
         kq, dk = ('TRUNG', None) if gd['ma_giao_dich'] in da_thay else phan_loai(gd)
         da_thay.add(gd['ma_giao_dich'])
         dem[kq] += 1
-        lien_quan = dk is not None or re.search(r'DT\s?\d{5}', _khong_dau(gd['noi_dung']).upper())
+        txt = _khong_dau(gd['noi_dung']).upper()
+        lien_quan = (dk is not None or re.search(r'DT\s?\d{5}', txt)
+                     or bool(cho_nop & set(re.sub(r'\D', ' ', txt).split())))   # có MSSV đang chờ -> cán bộ xem
         if kq in ('KHOP', 'THIEU_TIEN', 'DA_NOP') or (kq == 'KHONG_KHOP' and lien_quan):
             items.append({'ma_giao_dich': gd['ma_giao_dich'], 'so_tien_text': _tien(gd['so_tien']),
                           'noi_dung': gd['noi_dung'][:120], 'thoi_gian': gd['thoi_gian'], 'ket_qua': kq,
                           'ma_dang_ky': dk.ma_dang_ky if dk else '', 'ho_ten': dk.ho_ten if dk else '',
                           'ma_sv': dk.ma_sv if dk else '', 'dot': dk.dot.ten_dot if dk else '',
-                          'le_phi_text': _tien(dk.dot.le_phi) if dk else ''})
+                          'le_phi_text': _tien(phai_nop(dk)) if dk else '', 'ma_le_phi': ma_le_phi(dk) if dk else ''})
         if kq in ('KHOP', 'THIEU_TIEN', 'DA_NOP'):
             giu.append(gd)
     # Giao dịch không liên quan (học phí, thu khác vào tài khoản Nhà trường) chỉ đếm, không hiện và không lưu
@@ -623,7 +822,8 @@ def _xuat(wb):
 
 
 COT_DS = ['STT', 'Mã đăng ký', 'MSSV', 'Họ và tên', 'Ngày sinh', 'Lớp', 'Khóa', 'SĐT', 'Email', 'Ngày đăng ký',
-          'Trạng thái', 'Đã đối soát', 'Ghi chú của sinh viên', 'Ghi chú của cán bộ']
+          'Hình thức', 'Mã lệ phí', 'Phải nộp', 'Nội dung chuyển khoản', 'Trạng thái', 'Đã đối soát',
+          'Ghi chú của sinh viên', 'Ghi chú của cán bộ']
 
 
 def xuat_doi_soat(dot_id):
@@ -631,19 +831,26 @@ def xuat_doi_soat(dot_id):
     wb = Workbook()
     ws = wb.active
     ws.title = 'Danh sách đăng ký'
-    _bang(ws, COT_DS, (6, 12, 13, 26, 12, 14, 7, 13, 28, 17, 16, 12, 26, 24))
-    qs = DK.objects.filter(dot=dot, trang_thai__in=DK.CON_HIEU_LUC).order_by('trang_thai', 'lop', 'ma_sv')
+    _bang(ws, COT_DS, (6, 12, 13, 26, 12, 14, 7, 13, 28, 17, 18, 10, 11, 42, 16, 12, 26, 24))
+    qs = DK.objects.filter(dot=dot, trang_thai__in=DK.CON_HIEU_LUC).select_related('dot').order_by(
+        'trang_thai', 'lop', 'ma_sv')
+    mau = _mau()
     for i, dk in enumerate(qs, 1):
+        ht = 'Thi đủ' if dk.hinh_thuc == HF.TOAN_PHAN else f'Bảo lưu – thi {phan_du_thi(dk)}'
         ws.append([i, dk.ma_dang_ky, dk.ma_sv, dk.ho_ten, _ngay(dk.ngay_sinh), dk.lop, dk.khoa, dk.sdt, dk.email,
-                   _gio(dk.ngay_dang_ky), dk.get_trang_thai_display(), 'x' if dk.trang_thai == TT.DA_DOI_SOAT else '',
-                   dk.ghi_chu, dk.ly_do])
+                   _gio(dk.ngay_dang_ky), ht, ma_le_phi(dk), phai_nop(dk), noi_dung_ck(dk, mau),
+                   dk.get_trang_thai_display(), 'x' if dk.trang_thai == TT.DA_DOI_SOAT else '', dk.ghi_chu, dk.ly_do])
     for row in ws.iter_rows(min_row=2):
         for c in (row[2], row[7]):
             c.number_format = '@'
+        row[12].number_format = '#,##0'
     ws.freeze_panes = 'D2'
     hd = wb.create_sheet('Hướng dẫn')
     for line in (f'Đăng ký dự thi "{dot.ten_dot}" – xuất lúc {timezone.localtime():%H:%M %d/%m/%Y}',
-                 f'Lệ phí: {_tien(dot.le_phi) or "chưa nhập"}. Nội dung chuyển khoản có Mã đăng ký (DTxxxxx) và MSSV.',
+                 f'Lệ phí thi đủ ({MA_LE_PHI[(dot.loai, HF.TOAN_PHAN)]}): {_tien(dot.le_phi) or "chưa nhập"}; '
+                 f'bảo lưu một phần ({MA_LE_PHI[(dot.loai, HF.BAO_LUU)]}): '
+                 f'{_tien(dot.le_phi_bao_luu) or "không nhận"}. '
+                 f'Cú pháp nội dung chuyển khoản: {mau}.',
                  '1. Đối chiếu từng dòng với sao kê tài khoản của Nhà trường.',
                  '2. Sinh viên đã nộp đủ lệ phí: ghi x vào cột "Đã đối soát". Dòng đã có x là đã xác nhận từ trước.',
                  '3. Không sửa cột Mã đăng ký, MSSV. Có thể xóa bớt dòng.',
@@ -659,10 +866,13 @@ def xuat_du_thi(dot_id):
     wb = Workbook()
     ws = wb.active
     ws.title = 'Danh sách dự thi'
-    cot = ['STT', 'MSSV', 'Họ và tên', 'Ngày sinh', 'Lớp', 'Khóa', 'SĐT', 'Email', 'Mã đăng ký', 'Ghi chú']
-    _bang(ws, cot, (6, 13, 26, 12, 14, 7, 13, 28, 12, 26))
-    for i, dk in enumerate(DK.objects.filter(dot=dot, trang_thai=TT.DA_DOI_SOAT).order_by('lop', 'ma_sv'), 1):
+    cot = ['STT', 'MSSV', 'Họ và tên', 'Ngày sinh', 'Lớp', 'Khóa', 'SĐT', 'Email', 'Mã đăng ký', 'Hình thức',
+           'Phần dự thi', 'Đợt bảo lưu', 'Ghi chú']
+    _bang(ws, cot, (6, 13, 26, 12, 14, 7, 13, 28, 12, 14, 26, 28, 26))
+    qs = DK.objects.filter(dot=dot, trang_thai=TT.DA_DOI_SOAT).select_related('dot').order_by('lop', 'ma_sv')
+    for i, dk in enumerate(qs, 1):
         ws.append([i, dk.ma_sv, dk.ho_ten, _ngay(dk.ngay_sinh), dk.lop, dk.khoa, dk.sdt, dk.email, dk.ma_dang_ky,
+                   'Thi đủ' if dk.hinh_thuc == HF.TOAN_PHAN else 'Bảo lưu', phan_du_thi(dk), dk.dot_bao_luu,
                    dk.ghi_chu])
     for row in ws.iter_rows(min_row=2):
         for c in (row[1], row[6]):
@@ -741,9 +951,9 @@ def xuat_hoan_tien(trang_thai=TT.CHO_HOAN_TIEN):
     _bang(ws, cot, (6, 12, 13, 26, 14, 34, 14, 22, 17, 17, 14, 30, 16))
     qs = DK.objects.filter(trang_thai=trang_thai).select_related('dot').order_by('dot_id', 'ngay_yeu_cau_hoan', 'id')
     for i, dk in enumerate(qs, 1):
-        ws.append([i, dk.ma_dang_ky, dk.ma_sv, dk.ho_ten, dk.lop, dk.dot.ten_dot, dk.so_tien_da_nop or dk.dot.le_phi,
+        ws.append([i, dk.ma_dang_ky, dk.ma_sv, dk.ho_ten, dk.lop, dk.dot.ten_dot, dk.so_tien_da_nop or phai_nop(dk),
                    dk.ma_giao_dich, _gio(dk.ngay_doi_soat), _gio(dk.ngay_yeu_cau_hoan),
-                   dk.so_tien_hoan or dk.so_tien_da_nop or dk.dot.le_phi, dk.ly_do, dk.get_trang_thai_display()])
+                   dk.so_tien_hoan or dk.so_tien_da_nop or phai_nop(dk), dk.ly_do, dk.get_trang_thai_display()])
     for row in ws.iter_rows(min_row=2):
         row[2].number_format = '@'
         row[6].number_format = row[10].number_format = '#,##0'

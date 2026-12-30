@@ -82,6 +82,14 @@ def _qr(payload):
     return {'svg': svg, 'png': q.png_data_uri(scale=8, border=3)}
 
 
+def _hinh_thuc_gui(p):
+    """Câu 5–7 của form đăng ký: thi đủ / bảo lưu một phần (đợt, phần được bảo lưu)."""
+    ht = 'BAO_LUU' if p.get('hinh_thuc') == 'BAO_LUU' else 'TOAN_PHAN'
+    if ht == 'TOAN_PHAN':
+        return {'hinh_thuc': ht}
+    return {'hinh_thuc': ht, 'dot_bao_luu': p.get('dot_bao_luu', ''), 'phan_bao_luu': p.get('phan_bao_luu', '')}
+
+
 def _ho_so_gui(sv):
     return {'ho_ten': sv.get('ho_ten', ''), 'ngay_sinh': sv.get('ngay_sinh') or '', 'lop': sv.get('lop') or '',
             'khoa': sv.get('khoa_hoc') or '', 'email': sv.get('email_truong') or sv.get('email_ca_nhan') or '',
@@ -110,7 +118,8 @@ def sv_dkt(request):
         elif cdr.get(DAT[dot['cdr']]):
             messages.info(request, f'Bạn đã đạt (hoặc được miễn) {dot["mon"]}, không cần đăng ký thi.')
         else:
-            body = dict(_ho_so_gui(sv), sdt=request.POST.get('sdt', ''), ghi_chu=request.POST.get('ghi_chu', ''))
+            body = dict(_ho_so_gui(sv), sdt=request.POST.get('sdt', ''), ghi_chu=request.POST.get('ghi_chu', ''),
+                        **_hinh_thuc_gui(request.POST))
             _bao(request, _goi_sv('POST', f'sv/{ma}/dang-ky/{int(did)}/', json=body), ok=(201,))
         return redirect('students:dkt')
     if resp is None or resp.status_code != 200:
@@ -188,6 +197,7 @@ def dkt_cau_hinh(request, dot_id):
     p = request.POST
     data = {'mo_dang_ky': '1' if p.get('mo_dang_ky') else '0', 'han_dang_ky': p.get('han_dang_ky', ''),
             'han_hoan_tien': p.get('han_hoan_tien', ''), 'le_phi': p.get('le_phi', ''),
+            'le_phi_bao_luu': p.get('le_phi_bao_luu', ''), 'cac_dot_bao_luu': p.get('cac_dot_bao_luu', ''),
             'huong_dan_nop_tien': p.get('huong_dan_nop_tien', '')}
     _bao(request, call_api(request, 'PATCH', DKT + f'dot/{int(dot_id)}/cau-hinh/', data=data))
     return _ve(dot_id)
@@ -199,8 +209,17 @@ def dkt_tai_khoan(request):
     p = request.POST
     _bao(request, call_api(request, 'PATCH', DKT + 'tai-khoan/', data={
         'ngan_hang_bin': p.get('ngan_hang_bin', ''), 'so_tai_khoan': p.get('so_tai_khoan', ''),
-        'ten_tai_khoan': p.get('ten_tai_khoan', '')}))
+        'ten_tai_khoan': p.get('ten_tai_khoan', ''), 'mau_noi_dung': p.get('mau_noi_dung', '')}))
     return _ve(p.get('dot', ''))
+
+
+@admin_required
+@require_POST
+def dkt_hinh_thuc(request, dk_id):
+    """Sửa hình thức dự thi khi sinh viên chọn nhầm (chưa nộp lệ phí) – số tiền và mã QR đổi theo."""
+    p = request.POST
+    _bao(request, call_api(request, 'PATCH', DKT + f'dang-ky/{int(dk_id)}/hinh-thuc/', data=_hinh_thuc_gui(p)))
+    return _ve(p.get('_dot', ''), trang_thai=p.get('_trang_thai', ''), q=p.get('_q', ''))
 
 
 @admin_required
@@ -226,7 +245,7 @@ def dkt_them(request, dot_id):
         messages.warning(request, f'{sv.get("ho_ten", ma)} ({ma}) đã đạt hoặc được miễn môn của đợt này, không cần thi.')
         return _ve(dot_id, q=ma, trang_thai='ALL')
     data = dict(_ho_so_gui(sv), ma_sv=ma, ghi_chu=p.get('ghi_chu', ''),
-                sdt=p.get('sdt', '').strip() or sv.get('so_dien_thoai') or '')
+                sdt=p.get('sdt', '').strip() or sv.get('so_dien_thoai') or '', **_hinh_thuc_gui(p))
     _bao(request, call_api(request, 'POST', DKT + f'dot/{int(dot_id)}/them/', data=data), ok=(201,))
     return _ve(dot_id, q=ma, trang_thai='ALL')
 

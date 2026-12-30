@@ -111,6 +111,18 @@ def them(request, dot_id):
                     status=201)
 
 
+@api_view(['PATCH'])
+@permission_classes([CanBoTrungTam])
+def hinh_thuc(request, dk_id):
+    try:
+        x = dk.doi_hinh_thuc(dk_id, request.data, _ten(request))
+    except dk.DangKyThiError as exc:
+        return _loi(exc)
+    d = dk.dang_ky_dict(x)
+    return Response({'message': f'Đã sửa {x.ma_dang_ky}: {d["hinh_thuc_label"]} – phải nộp {d["so_tien_phai_nop_text"]} '
+                                f'({d["ma_le_phi"]}).', **d})
+
+
 @api_view(['POST'])
 @permission_classes([CanBoTrungTam])
 def doi_trang_thai(request):

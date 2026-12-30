@@ -12,17 +12,26 @@ DOT = {'id': 9, 'ma_dot': 'DEMO-TH-9', 'ten_dot': 'DEMO Đợt III – CĐR CNTT
        'cdr': 'th', 'thi_thu': False, 'ngay_bat_dau': '20/01/2027', 'ngay_ket_thuc': '21/01/2027', 'mo_dang_ky': True,
        'dang_mo': True, 'han_dang_ky': '2027-01-10T17:00', 'han_dang_ky_text': '17:00 10/01/2027', 'le_phi': 300000,
        'le_phi_text': '300.000 đồng', 'huong_dan_nop_tien': 'Quét mã QR để nộp.', 'han_hoan_tien': '',
-       'han_hoan_text': '17:00 10/01/2027'}
+       'han_hoan_text': '17:00 10/01/2027', 'le_phi_bao_luu': 150000, 'le_phi_bao_luu_text': '150.000 đồng',
+       'nhan_bao_luu': True, 'cac_dot_bao_luu_text': '', 'ma_toan_phan': 'MS02', 'ma_bao_luu': 'MS04',
+       'phan_bao_luu': [{'ma': 'TN', 'ten': 'Phần 1: Trắc nghiệm', 'thi': 'Phần 2: Thực hành'},
+                        {'ma': 'TH', 'ten': 'Phần 2: Thực hành', 'thi': 'Phần 1: Trắc nghiệm'}],
+       'cac_dot_bao_luu': ['Đợt I năm học 2025-2026', 'Đợt II năm học 2025-2026']}
 TK = {'ngan_hang_bin': '970418', 'ngan_hang': 'BIDV', 'so_tai_khoan': '1234567890', 'ten_tai_khoan': 'DEMO', 'du': True,
-      'nguoi_cap_nhat': '', 'cac_ngan_hang': [{'bin': '970418', 'ten': 'BIDV'}]}
+      'nguoi_cap_nhat': '', 'cac_ngan_hang': [{'bin': '970418', 'ten': 'BIDV'}], 'mau_noi_dung': '{MSSV}.{HOTEN}.{SDT}.{MA}',
+      'mau_vi_du': '2121060001.Nguyen Van A.0342453637.MS01', 'tu_mau': [{'ma': '{MSSV}', 'ten': 'MSSV'}]}
+ND = '2591050001.Sinh Vien Demo Mot.0900000000.MS02'
 QR = '00020101021238540010A00000072701240006970418011012345678900208QRIBFTTA53037045406300000' \
-     '5802VN62220818DT00012 259105000163040000'
+     f'5802VN62490845{ND}63040000'
 DK = {'id': 12, 'ma_dang_ky': 'DT00012', 'dot_id': 9, 'ma_sv': '2591050001', 'ho_ten': 'Sinh Viên Demo Một', 'lop': 'DCCTKT70',
       'khoa': 'K70', 'sdt': '0900000000', 'ngay_sinh_text': '02/03/2005', 'ghi_chu': '', 'trang_thai': 'DA_DANG_KY',
       'trang_thai_label': 'Chờ nộp lệ phí', 'ly_do': '', 'nguoi_tao': '', 'nguoi_doi_soat': '', 'ngay_doi_soat_text': '',
       'ngay_dang_ky_text': '08:00 28/12/2026', 'so_tien_da_nop': None, 'so_tien_da_nop_text': '', 'ma_giao_dich': '',
       'so_tien_hoan_text': '', 'ngay_yeu_cau_hoan_text': '', 'ngay_hoan_text': '', 'nguoi_hoan': '',
-      'noi_dung_ck': 'DT00012 2591050001', 'dot': DOT, 'huy_duoc': True, 'hoan_duoc': False, 'qr': QR}
+      'noi_dung_ck': ND, 'dot': DOT, 'huy_duoc': True, 'hoan_duoc': False, 'qr': QR, 'hinh_thuc': 'TOAN_PHAN',
+      'hinh_thuc_label': 'Thi đủ các phần', 'bao_luu': False, 'dot_bao_luu': '', 'phan_bao_luu': '', 'phan_bao_luu_label': '',
+      'phan_du_thi': 'Tất cả các phần', 'ma_le_phi': 'MS02', 'so_tien_phai_nop': 300000,
+      'so_tien_phai_nop_text': '300.000 đồng'}
 SV = [{'id': 5, 'ma_sv': '2591050001', 'ho_ten': 'Sinh Viên Demo Một', 'ngay_sinh': '2005-03-02', 'lop': 'DCCTKT70',
        'khoa_hoc': 'K70', 'so_dien_thoai': '0900000000', 'email_truong': ''}]
 
@@ -80,11 +89,42 @@ class DangKyThiSinhVienTests(TestCase):
         self.assertContains(r, 'href="data:image/png;base64,')
         self.assertContains(r, 'download="QR_DT00012.png"')
         self.assertContains(r, '1234567890')
-        self.assertContains(r, '<code>DT00012 2591050001</code>')
+        self.assertContains(r, f'<code class="text-break">{ND}</code>')
+        self.assertContains(r, 'mã lệ phí <b>MS02</b>')
         self.assertContains(r, '>Hủy đăng ký</button>')
         with mock.patch('gateway.dangkythi_views.requests.post', return_value=resp(200, {'message': 'Đã hủy'})) as p:
             self.client.post('/dang-ky-thi-cdr/12/huy/')
         self.assertIn('/dangkythi/sv/2591050001/huy/12/', p.call_args.args[0])
+
+    def test_form_co_hinh_thuc_bao_luu_va_gui_dung_cau_5_7(self):
+        with mock.patch('gateway.boiduong_views._cached_get_json', side_effect=self._cached()), \
+                mock.patch('gateway.dangkythi_views.requests.get', return_value=self._tq()):
+            r = self.client.get('/dang-ky-thi-cdr/')
+            self.assertContains(r, 'Bảo lưu một phần, thi phần còn lại')
+            self.assertContains(r, '<option>Đợt II năm học 2025-2026</option>', html=False)
+            self.assertContains(r, 'data-tien="150.000 đồng" data-ma="MS04"')
+            self.assertContains(r, 'Thi lại Phần 2: Thực hành')
+            with mock.patch('gateway.dangkythi_views.requests.post', return_value=resp(201, {'message': 'OK'})) as p:
+                self.client.post('/dang-ky-thi-cdr/', {'dot_id': '9', 'sdt': '0900000000', 'hinh_thuc': 'BAO_LUU',
+                                                       'dot_bao_luu': 'Đợt I năm học 2025-2026', 'phan_bao_luu': 'TN'})
+                j = p.call_args.kwargs['json']
+                self.assertEqual((j['hinh_thuc'], j['dot_bao_luu'], j['phan_bao_luu']),
+                                 ('BAO_LUU', 'Đợt I năm học 2025-2026', 'TN'))
+                self.client.post('/dang-ky-thi-cdr/', {'dot_id': '9', 'sdt': '0900000000', 'phan_bao_luu': 'TN'})
+                self.assertEqual(p.call_args.kwargs['json']['hinh_thuc'], 'TOAN_PHAN')
+                self.assertNotIn('phan_bao_luu', p.call_args.kwargs['json'])       # thi đủ: không gửi phần bảo lưu
+
+    def test_qr_bao_luu_hien_so_tien_dong(self):
+        bl = dict(DK, hinh_thuc='BAO_LUU', bao_luu=True, dot_bao_luu='Đợt I năm học 2025-2026', phan_bao_luu='TN',
+                  phan_bao_luu_label='Phần 1: Trắc nghiệm', phan_du_thi='Phần 2: Thực hành', ma_le_phi='MS04',
+                  so_tien_phai_nop=150000, so_tien_phai_nop_text='150.000 đồng',
+                  noi_dung_ck='2591050001.Sinh Vien Demo Mot.0900000000.MS04')
+        with mock.patch('gateway.boiduong_views._cached_get_json', side_effect=self._cached()), \
+                mock.patch('gateway.dangkythi_views.requests.get', return_value=self._tq([bl])):
+            r = self.client.get('/dang-ky-thi-cdr/')
+        self.assertContains(r, '<dd class="col-7 mb-1 fw-semibold">150.000 đồng</dd>', html=False)
+        self.assertContains(r, 'thi lại <b>Phần 2: Thực hành</b>')
+        self.assertContains(r, '0900000000.MS04</code>')
 
     def test_da_nop_hien_nut_hoan_le_phi(self):
         da_nop = dict(DK, trang_thai='DA_DOI_SOAT', trang_thai_label='Đã nộp lệ phí', qr='', huy_duoc=False, hoan_duoc=True,
@@ -143,6 +183,30 @@ class DangKyThiCanBoTests(TestCase):
                                                                 '_dot': '9', '_trang_thai': 'DA_DANG_KY'})
             d = api.call_args.kwargs['data']
             self.assertEqual((d['tat_ca'], d['dot_id'], d['trang_thai_loc']), ('1', '9', 'DA_DANG_KY'))
+
+    def test_sua_hinh_thuc_cau_hinh_bao_luu_va_cu_phap(self):
+        with mock.patch('gateway.dangkythi_views.call_api', side_effect=self.fake()) as api:
+            r = self.client.get('/admin/dang-ky-thi/')
+            self.assertContains(r, 'data-sua-ht="12"')
+            self.assertContains(r, 'Phải nộp <b>300.000 đồng</b> · MS02')
+            self.assertContains(r, 'name="le_phi_bao_luu"')
+            self.assertContains(r, 'name="mau_noi_dung"')
+            r = self.client.post('/admin/dang-ky-thi/dang-ky/12/hinh-thuc/', {'hinh_thuc': 'BAO_LUU', 'phan_bao_luu': 'TH',
+                                                                               'dot_bao_luu': 'Đợt I', '_dot': '9'})
+            self.assertEqual(api.call_args.args[1], 'PATCH')
+            self.assertTrue(api.call_args.args[2].endswith('dangkythi/dang-ky/12/hinh-thuc/'))
+            self.assertEqual(api.call_args.kwargs['data'], {'hinh_thuc': 'BAO_LUU', 'dot_bao_luu': 'Đợt I',
+                                                            'phan_bao_luu': 'TH'})
+            self.assertIn('dot=9', r['Location'])
+            self.client.post('/admin/dang-ky-thi/9/cau-hinh/', {'le_phi': '250000', 'le_phi_bao_luu': '150000',
+                                                               'cac_dot_bao_luu': 'Đợt I\nĐợt II'})
+            d = api.call_args.kwargs['data']
+            self.assertEqual((d['le_phi_bao_luu'], d['cac_dot_bao_luu']), ('150000', 'Đợt I\nĐợt II'))
+            self.client.post('/admin/dang-ky-thi/tai-khoan/', {'mau_noi_dung': '{MSSV} {HOTEN} {SDT} {MA}'})
+            self.assertEqual(api.call_args.kwargs['data']['mau_noi_dung'], '{MSSV} {HOTEN} {SDT} {MA}')
+            self.client.post('/admin/dang-ky-thi/9/them/', {'ma_sv': '2591050001', 'loai': 'CDR_TH', 'hinh_thuc': 'BAO_LUU',
+                                                           'phan_bao_luu': 'TN', 'dot_bao_luu': 'Đợt I'})
+            self.assertEqual(api.call_args.kwargs['data']['hinh_thuc'], 'BAO_LUU')
 
     def test_nhap_ho_chan_sinh_vien_da_dat(self):
         with mock.patch('gateway.dangkythi_views.call_api', side_effect=self.fake(them=True)) as api:
