@@ -131,6 +131,24 @@
     });
 })();
 
+/* Điện thoại: đang gõ chữ thì ẩn thanh điều hướng dưới (CSS: body.dang-go). */
+(function () {
+    var hep = window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null;
+    function laOGo(el) {
+        if (!el || !el.tagName) return false;
+        var t = el.tagName.toLowerCase();
+        if (t === 'textarea' || t === 'select' || el.isContentEditable) return true;
+        if (t !== 'input') return false;
+        return ['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'range', 'color', 'hidden', 'image'].indexOf((el.type || '').toLowerCase()) < 0;
+    }
+    document.addEventListener('focusin', function (e) {
+        if (hep && hep.matches && laOGo(e.target) && document.body.classList.contains('humg-student')) document.body.classList.add('dang-go');
+    });
+    document.addEventListener('focusout', function () {
+        setTimeout(function () { if (!laOGo(document.activeElement)) document.body.classList.remove('dang-go'); }, 100);
+    });
+})();
+
 /* Bảng cuộn ngang: khi bảng rộng hơn khung, cho phép dùng bàn phím (Tab rồi phím mũi tên) để cuộn. */
 (function () {
     function capNhat() {

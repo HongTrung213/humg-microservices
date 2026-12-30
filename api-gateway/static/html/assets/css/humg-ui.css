@@ -3985,9 +3985,9 @@ html[data-theme="dark"] .student-nav-dd-btn.active { color: #fff; }
     border: 1px solid var(--humg-border);
     border-radius: 10px;
     color: var(--humg-ink, #102b4e);
-    display: inline-flex;
     justify-content: center;
 }
+@media (min-width: 768px) { .student-theme-toggle { display: inline-flex; } }
 .student-theme-toggle:hover { background: var(--humg-sky); color: var(--humg-blue); }
 html[data-theme="dark"] .student-theme-toggle { color: #e6eef8; }
 
@@ -4059,4 +4059,39 @@ html[data-theme="dark"] .student-theme-toggle { color: #e6eef8; }
 }
 @media (max-width: 767.98px) {
     .student-brand strong { font-size: 12px; }
+}
+
+/* =====================================================================
+   KIỂM TRA TRÊN ĐIỆN THOẠI (12/2026)
+   ===================================================================== */
+/* iPhone tự phóng to khi chạm vào ô nhập chữ nhỏ hơn 16px (cả khi xoay ngang) */
+@media (max-width: 767.98px), (pointer: coarse) {
+    .humg-student input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    .humg-student select,
+    .humg-student textarea { font-size: 16px !important; }
+}
+/* Màn hình thấp (điện thoại xoay ngang, máy tính bảng): menu ☰ không vượt mép dưới */
+@media (min-width: 768px) and (max-width: 991.98px) {
+    .student-main-nav {
+        max-height: calc(100vh - 140px);
+        max-height: calc(100dvh - 140px);
+        overscroll-behavior: contain;
+    }
+}
+@media (max-width: 767.98px) {
+
+    /* Menu ☰ kết thúc phía trên thanh dưới, phần cuối (Đăng xuất, Sáng/tối) không bị che */
+    .student-main-nav {
+        max-height: calc(100vh - 160px - env(safe-area-inset-bottom));
+        max-height: calc(100dvh - 160px - env(safe-area-inset-bottom));
+        overscroll-behavior: contain;
+    }
+
+    /* Đang gõ (bàn phím bật): ẩn thanh dưới để không che ô nhập – nhất là trình duyệt trong Zalo, Facebook */
+    body.dang-go .student-mobile-actions { display: none !important; }
+}
+/* Tai thỏ khi xoay ngang (viewport-fit=cover): chừa lề trái/phải */
+body.humg-student {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
 }
