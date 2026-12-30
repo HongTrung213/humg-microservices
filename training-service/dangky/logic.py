@@ -83,7 +83,9 @@ def campaign_groups(campaign, with_students=False, only_active=False):
     if with_students:
         qs = qs.prefetch_related('registrations__student')
     groups = list(qs)
-    return groups, [group_dict(g, g.registered_n, with_students) for g in groups]
+    from .ngay_nghi import lesson_summary
+    tom_tat = lesson_summary(groups)      # V16: số buổi theo lịch / nghỉ / học thực tế
+    return groups, [{**group_dict(g, g.registered_n, with_students), **tom_tat.get(g.pk, {})} for g in groups]
 
 
 # ------------------------------------------------------------------ lịch tuần
@@ -160,14 +162,19 @@ def build_week(groups, requested_week=None, registered_map=None):
                 'time_label': s.time_label, 'learning_mode': g.learning_mode,
                 'start_period': sp, 'end_period': ep, 'start_date': _iso(s.start_date), 'end_date': _iso(s.end_date),
                 'registered': registered_map.get(g.id, getattr(g, 'registered_n', 0)), 'capacity': g.capacity})
+    co_cn = bool(by_day[8])
+    from .ngay_nghi import mark_week
+    nghi = mark_week(by_day, week_start)      # V16: buổi trùng ngày nghỉ bị ẩn, lịch gốc giữ nguyên
     days = []
     for d in range(2, 9):
-        if d == 8 and not by_day[8]:
+        if d == 8 and not co_cn:
             continue          # chỉ hiện cột Chủ nhật khi tuần có buổi học Chủ nhật
         dd = week_start + timedelta(days=d - 2)
+        hols, cancelled = nghi.get(d, ([], 0))
         days.append({'day_of_week': d, 'label': 'Chủ nhật' if d == 8 else f'Thứ {d}', 'date': dd.isoformat(),
-                     'events': _assign_lanes(by_day[d])})
+                     'events': _assign_lanes(by_day[d]), 'holidays': hols, 'cancelled': cancelled})
     return {'week_start': week_start.isoformat(), 'week_end': (week_start + timedelta(days=6)).isoformat(),
+            'week_cancelled': sum(day['cancelled'] for day in days),
             'prev_week': (week_start - timedelta(days=7)).isoformat(),
             'next_week': (week_start + timedelta(days=7)).isoformat(),
             'calendar_days': days, 'period_labels': list(range(1, 14)),

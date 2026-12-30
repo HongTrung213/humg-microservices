@@ -88,7 +88,7 @@ DEFAULT_NGANH = [
 
 
 class Command(BaseCommand):
-    help = 'Seed 10 Khoa + 53 Nganh cho HUMG.'
+    help = 'Seed 10 Khoa + 53 Nganh + danh muc Khoa hoc, Hoc ky cho HUMG.'
 
     def add_arguments(self, parser):
         parser.add_argument('--clear', action='store_true', help='Xoa het truoc khi seed.')
@@ -143,4 +143,20 @@ class Command(BaseCommand):
                 )
                 cn += 1
         self.stdout.write(self.style.SUCCESS(f'[NGANH] Tao moi: {cn}, Cap nhat: {un}, Tong: {len(DEFAULT_NGANH)}'))
+        # Seed Khóa học (K = năm nhập học - 1955) và Học kỳ – chỉ thêm mục còn thiếu, không sửa mục cán bộ đã khai báo.
+        from datetime import date
+        from students.models import HocKy, KhoaHoc
+        nam_nay = date.today().year
+        ckh = 0
+        for nam in range(nam_nay - 9, nam_nay + 1):
+            _, created = KhoaHoc.objects.get_or_create(
+                nam_nhap_hoc=nam, defaults={'ma': f'K{nam - 1955}', 'nam_tot_nghiep_du_kien': nam + 4,
+                                            'is_active': nam >= nam_nay - 6})
+            ckh += created
+        chk = 0
+        for y in range(nam_nay - 2, nam_nay + 1):
+            for loai in ('HK1', 'HK2', 'HE'):
+                _, created = HocKy.objects.get_or_create(nam_hoc=f'{y}-{y + 1}', loai=loai)
+                chk += created
+        self.stdout.write(self.style.SUCCESS(f'[KHOA HOC] Tao moi: {ckh} · [HOC KY] Tao moi: {chk} (ngay bat dau/ket thuc de can bo dien)'))
         self.stdout.write(self.style.SUCCESS(f'\n== HOAN TAT == Khoa: {Khoa.objects.count()}, Nganh: {NganhDaoTao.objects.count()}'))

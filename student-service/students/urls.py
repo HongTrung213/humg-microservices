@@ -1,11 +1,13 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import KhoaViewSet, NganhDaoTaoViewSet, SinhVienViewSet
+from .views import HocKyViewSet, KhoaHocViewSet, KhoaViewSet, NganhDaoTaoViewSet, SinhVienViewSet
 from .views import (import_students, bulk_cdr_status, ensure_students, student_cdr_status, cdr_thong_ke,
                     cau_hinh_canh_bao, TieuChiCDRViewSet, GhiChuTuVanViewSet)
 from .xet_cdr import cdr_lam_moi, dot_xet_list, dot_xet_detail, dot_xet_ket_qua, dot_xet_chot, dot_xet_mo_khoa
 
 router = DefaultRouter()
+router.register(r'khoa-hoc', KhoaHocViewSet)
+router.register(r'hoc-ky', HocKyViewSet)
 router.register(r'khoa', KhoaViewSet)
 router.register(r'nganh', NganhDaoTaoViewSet)
 router.register(r'sinhvien', SinhVienViewSet)

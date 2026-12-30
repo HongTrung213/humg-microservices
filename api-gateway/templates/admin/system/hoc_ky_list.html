@@ -1,0 +1,64 @@
+{% extends "admin/base.html" %}
+{% block title %}Danh mục Học kỳ{% endblock %}
+{% block page_title %}<i class="fa-regular fa-calendar"></i>Danh mục Học kỳ{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item">Đào tạo</li><li class="breadcrumb-item active" aria-current="page">Học kỳ</li>{% endblock %}
+{% block page_actions %}<button type="button" class="btn btn-primary btn-sm" data-hk-them><i class="fa-solid fa-plus"></i> Thêm học kỳ</button>{% endblock %}
+
+{% block content %}
+<p class="text-muted">Đợt đăng ký lớp chọn học kỳ từ danh mục này. Điền ngày bắt đầu – kết thúc để phần mềm biết học kỳ hiện tại; chưa có ngày thì tạm tính theo tháng (tháng 8–12: học kỳ 1, tháng 1–5: học kỳ 2, tháng 6–7: học kỳ hè).</p>
+<div class="card"><div class="card-body p-0"><div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Học kỳ</th><th>Năm học</th><th>Bắt đầu</th><th>Kết thúc</th><th>Ghi chú</th><th class="text-end">Thao tác</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+        <tr>
+            <td><strong>{{ r.loai_label }}</strong>{% if r.hien_tai %} <span class="badge-status badge-success">Hiện tại</span>{% endif %}</td>
+            <td>{{ r.nam_hoc }}</td>
+            <td>{{ r.bd|date:"d/m/Y"|default:"—" }}</td>
+            <td>{{ r.kt|date:"d/m/Y"|default:"—" }}</td>
+            <td class="small text-muted">{{ r.ghi_chu|default:"" }}</td>
+            <td class="text-end text-nowrap">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-hk-sua data-id="{{ r.id }}" data-nam="{{ r.nam_hoc }}" data-loai="{{ r.loai }}" data-bd="{{ r.ngay_bat_dau|default:'' }}" data-kt="{{ r.ngay_ket_thuc|default:'' }}" data-gc="{{ r.ghi_chu }}" aria-label="Sửa {{ r.ten }}"><i class="feather-edit-2"></i></button>
+                <form method="post" class="d-inline" onsubmit="return confirm('Xoá {{ r.ten|escapejs }} khỏi danh mục? Các đợt đã tạo vẫn giữ tên học kỳ.')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ r.id }}">
+                    <button class="btn btn-outline-danger btn-sm" aria-label="Xoá {{ r.ten }}"><i class="feather-trash-2"></i></button></form>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6"><div class="empty-state"><i class="fa-regular fa-calendar"></i><strong>Chưa có học kỳ</strong>Bấm Thêm học kỳ, hoặc chạy lệnh seed_khoa_nganh_humg để tạo 3 năm học gần nhất.</div></td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div></div></div>
+
+<div class="modal fade" id="hkModal" tabindex="-1" aria-labelledby="hkTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" class="modal-content" id="hkForm">{% csrf_token %}<input type="hidden" name="id">
+        <div class="modal-header"><h5 class="modal-title" id="hkTitle">Thêm học kỳ</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body row g-2">
+            <div class="col-6"><label class="form-label" for="hkLoai">Học kỳ</label><select id="hkLoai" name="loai" class="form-select" required>{% for v, t in loai_choices %}<option value="{{ v }}">{{ t }}</option>{% endfor %}</select></div>
+            <div class="col-6"><label class="form-label" for="hkNam">Năm học</label><input id="hkNam" name="nam_hoc" class="form-control" required pattern="\d{4}\s*[-–]\s*\d{4}" placeholder="{{ goi_y_nam_hoc }}"></div>
+            <div class="col-6"><label class="form-label" for="hkBd">Ngày bắt đầu</label><input id="hkBd" name="ngay_bat_dau" type="date" class="form-control"></div>
+            <div class="col-6"><label class="form-label" for="hkKt">Ngày kết thúc</label><input id="hkKt" name="ngay_ket_thuc" type="date" class="form-control"></div>
+            <div class="col-12"><label class="form-label" for="hkGc">Ghi chú</label><input id="hkGc" name="ghi_chu" class="form-control" maxlength="255"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-primary">Lưu</button></div>
+    </form></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var f = document.getElementById('hkForm'), m = window.bootstrap ? new bootstrap.Modal(document.getElementById('hkModal')) : null;
+    f.elements.ngay_bat_dau.addEventListener('change', function () { f.elements.ngay_ket_thuc.min = this.value; });
+    function mo(d) {
+        f.reset(); f.elements.id.value = d.id || ''; f.elements.nam_hoc.value = d.nam || '{{ goi_y_nam_hoc }}';
+        f.elements.loai.value = d.loai || 'HK1'; f.elements.ngay_bat_dau.value = d.bd || ''; f.elements.ngay_ket_thuc.value = d.kt || '';
+        f.elements.ghi_chu.value = d.gc || '';
+        document.getElementById('hkTitle').textContent = d.id ? 'Sửa học kỳ' : 'Thêm học kỳ';
+        m && m.show();
+    }
+    document.querySelector('[data-hk-them]').onclick = function () { mo({}); };
+    document.querySelectorAll('[data-hk-sua]').forEach(function (b) { b.onclick = function () { mo(b.dataset); }; });
+})();
+</script>
+{% endblock %}

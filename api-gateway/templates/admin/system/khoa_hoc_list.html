@@ -1,0 +1,72 @@
+{% extends "admin/base.html" %}
+{% block title %}Danh mục Khóa học{% endblock %}
+{% block page_title %}<i class="fa-solid fa-layer-group"></i>Danh mục Khóa học{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item">Đào tạo</li><li class="breadcrumb-item active" aria-current="page">Khóa học</li>{% endblock %}
+{% block page_actions %}<button type="button" class="btn btn-primary btn-sm" data-kh-them><i class="fa-solid fa-plus"></i> Thêm khóa</button>{% endblock %}
+
+{% block content %}
+<p class="text-muted">Quy ước HUMG: K68 nhập học năm 2023, mã số sinh viên mở đầu bằng <b>23</b>. Khi nhập danh sách sinh viên, phần mềm gán khóa theo danh mục này; báo cáo và bộ lọc theo khóa dùng cùng danh mục.</p>
+<div class="hu-mini-stats">
+    <div class="is-blue"><strong>{{ rows|length }}</strong><span>Khóa trong danh mục</span></div>
+    <div class="is-green"><strong>{{ dang_dao_tao }}</strong><span>Đang đào tạo</span></div>
+</div>
+<div class="card"><div class="card-body p-0"><div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Khóa</th><th class="text-center">Năm nhập học</th><th class="text-center">MSSV bắt đầu bằng</th><th class="text-center">Tốt nghiệp dự kiến</th><th class="text-end">Sinh viên</th><th>Trạng thái</th><th>Ghi chú</th><th class="text-end">Thao tác</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+        <tr>
+            <td><strong>{{ r.ma }}</strong></td>
+            <td class="text-center">{{ r.nam_nhap_hoc }}</td>
+            <td class="text-center"><code>{{ r.tien_to_mssv }}…</code></td>
+            <td class="text-center">{{ r.nam_tot_nghiep_du_kien|default:"—" }}</td>
+            <td class="text-end">{{ r.so_sinh_vien }}</td>
+            <td>{% if r.is_active %}<span class="badge-status badge-success">Đang đào tạo</span>{% else %}<span class="badge-status badge-secondary">Đã ra trường</span>{% endif %}</td>
+            <td class="small text-muted">{{ r.ghi_chu|default:"" }}</td>
+            <td class="text-end text-nowrap">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-kh-sua data-id="{{ r.id }}" data-ma="{{ r.ma }}" data-nam="{{ r.nam_nhap_hoc }}" data-tn="{{ r.nam_tot_nghiep_du_kien|default:'' }}" data-gc="{{ r.ghi_chu }}" data-active="{{ r.is_active|yesno:'1,0' }}" aria-label="Sửa {{ r.ma }}"><i class="feather-edit-2"></i></button>
+                <form method="post" class="d-inline" onsubmit="return confirm('Xoá khóa {{ r.ma }} khỏi danh mục?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ r.id }}">
+                    <button class="btn btn-outline-danger btn-sm" aria-label="Xoá {{ r.ma }}" {% if r.so_sinh_vien %}disabled title="Còn sinh viên thuộc khóa này"{% endif %}><i class="feather-trash-2"></i></button></form>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8"><div class="empty-state"><i class="fa-solid fa-layer-group"></i><strong>Chưa có khóa học</strong>Bấm Thêm khóa, hoặc chạy lệnh seed_khoa_nganh_humg để tạo 10 khóa gần nhất.</div></td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div></div></div>
+
+<div class="modal fade" id="khModal" tabindex="-1" aria-labelledby="khTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" class="modal-content" id="khForm">{% csrf_token %}<input type="hidden" name="id">
+        <div class="modal-header"><h5 class="modal-title" id="khTitle">Thêm khóa học</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body row g-2">
+            <div class="col-6"><label class="form-label" for="khMa">Mã khóa</label><input id="khMa" name="ma" class="form-control" required pattern="[Kk][0-9]{2,3}" placeholder="{{ goi_y_ma }}"></div>
+            <div class="col-6"><label class="form-label" for="khNam">Năm nhập học</label><input id="khNam" name="nam_nhap_hoc" type="number" min="1956" max="2100" class="form-control" required placeholder="{{ goi_y_nam }}"></div>
+            <div class="col-6"><label class="form-label" for="khTn">Tốt nghiệp dự kiến</label><input id="khTn" name="nam_tot_nghiep_du_kien" type="number" min="1960" max="2110" class="form-control"></div>
+            <div class="col-6 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_active" id="khActive" checked><label class="form-check-label" for="khActive">Đang đào tạo</label></div></div>
+            <div class="col-12"><label class="form-label" for="khGc">Ghi chú</label><input id="khGc" name="ghi_chu" class="form-control" maxlength="255"></div>
+            <p class="small text-muted mb-0">Gõ mã khóa thì năm nhập học tự điền theo quy ước (K68 → 2023) và ngược lại.</p>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-primary">Lưu</button></div>
+    </form></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var f = document.getElementById('khForm'), m = window.bootstrap ? new bootstrap.Modal(document.getElementById('khModal')) : null;
+    var ma = f.elements.ma, nam = f.elements.nam_nhap_hoc, tn = f.elements.nam_tot_nghiep_du_kien;
+    ma.addEventListener('input', function () { var k = /^[Kk](\d{2,3})$/.exec(ma.value.trim()); if (k) { nam.value = 1955 + +k[1]; if (!tn.value) tn.value = 1959 + +k[1]; } });
+    nam.addEventListener('input', function () { if (+nam.value > 1955) { ma.value = 'K' + (nam.value - 1955); if (!tn.value) tn.value = +nam.value + 4; } });
+    function mo(d) {
+        f.reset(); f.elements.id.value = d.id || ''; ma.value = d.ma || ''; nam.value = d.nam || ''; tn.value = d.tn || '';
+        f.elements.ghi_chu.value = d.gc || ''; f.elements.is_active.checked = d.active !== '0';
+        document.getElementById('khTitle').textContent = d.id ? 'Sửa khóa ' + d.ma : 'Thêm khóa học';
+        m && m.show();
+    }
+    document.querySelector('[data-kh-them]').onclick = function () { mo({}); };
+    document.querySelectorAll('[data-kh-sua]').forEach(function (b) { b.onclick = function () { mo(b.dataset); }; });
+})();
+</script>
+{% endblock %}

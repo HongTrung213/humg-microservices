@@ -347,7 +347,7 @@ def call_api(request, method, url, data=None, files=None, params=None):
         if m == 'GET':
             return requests.get(url, headers=headers, params=params, timeout=90)
         if m == 'DELETE':
-            return requests.delete(url, headers=headers, timeout=10)
+            return requests.delete(url, headers=headers, params=params, timeout=10)
         if m not in ('POST', 'PUT', 'PATCH'):
             return None
         fn = getattr(requests, m.lower())
@@ -1520,45 +1520,29 @@ def import_class_list(request):
 # ----- QUẢN LÝ BÀI VIẾT (CMS) -----
 @login_required
 def danh_sach_lop(request):
-    """Danh sach lop boi duong."""
-    lops = []
-    da_dang_ky_ids = []
-
-    # Thu import model tu cac app khac nhau
-    LopHoc = None
-    for mod_path in ('proxy.models', 'users.models', 'gateway.models'):
-        try:
-            mod = __import__(mod_path, fromlist=['LopHoc'])
-            LopHoc = getattr(mod, 'LopHoc', None)
-            if LopHoc:
-                break
-        except Exception:
-            continue
-
-    if LopHoc is not None:
-        try:
-            lops = list(LopHoc.objects.all().order_by('-id'))
-        except Exception:
-            lops = []
-
-    # Lay danh sach lop user da dang ky (neu co model DangKy)
-    if request.user.is_authenticated:
-        for cls_name in ('DangKyLop', 'DangKy', 'Registration'):
-            try:
-                mod = __import__('proxy.models', fromlist=[cls_name])
-                DangKy = getattr(mod, cls_name, None)
-                if DangKy is None:
-                    continue
-                qs = DangKy.objects.filter(user=request.user)
-                da_dang_ky_ids = list(qs.values_list('lop_id', flat=True))
-                break
-            except Exception:
-                continue
-
+    """Các lớp đang mở (Cổng sinh viên): lớp bồi dưỡng CĐR đang nhận đăng ký và nhóm học của các đợt đang mở / chờ mở.
+    Lấy từ training-service (app dangky) – chỉ thông tin công khai: mã nhóm, lịch, phòng, số chỗ còn, ngày nghỉ."""
+    import requests as _rq
+    from .dangky_views import DK, _json, _ngay, _thoi_diem
+    ma = (request.user.username or '').strip()
+    try:
+        resp = _rq.get(DK + f'sv/{_rq.utils.quote(ma, safe="")}/lop-dang-mo/', headers=_svc_headers(), timeout=15)
+    except _rq.RequestException:
+        resp = None
+    d = _json(resp, {}) if resp is not None and resp.status_code == 200 else None
+    if d is None:
+        messages.error(request, 'Hệ thống đăng ký lớp đang bận, vui lòng thử lại sau ít phút.')
+        d = {}
+    for dot in d.get('dots', []):
+        for g in dot.get('groups', []):
+            g['bat_dau'], g['ket_thuc'] = _ngay(g.get('study_start')), _ngay(g.get('study_end'))
+        dot['mo_luc'] = _thoi_diem(dot.get('campaign', {}).get('start_at'))
+        dot['han'] = _thoi_diem(dot.get('campaign', {}).get('end_at'))
+    for h in d.get('ngay_nghi', []):
+        h['tu'], h['den'] = _ngay(h.get('start_date')), _ngay(h.get('end_date'))
     return render(request, 'students/danh_sach_lop.html', {
-        'lops': lops,
-        'da_dang_ky_ids': da_dang_ky_ids,
-    })
+        'boi_duong': d.get('boi_duong', []), 'dots': d.get('dots', []), 'ngay_nghi': d.get('ngay_nghi', []),
+        'la_sinh_vien': vai_tro(request.user) == 'student'})
 
 
 # Bài viết, văn bản quy chế (quản trị + cổng thông tin): xem gateway/cms_views.py

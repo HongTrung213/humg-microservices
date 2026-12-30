@@ -19,6 +19,49 @@ class NganhDaoTao(models.Model):
     def __str__(self):
         return self.ten_nganh
 
+class KhoaHoc(models.Model):
+    """Danh mục khóa học (khóa tuyển sinh): K68 = nhập học 2023. MSSV HUMG mở đầu bằng 2 số cuối năm nhập học.
+    Dùng để gán khóa khi nhập sinh viên, lọc báo cáo theo khóa và chọn đối tượng đăng ký thi / học."""
+    ma = models.CharField('Mã khóa', max_length=10, unique=True)                   # K68
+    nam_nhap_hoc = models.PositiveSmallIntegerField('Năm nhập học', unique=True)   # 2023
+    nam_tot_nghiep_du_kien = models.PositiveSmallIntegerField('Năm tốt nghiệp dự kiến', null=True, blank=True)
+    ghi_chu = models.CharField('Ghi chú', max_length=255, blank=True, default='')
+    is_active = models.BooleanField('Đang đào tạo', default=True)
+
+    class Meta:
+        ordering = ['-nam_nhap_hoc']
+        verbose_name = 'Khóa học'
+
+    def __str__(self):
+        return self.ma
+
+    @property
+    def tien_to_mssv(self):
+        return f'{self.nam_nhap_hoc % 100:02d}'
+
+
+class HocKy(models.Model):
+    """Danh mục học kỳ theo năm học. Đợt đăng ký lớp, đợt xét CĐR... chọn học kỳ từ danh mục này."""
+    LOAI_CHOICES = [('HK1', 'Học kỳ 1'), ('HK2', 'Học kỳ 2'), ('HE', 'Học kỳ hè')]
+    nam_hoc = models.CharField('Năm học', max_length=9)                  # 2026-2027
+    loai = models.CharField('Học kỳ', max_length=3, choices=LOAI_CHOICES)
+    ngay_bat_dau = models.DateField('Ngày bắt đầu', null=True, blank=True)
+    ngay_ket_thuc = models.DateField('Ngày kết thúc', null=True, blank=True)
+    ghi_chu = models.CharField('Ghi chú', max_length=255, blank=True, default='')
+
+    class Meta:
+        ordering = ['-nam_hoc', 'loai']
+        verbose_name = 'Học kỳ'
+        constraints = [models.UniqueConstraint(fields=['nam_hoc', 'loai'], name='hoc_ky_unique')]
+
+    def __str__(self):
+        return self.ten
+
+    @property
+    def ten(self):
+        return f'{self.get_loai_display()} năm học {self.nam_hoc}'
+
+
 CHUONG_TRINH_CHOICES = [
     ('DAI_TRA', 'Đại trà'),
     ('CLC', 'Chất lượng cao'),

@@ -9,6 +9,7 @@ Luật giữ nguyên V15:
 """
 import hashlib
 import json
+import re
 
 from django import forms
 from django.core.serializers.json import DjangoJSONEncoder
@@ -17,6 +18,20 @@ from django.db import transaction
 from .excel_import import _group_code
 from .models import Campaign, ClassSchedule
 from .modes import LearningMode
+
+
+CLOCK_RANGE = re.compile(r'\s*(\d{1,2})\s*[hg:.]\s*(\d{2})?\s*[-–—]\s*(\d{1,2})\s*[hg:.]\s*(\d{2})?\s*', re.I)
+
+
+def clock_range(label):
+    """Đọc "17h30 – 20h30" thành (phút bắt đầu, phút kết thúc). Cách ghi khác của TKB cũ trả None (giữ nguyên chữ)."""
+    match = CLOCK_RANGE.fullmatch(label or '')
+    if not match:
+        return None
+    h1, m1, h2, m2 = (int(v or 0) for v in match.groups())
+    if h1 > 23 or h2 > 23 or m1 > 59 or m2 > 59:
+        return None
+    return h1 * 60 + m1, h2 * 60 + m2
 
 
 class EditorError(Exception):
@@ -53,6 +68,13 @@ class ClassScheduleForm(forms.Form):
     room = forms.CharField(label='Phòng', required=False, max_length=100)
     start_date = forms.DateField(label='Ngày bắt đầu', input_formats=['%Y-%m-%d', '%d/%m/%Y'])
     end_date = forms.DateField(label='Ngày kết thúc', input_formats=['%Y-%m-%d', '%d/%m/%Y'])
+
+    def clean_time_label(self):
+        label = ' '.join(self.cleaned_data['time_label'].split())
+        hours = clock_range(label)
+        if hours and hours[1] <= hours[0]:
+            raise forms.ValidationError('Giờ kết thúc phải sau giờ bắt đầu.')
+        return label
 
     def clean(self):
         cleaned = super().clean()

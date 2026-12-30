@@ -203,14 +203,22 @@ class ApiTests(TestCase):
         self.c.credentials(HTTP_AUTHORIZATION=bearer('service'))
         self.assertEqual(self.c.post(f'/api/dangky/sv/2521050331/dot/{did}/chon-nhom/', {'group_id': g['01']['id']},
                                      format='json').status_code, 400)
-        r = self.as_('staff').get(f"/api/dangky/dot/{did}/nhom/{g['02']['id']}/xuat/")
+        r = self.as_('staff').get(f"/api/dangky/dot/{did}/nhom/{g['02']['id']}/xuat/?mau=cu")
         ws = load_workbook(io.BytesIO(r.content)).active
         self.assertEqual(ws['H5'].value, 'Nhóm: 02')
         self.assertEqual(ws.cell(8, 3).value, 'Họ và tên SV')
         ten = {(ws.cell(i, 3).value, ws.cell(i, 4).value) for i in (9, 10, 11)}
         self.assertIn(('Nguyễn Quốc', 'Anh'), ten)
-        r = self.as_('staff').get(f'/api/dangky/dot/{did}/xuat/')
+        r = self.as_('staff').get(f'/api/dangky/dot/{did}/xuat/?mau=cu')
         self.assertEqual(load_workbook(io.BytesIO(r.content)).sheetnames, ['Nhóm 01', 'Nhóm 02'])
+        # V17: mặc định là mẫu điểm danh – Tổng hợp, Chưa đăng ký, mỗi nhóm một sheet 15 buổi
+        r = self.as_('staff').get(f'/api/dangky/dot/{did}/xuat/')
+        wb = load_workbook(io.BytesIO(r.content))
+        self.assertEqual(wb.sheetnames[:2], ['Tổng hợp', 'Chưa đăng ký'])
+        ws = wb['Nhóm 02']
+        self.assertEqual(ws['F1'].value, 'DANH SÁCH SINH VIÊN LỚP TATC NHÓM 02')
+        self.assertEqual([ws.cell(6, c).value for c in (1, 2, 3, 5, 6, 20, 21, 22)],
+                         ['STT', 'Mã SV', 'Họ và tên SV', 'SĐT', 1, 15, 'Tổng số', 'GHI CHÚ'])
 
     def test_sua_lich_si_so_sinh_vien_va_xoa_dot(self):
         did = self.tao_dot()

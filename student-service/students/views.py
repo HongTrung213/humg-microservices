@@ -6,9 +6,10 @@ from . import cdr_engine
 from rest_framework.response import Response
 import pandas as pd
 
-from .models import (Khoa, NganhDaoTao, SinhVien, TieuChiCDR, CauHinhCanhBao, GhiChuTuVan,
+from .models import (HocKy, Khoa, KhoaHoc, NganhDaoTao, SinhVien, TieuChiCDR, CauHinhCanhBao, GhiChuTuVan,
                      CHUONG_TRINH_CHOICES)
-from .serializers import KhoaSerializer, NganhDaoTaoSerializer, SinhVienSerializer
+from .serializers import (HocKySerializer, KhoaHocSerializer, KhoaSerializer, NganhDaoTaoSerializer,
+                          SinhVienSerializer)
 from .utils.import_utils import (
     read_excel_with_smart_header,
     ensure_student,
@@ -21,6 +22,64 @@ from .utils.import_utils import (
 class KhoaViewSet(viewsets.ModelViewSet):
     queryset = Khoa.objects.all()
     serializer_class = KhoaSerializer
+
+
+class KhoaHocViewSet(viewsets.ModelViewSet):
+    """Danh mục khóa học. ?dang_dao_tao=1: chỉ các khóa đang đào tạo. Mỗi khóa kèm số sinh viên đang có."""
+    queryset = KhoaHoc.objects.all()
+    serializer_class = KhoaHocSerializer
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if self.request.query_params.get('dang_dao_tao') in ('1', 'true'):
+            qs = qs.filter(is_active=True)
+        return qs
+
+    def list(self, request, *args, **kwargs):
+        from django.db.models import Count
+        data = self.get_serializer(self.get_queryset(), many=True).data
+        dem = dict(SinhVien.objects.values_list('khoa_hoc').annotate(n=Count('id')))
+        for d in data:
+            d['so_sinh_vien'] = dem.get(d['ma'], 0)
+        return Response(data)
+
+    def destroy(self, request, *args, **kwargs):
+        obj = self.get_object()
+        n = SinhVien.objects.filter(khoa_hoc=obj.ma).count()
+        if n:
+            return Response({'detail': f'Còn {n} sinh viên thuộc {obj.ma}. Hãy chuyển sang "Đã ra trường" thay vì xoá.'},
+                            status=400)
+        return super().destroy(request, *args, **kwargs)
+
+
+class HocKyViewSet(viewsets.ModelViewSet):
+    """Danh mục học kỳ. ?hien_tai=1: học kỳ hiện tại (theo ngày bắt đầu – kết thúc, thiếu ngày thì theo tháng)."""
+    queryset = HocKy.objects.all()
+    serializer_class = HocKySerializer
+    THU_TU = {'HK1': 0, 'HK2': 1, 'HE': 2}
+
+    def list(self, request, *args, **kwargs):
+        rows = sorted(self.get_queryset(), key=lambda h: (h.nam_hoc, self.THU_TU.get(h.loai, 9)), reverse=True)
+        hien_tai = hoc_ky_hien_tai(rows)
+        data = self.get_serializer(rows, many=True).data
+        for d in data:
+            d['hien_tai'] = bool(hien_tai and d['id'] == hien_tai.id)
+        if request.query_params.get('hien_tai') in ('1', 'true'):
+            data = [d for d in data if d['hien_tai']]
+        return Response(data)
+
+
+def hoc_ky_hien_tai(rows, today=None):
+    from django.utils import timezone
+    today = today or timezone.localdate()
+    for h in rows:
+        if h.ngay_bat_dau and h.ngay_ket_thuc and h.ngay_bat_dau <= today <= h.ngay_ket_thuc:
+            return h
+    # Thiếu ngày: tháng 8–12 là HK1 của năm học bắt đầu năm nay; 1–5 là HK2; 6–7 là học kỳ hè.
+    y, m = today.year, today.month
+    nam, loai = (f'{y}-{y + 1}', 'HK1') if m >= 8 else (f'{y - 1}-{y}', 'HK2' if m <= 5 else 'HE')
+    return next((h for h in rows if h.nam_hoc == nam and h.loai == loai and not (h.ngay_bat_dau and h.ngay_ket_thuc)),
+                None)
 
 
 class NganhDaoTaoViewSet(viewsets.ModelViewSet):

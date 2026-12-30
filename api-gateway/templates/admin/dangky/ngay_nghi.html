@@ -1,0 +1,101 @@
+{% extends "admin/base.html" %}
+{% block title %}Ngày nghỉ{% endblock %}
+{% block page_title %}<i class="fa-regular fa-calendar-xmark"></i>Ngày nghỉ của Trung tâm{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item">Đào tạo</li><li class="breadcrumb-item"><a href="{% url 'dk_dot_list' %}">Đăng ký lớp theo đợt</a></li><li class="breadcrumb-item active" aria-current="page">Ngày nghỉ</li>{% endblock %}
+{% block page_actions %}
+<button type="button" class="btn btn-primary btn-sm" id="themNghi"><i class="fa-solid fa-plus"></i> Thêm ngày nghỉ</button>
+{% endblock %}
+
+{% block content %}
+<div class="alert alert-info"><i class="fa-solid fa-circle-info"></i>
+    <span>Áp dụng chung cho mọi đợt và mọi nhóm. Buổi học trùng ngày nghỉ được <b>ẩn khỏi lịch tuần</b> của sinh viên và cán bộ, không tính vào số buổi học thực tế. <b>Lịch gốc của nhóm giữ nguyên</b>, xoá ngày nghỉ thì buổi học hiện lại.</span></div>
+
+<div class="card"><div class="card-body p-0"><div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Ngày nghỉ</th><th>Thời gian</th><th class="text-center">Số ngày</th><th>Buổi học được nghỉ</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr></thead>
+        <tbody>
+        {% for h in items %}
+        <tr class="{% if h.state == 'past' %}text-muted{% endif %}">
+            <td><strong>{{ h.name }}</strong>{% if h.note %}<div class="small text-muted">{{ h.note }}</div>{% endif %}</td>
+            <td class="text-nowrap">{{ h.start|date:"d/m/Y" }}{% if h.days > 1 %} – {{ h.end|date:"d/m/Y" }}{% endif %}</td>
+            <td class="text-center">{{ h.days }}</td>
+            <td>{% if h.lesson_count %}<b>{{ h.lesson_count }}</b> buổi · {{ h.group_count }} nhóm{% else %}<span class="text-muted">Không trùng buổi học</span>{% endif %}</td>
+            <td><span class="badge-status badge-{% if h.state == 'now' %}warning{% elif h.state == 'next' %}info{% else %}secondary{% endif %}">{{ h.state_label }}</span></td>
+            <td class="text-end text-nowrap">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-sua data-id="{{ h.id }}" data-name="{{ h.name }}" data-note="{{ h.note }}"
+                        data-start="{{ h.start_date }}" data-end="{{ h.end_date }}" data-version="{{ h.version }}" aria-label="Sửa {{ h.name }}"><i class="feather-edit-2"></i> Sửa</button>
+                <form method="post" class="d-inline" data-ten="{{ h.name }}" onsubmit="return confirm('Xóa “' + this.dataset.ten + '”? Các buổi học trong thời gian này sẽ hiển thị lại trên lịch.')">{% csrf_token %}
+                    <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ h.id }}"><input type="hidden" name="version" value="{{ h.version }}">
+                    <button class="btn btn-outline-danger btn-sm" aria-label="Xóa {{ h.name }}"><i class="feather-trash-2"></i></button></form>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6"><div class="empty-state"><i class="fa-regular fa-calendar"></i><strong>Chưa có ngày nghỉ</strong>Thêm từng ngày lễ hoặc cả kỳ nghỉ dài như Tết.</div></td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div></div></div>
+
+<div class="modal fade" id="nghiModal" tabindex="-1" aria-labelledby="nghiTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" class="modal-content" id="nghiForm" autocomplete="off">{% csrf_token %}
+        <input type="hidden" name="id"><input type="hidden" name="version">
+        <div class="modal-header"><h5 class="modal-title" id="nghiTitle">Thêm ngày nghỉ</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body row g-2">
+            <div class="col-12"><label class="form-label" for="nTen">Tên ngày nghỉ <span class="text-danger" aria-hidden="true">*</span></label>
+                <input id="nTen" name="name" class="form-control" maxlength="100" required list="goiYTen" placeholder="VD: Tết Nguyên đán">
+                <datalist id="goiYTen">{% for t in goi_y_ten %}<option value="{{ t }}">{% endfor %}</datalist></div>
+            <div class="col-6"><label class="form-label" for="nTu">Từ ngày <span class="text-danger" aria-hidden="true">*</span></label><input id="nTu" name="start_date" type="date" class="form-control" required></div>
+            <div class="col-6"><label class="form-label" for="nDen">Đến hết ngày</label><input id="nDen" name="end_date" type="date" class="form-control"></div>
+            <div class="col-12"><label class="form-label" for="nSo">Số ngày nghỉ</label>
+                <div class="d-flex flex-wrap gap-1 align-items-center">
+                    <input id="nSo" type="number" min="1" max="{{ max_days }}" value="1" class="form-control form-control-sm" style="width:5.5rem">
+                    {% for n in day_choices %}<button type="button" class="btn btn-outline-secondary btn-sm" data-so-ngay="{{ n }}">{{ n }} ngày</button>{% endfor %}
+                </div>
+                <div class="form-text">Nghỉ một ngày thì để trống "Đến hết ngày". Tối đa {{ max_days }} ngày một lần nghỉ.</div></div>
+            <div class="col-12"><label class="form-label" for="nGc">Ghi chú</label><input id="nGc" name="note" class="form-control" maxlength="255" placeholder="VD: Theo thông báo của Nhà trường"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-primary">Lưu ngày nghỉ</button></div>
+    </form></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var el = document.getElementById('nghiModal'), f = document.getElementById('nghiForm');
+    var modal = window.bootstrap ? new bootstrap.Modal(el) : null;
+    var tu = f.elements.start_date, den = f.elements.end_date, so = document.getElementById('nSo');
+    function ngay(t) { return Date.parse(t + 'T00:00:00Z') / 864e5; }
+    function iso(n) { return new Date(n * 864e5).toISOString().slice(0, 10); }
+    function demNgay() {
+        den.min = tu.value;
+        if (!tu.value) return;
+        if (!den.value) so.value = 1;
+        else if (den.value >= tu.value) so.value = ngay(den.value) - ngay(tu.value) + 1;
+    }
+    function datSoNgay(n) {
+        n = Math.max(1, Math.min({{ max_days }}, parseInt(n, 10) || 1));
+        so.value = n;
+        if (tu.value) den.value = n === 1 ? '' : iso(ngay(tu.value) + n - 1);
+        demNgay();
+    }
+    tu.addEventListener('change', function () { datSoNgay(so.value); });
+    den.addEventListener('change', demNgay);
+    so.addEventListener('input', function () { datSoNgay(so.value); });
+    document.querySelectorAll('[data-so-ngay]').forEach(function (b) { b.onclick = function () { datSoNgay(b.getAttribute('data-so-ngay')); }; });
+    function mo(d) {
+        f.reset();
+        f.elements.id.value = d.id || ''; f.elements.version.value = d.version || '';
+        f.elements.name.value = d.name || ''; f.elements.note.value = d.note || '';
+        tu.value = d.start || ''; den.value = d.end && d.end !== d.start ? d.end : '';
+        document.getElementById('nghiTitle').textContent = d.id ? 'Sửa ngày nghỉ' : 'Thêm ngày nghỉ';
+        demNgay();
+        modal && modal.show();
+    }
+    document.getElementById('themNghi').onclick = function () { mo({}); };
+    document.querySelectorAll('[data-sua]').forEach(function (b) {
+        b.onclick = function () { mo({id: b.dataset.id, version: b.dataset.version, name: b.dataset.name, note: b.dataset.note, start: b.dataset.start, end: b.dataset.end}); };
+    });
+})();
+</script>
+{% endblock %}

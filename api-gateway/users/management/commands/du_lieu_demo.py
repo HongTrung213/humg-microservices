@@ -180,6 +180,8 @@ class Command(BaseCommand):
         self.cms()
         self.buoc('Đăng ký kiểm tra chuẩn đầu ra (thay form MS Forms): 2 đợt đang mở, lệ phí, sao kê mẫu')
         self.dang_ky_thi()
+        self.buoc('Ngày nghỉ chung, đề xuất bảo lưu của sinh viên, danh mục khóa học – học kỳ')
+        self.ngay_nghi_de_xuat()
         self.mf['da_nap'] = datetime.now().isoformat(timespec='seconds')
         self.luu_manifest()
         self.lam_moi()
@@ -874,6 +876,63 @@ class Command(BaseCommand):
         self.ok(f'{len(ds)} tài khoản demo')
 
     # ------------------------------------------------------------------ đăng ký kiểm tra CĐR (thay form MS Forms)
+    def ngay_nghi_de_xuat(self):
+        """V16–V18: hai ngày nghỉ (Tết Dương lịch, Tết Nguyên đán – ngày dự kiến của bản demo) rơi vào lịch nhóm TATC;
+        ba đề xuất bảo lưu trong đợt TATC: một chờ duyệt, một đã duyệt, một bị từ chối. Sinh viên Khải (tài khoản demo)
+        để trống để tự gửi đề xuất khi demo. Danh mục khóa học, học kỳ: chỉ thêm mục còn thiếu, không xoá khi --xoa."""
+        rnd = random.Random(2028)
+        co = {(h['name'], h['start_date'], h['end_date']): h['id'] for h in self.get(DANGKY + 'ngay-nghi/').get('items', [])}
+        n_nghi = 0
+        for ten, tu, den, gc in (('Tết Dương lịch', '2027-01-01', '2027-01-01', '(Dữ liệu demo)'),
+                                 ('Tết Nguyên đán (demo)', '2027-02-01', '2027-02-14',
+                                  '(Dữ liệu demo) Ngày dự kiến – thay bằng thông báo chính thức của Nhà trường.')):
+            if (ten, tu, den) in co:
+                continue
+            h = self.post(DANGKY + 'ngay-nghi/', json_body={'name': ten, 'start_date': tu, 'end_date': den, 'note': gc,
+                                                            'nguoi_tao': 'demo_canbo'})
+            self.ghi('ngay_nghi', h['id'])
+            n_nghi += 1
+        self.luu_manifest()
+        ok = [f'{n_nghi} ngày nghỉ mới']
+        did = (self.mf.get('dot_dang_ky') or [None])[-1]
+        if did:
+            d = self.get(DANGKY + f'dot/{did}/')
+            if not d.get('stats', {}).get('pending_requests') and not d.get('stats', {}).get('deferred_total'):
+                ds = [x for x in d.get('students', []) if x['student_code'] != '2591060021' and x.get('group_id')]
+                chon = rnd.sample(ds, min(3, len(ds)))
+                ly_do = ['Đi thực tập ngoài tỉnh đến hết tháng 3/2027, xin học đợt sau.',
+                         'Trùng lịch học phần chuyên ngành, xin bảo lưu sang đợt sau.',
+                         'Lịch làm thêm buổi sáng thay đổi, xin học đợt sau.']
+                rids = []
+                for st, ld in zip(chon, ly_do):
+                    self.post(DANGKY + f"sv/{st['student_code']}/dot/{did}/de-xuat/", json_body={'kind': 'DEFER', 'reason': ld})
+                for r in self.get(DANGKY + f'dot/{did}/de-xuat/', status='PENDING').get('items', []):
+                    rids.append(r['id'])
+                if len(rids) >= 3:
+                    self.post(DANGKY + f'dot/{did}/de-xuat/{rids[0]}/', json_body={
+                        'action': 'approve', 'decision_note': 'Đồng ý bảo lưu, đăng ký lại ở đợt sau.', 'nguoi_duyet': 'demo_canbo'})
+                    self.post(DANGKY + f'dot/{did}/de-xuat/{rids[1]}/', json_body={
+                        'action': 'reject', 'decision_note': 'Lịch học phần đã được Phòng Đào tạo điều chỉnh, không trùng nữa.',
+                        'nguoi_duyet': 'demo_canbo'})
+                ok.append(f'{len(rids)} đề xuất bảo lưu trong đợt TATC (1 duyệt, 1 từ chối, 1 chờ duyệt)')
+        # Danh mục khóa học (K = năm nhập học - 1955) và học kỳ: thêm nếu còn thiếu (đây là danh mục thật, không xoá).
+        kh = {k['nam_nhap_hoc'] for k in self.get(STUDENT_SERVICE + 'khoa-hoc/')}
+        them_kh = 0
+        for nam in range(2017, 2027):
+            if nam not in kh:
+                self.post(STUDENT_SERVICE + 'khoa-hoc/', json_body={'ma': f'K{nam - 1955}', 'nam_nhap_hoc': nam,
+                                                                    'nam_tot_nghiep_du_kien': nam + 4, 'is_active': nam >= 2020})
+                them_kh += 1
+        hk = {(h['nam_hoc'], h['loai']) for h in self.get(STUDENT_SERVICE + 'hoc-ky/')}
+        them_hk = 0
+        for nh in ('2025-2026', '2026-2027'):
+            for loai in ('HK1', 'HK2', 'HE'):
+                if (nh, loai) not in hk:
+                    self.post(STUDENT_SERVICE + 'hoc-ky/', json_body={'nam_hoc': nh, 'loai': loai})
+                    them_hk += 1
+        ok.append(f'danh mục: thêm {them_kh} khóa, {them_hk} học kỳ')
+        self.ok(' · '.join(ok))
+
     def dang_ky_thi(self):
         """Giống form "Đăng ký kiểm tra CĐR ngoại ngữ, CNTT" Trung tâm đang dùng: mỗi môn một đợt, lệ phí 250.000 đồng
         vào tài khoản Nhà trường, hạn 17h00. Đăng ký mẫu do cán bộ nhập hộ (không có số điện thoại). Một sinh viên
@@ -1048,6 +1107,7 @@ class Command(BaseCommand):
             except Loi as e:
                 self.stdout.write(self.style.WARNING(f'   Không xoá được tài khoản nhận lệ phí demo: {e}'))
         xoa_url('lop', TRAINING_SERVICE + 'lop/{}/')
+        xoa_url('ngay_nghi', DANGKY + 'ngay-nghi/{}/')
         xoa_url('dang_ky_bd', DANGKY + 'bd/dang-ky/{}/')       # đăng ký đang trong đợt phân lớp: xoá đợt đó trước
         for i in mf.get('dot_dang_ky', []):          # đợt đang mở phải đóng trước khi xoá
             try:

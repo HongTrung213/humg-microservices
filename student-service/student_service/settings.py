@@ -111,7 +111,7 @@ REST_FRAMEWORK = {
 # Khoá ký JWT DÙNG CHUNG cho cả 8 service (token do Gateway cấp phải được mọi service chấp nhận).
 # Mặc định giống nhau kể cả khi thiếu .env; production: đặt JWT_SIGNING_KEY giống nhau trong .env của 8 service.
 # Đường dẫn API được GET không cần token (dữ liệu công khai). Mọi API khác cần token hợp lệ.
-PUBLIC_READ_PATTERNS = [r'^/api/(khoa|nganh)/']
+PUBLIC_READ_PATTERNS = [r'^/api/(khoa|nganh|khoa-hoc|hoc-ky)/']
 
 SIMPLE_JWT = {
     'SIGNING_KEY': os.getenv('JWT_SIGNING_KEY', 'humg-microservices-jwt-shared-key-2026'),

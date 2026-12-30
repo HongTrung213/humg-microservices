@@ -22,6 +22,10 @@ urlpatterns = [
     path('dot/<int:campaign_id>/nhom/<int:group_id>/lich/', api.lich_them, name='dk_lich_them'),
     path('dot/<int:campaign_id>/nhom/<int:group_id>/lich/<int:schedule_id>/', api.lich_detail, name='dk_lich'),
     path('dot/<int:campaign_id>/ket-thuc-phan-lop/', bd.ket_thuc_phan_lop, name='dk_ket_thuc_phan_lop'),
+    path('dot/<int:campaign_id>/de-xuat/', api.de_xuat_list, name='dk_de_xuat_list'),
+    path('dot/<int:campaign_id>/de-xuat/<int:request_id>/', api.de_xuat_decide, name='dk_de_xuat_decide'),
+    path('ngay-nghi/', api.ngay_nghi_list, name='dk_ngay_nghi_list'),
+    path('ngay-nghi/<int:holiday_id>/', api.ngay_nghi_detail, name='dk_ngay_nghi'),
     # Lớp bồi dưỡng chuẩn đầu ra – cán bộ
     path('bd/cau-hinh/', bd.cau_hinh_list, name='bd_cau_hinh_list'),
     path('bd/cau-hinh/<str:loai>/', bd.cau_hinh_detail, name='bd_cau_hinh'),
@@ -41,4 +45,6 @@ urlpatterns = [
     path('sv/<str:ma_sv>/dot/', api.sv_dot_list, name='dk_sv_dot_list'),
     path('sv/<str:ma_sv>/dot/<int:campaign_id>/', api.sv_dot_detail, name='dk_sv_dot'),
     path('sv/<str:ma_sv>/dot/<int:campaign_id>/chon-nhom/', api.sv_chon_nhom, name='dk_sv_chon_nhom'),
+    path('sv/<str:ma_sv>/dot/<int:campaign_id>/de-xuat/', api.sv_de_xuat, name='dk_sv_de_xuat'),
+    path('sv/<str:ma_sv>/lop-dang-mo/', api.sv_lop_dang_mo, name='dk_sv_lop_dang_mo'),
 ]

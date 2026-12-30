@@ -46,6 +46,7 @@ urlpatterns = [
     path('dang-ky-lop-tdnn/<int:did>/', dangky_views.sv_dk_dot, name='dk_dot'),
     path('dang-ky-lop-tdnn/<int:did>/chon-nhom/', dangky_views.sv_dk_chon, name='dk_chon'),
     path('dang-ky-lop-tdnn/<int:did>/si-so/', dangky_views.sv_dk_si_so, name='dk_si_so'),
+    path('dang-ky-lop-tdnn/<int:did>/de-xuat/', dangky_views.sv_dk_de_xuat, name='dk_de_xuat'),
 
     # Đăng ký lớp bồi dưỡng CĐR (bắt buộc đăng nhập)
     path('dang-ky-lop-boi-duong/', boiduong_views.sv_bd, name='bd'),

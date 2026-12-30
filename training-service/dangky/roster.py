@@ -95,6 +95,8 @@ def flat_roster(books):
 def sync_flat(campaign, rows, groups):
     from .models import CampaignStudent, Registration
     from .modes import LearningMode
+    from .de_xuat import approved_modes
+    agreed, kept = approved_modes(campaign), []      # V17: giữ hình thức học đã duyệt theo đề xuất
     active_modes = {g.learning_mode for g in groups.values()}
     existing = {s.student_code: s for s in campaign.students.select_for_update()}
     registered = set(Registration.objects.filter(student__campaign=campaign).values_list("student_id", flat=True))
@@ -109,6 +111,10 @@ def sync_flat(campaign, rows, groups):
         if current is None:
             new.append(CampaignStudent(campaign=campaign, **row))
             continue
+        row = dict(row)
+        if mode != current.learning_mode and agreed.get(code) == current.learning_mode:
+            row["learning_mode"] = mode = current.learning_mode      # file nguồn cũ hơn đề xuất đã duyệt
+            kept.append(code)
         if mode != current.learning_mode and current.pk in registered:
             raise ValueError(f"MSSV {code} đã chọn lớp khác hình thức. Hãy xử lý trong mục Sửa sinh viên trước.")
         for key in fields:
@@ -117,6 +123,8 @@ def sync_flat(campaign, rows, groups):
         edits.append(current)
     CampaignStudent.objects.bulk_create(new, batch_size=300)
     CampaignStudent.objects.bulk_update(edits, fields, batch_size=200)
+    if kept:
+        warnings.append(f"Giữ hình thức học đã duyệt theo đề xuất, khác file: {', '.join(kept)}")
     if existing:
         warnings.append(f"Giữ lại {len(existing)} hồ sơ không có trong file. Kiểm tra và xóa thủ công nếu cần.")
     return dict(rows=len(rows), created=len(new), updated=len(edits), removed=0, assigned=0,

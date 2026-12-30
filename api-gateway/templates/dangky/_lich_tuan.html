@@ -5,7 +5,9 @@
         <span>Mỗi buổi học là một khối theo đúng khoảng tiết; chỉ hiện trong khoảng Từ ngày – Đến ngày của lịch.</span></div>
     <a class="btn btn-outline-secondary btn-sm" href="?tuan={{ week.next_week }}#tuan" aria-label="Tuần sau">Tuần sau <i class="fa-solid fa-chevron-right"></i></a>
 </div>
-{% if not week.week_has_events %}
+{% if week.week_cancelled %}
+<div class="alert alert-warning"><i class="fa-regular fa-calendar-xmark"></i> <span>Tuần này nghỉ <b>{{ week.week_cancelled }}</b> buổi theo lịch nghỉ của Trung tâm{% if not week.week_has_events %}, không còn buổi học nào{% endif %}.{% if cal_admin %} Xem hoặc sửa tại trang <a href="{% url 'dk_ngay_nghi' %}">Ngày nghỉ</a>.{% endif %}</span></div>
+{% elif not week.week_has_events %}
 <div class="alert alert-info"><i class="fa-solid fa-circle-info"></i> <span>Tuần này không có buổi học{% if not cal_admin and not nhom_id %} – bạn chưa có nhóm{% endif %}.</span></div>
 {% endif %}
 <div class="dk-cal-scroll">
@@ -13,13 +15,14 @@
         <div class="dk-cal-head" role="row">
             <div role="columnheader"><span>Tiết</span></div>
             {% now "Y-m-d" as hom_nay %}
-            {% for day in week.calendar_days %}<div role="columnheader" class="{% if day.date == hom_nay %}is-today{% endif %}"><strong>{{ day.label }}</strong><span>{{ day.date|date:"d/m" }}</span></div>{% endfor %}
+            {% for day in week.calendar_days %}<div role="columnheader" class="{% if day.date == hom_nay %}is-today{% endif %}{% if day.holidays %} is-off{% endif %}"><strong>{{ day.label }}</strong><span>{{ day.date|date:"d/m" }}{% if day.holidays %} · Nghỉ{% endif %}</span></div>{% endfor %}
         </div>
         <div class="dk-cal-body">
             <div class="dk-cal-axis" aria-hidden="true">{% for p in week.period_labels %}<div class="{% if p == 6 %}is-break{% endif %}">{{ p }}</div>{% endfor %}</div>
             {% for day in week.calendar_days %}
-            <div class="dk-cal-col" role="cell">
+            <div class="dk-cal-col{% if day.holidays %} is-off{% endif %}" role="cell">
                 <div class="dk-cal-grid" aria-hidden="true">{% for p in week.period_labels %}<div class="dk-cal-slot {% if p == 6 %}is-break{% endif %}"></div>{% endfor %}</div>
+                {% if day.holidays %}<div class="dk-cal-off"><b>Nghỉ</b>{% for h in day.holidays %}<span>{{ h.name }}</span>{% endfor %}{% if day.cancelled %}<small>{{ day.cancelled }} buổi không học</small>{% endif %}</div>{% endif %}
                 {% for e in day.events %}
                 {% if cal_admin %}
                 <button type="button" class="dk-cal-block" data-bs-toggle="modal" data-bs-target="#nhomModal{{ e.group_id }}" data-live-group="{{ e.group_id }}"

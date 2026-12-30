@@ -105,6 +105,13 @@ def normalize_chuong_trinh(ma_lop='', ten_nganh=''):
         return 'TIEN_TIEN'
     return 'DAI_TRA'
 
+def khoa_hoc_tu_nam(nam_nhap):
+    """Mã khóa theo danh mục Khóa học (nếu đã khai báo), không có thì theo quy ước HUMG K = năm - 1955."""
+    from students.models import KhoaHoc
+    ma = KhoaHoc.objects.filter(nam_nhap_hoc=nam_nhap).values_list('ma', flat=True).first()
+    return ma or f'K{nam_nhap - 1955}'
+
+
 def nam_nhap_hoc_tu_mssv(mssv):
     """MSSV HUMG: 2 số đầu là năm nhập học (2121050001 -> 2021)."""
     if mssv and len(mssv) >= 2 and mssv[:2].isdigit():
@@ -127,7 +134,7 @@ def ensure_student(mssv, ho_ten='', lop='', email='', phone='', ten_nganh='', ma
 
     khoa_ts = extract_khoa_tuyen_sinh(ma_lop or lop)
     nam_nhap = calculate_nam_nhap_hoc(khoa_ts) or nam_nhap_hoc_tu_mssv(mssv) or 2000
-    khoa_hoc = f'K{nam_nhap - 1955}'
+    khoa_hoc = khoa_hoc_tu_nam(nam_nhap)
     email_truong = email or f'{mssv}@student.humg.edu.vn'
     if SinhVien.objects.filter(email_truong=email_truong).exclude(ma_sv=mssv).exists():
         email_truong = None      # tránh trùng email (trường unique)

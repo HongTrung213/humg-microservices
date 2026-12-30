@@ -71,7 +71,8 @@ def toggle_campaign(campaign):
             raise RegistrationError('Kiểm tra lịch và nhóm đang hoạt động cho từng hình thức học: '
                                     'mỗi hình thức có sinh viên cần ít nhất một nhóm hoạt động, nhóm hoạt động phải có lịch.')
     else:
-        unassigned = campaign.students.filter(registration__isnull=True).count()
+        from .de_xuat import deferred_ids
+        unassigned = campaign.students.filter(registration__isnull=True).exclude(pk__in=list(deferred_ids(campaign))).count()
         if unassigned:
             raise RegistrationError(f'Còn {unassigned} sinh viên chưa được xếp vào Nhóm. Hãy xử lý trước khi mở đăng ký.')
     now = timezone.now()
@@ -112,6 +113,9 @@ def register_or_change(student, target_group_id, source='STUDENT', changed_by=''
     student = CampaignStudent.objects.select_for_update().filter(pk=student.pk, campaign=campaign).first()
     if not student:
         raise RegistrationError('Hồ sơ không còn trong đợt.')
+    from .de_xuat import is_deferred
+    if is_deferred(student):      # V17: đã duyệt bảo lưu -> không xếp lớp trong đợt này (cán bộ hủy bảo lưu trước)
+        raise RegistrationError('Sinh viên đã được duyệt bảo lưu đợt sau nên không đăng ký lớp trong đợt này.')
     current = Registration.objects.select_for_update().filter(student=student).select_related('group').first()
     targets = ClassGroup.objects.select_for_update().filter(pk=target_group_id, campaign=campaign, active=True)
     if campaign.mode_based:

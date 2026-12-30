@@ -7,6 +7,7 @@ from . import views as gateway_views
 from . import cms_views
 from . import file_admin_views
 from . import dangky_views
+from . import danh_muc_views
 from . import boiduong_views
 from . import chungnhan_views
 from . import dangkythi_views
@@ -44,6 +45,8 @@ urlpatterns = [
     path('admin/khoa/add/', gateway_views.khoa_create, name='khoa_add'),
     path('admin/khoa/<int:pk>/edit/', gateway_views.khoa_edit, name='khoa_edit'),
     path('admin/khoa/<int:pk>/delete/', gateway_views.khoa_delete, name='khoa_delete'),
+    path('admin/khoa-hoc/', danh_muc_views.khoa_hoc_list, name='khoa_hoc_list'),
+    path('admin/hoc-ky/', danh_muc_views.hoc_ky_list, name='hoc_ky_list'),
     path('admin/nganh/', gateway_views.nganh_list, name='nganh_list'),
     path('admin/nganh/add/', gateway_views.nganh_create, name='nganh_add'),
     path('admin/nganh/<int:pk>/edit/', gateway_views.nganh_edit, name='nganh_edit'),
@@ -175,6 +178,9 @@ urlpatterns = [
     path('admin/dang-ky-lop/<int:did>/nhom-moi/', dangky_views.dk_nhom_editor, name='dk_nhom_moi'),
     path('admin/dang-ky-lop/<int:did>/nhom/<int:gid>/editor/', dangky_views.dk_nhom_editor, name='dk_nhom_editor'),
     path('admin/dang-ky-lop/<int:did>/ket-thuc-phan-lop/', dangky_views.dk_ket_thuc, name='dk_ket_thuc'),
+    path('admin/dang-ky-lop/<int:did>/de-xuat/', dangky_views.dk_de_xuat, name='dk_de_xuat'),
+    path('admin/dang-ky-lop/<int:did>/de-xuat/<int:rid>/', dangky_views.dk_de_xuat_duyet, name='dk_de_xuat_duyet'),
+    path('admin/ngay-nghi/', dangky_views.dk_ngay_nghi, name='dk_ngay_nghi'),
     # Đăng ký lớp bồi dưỡng CĐR (Tin học, Ngoại ngữ): cấu hình, đối soát, phân lớp
     path('admin/lop-boi-duong-cdr/', boiduong_views.bd_dang_ky, name='bd_dang_ky'),
     path('admin/lop-boi-duong-cdr/cau-hinh/<str:loai>/', boiduong_views.bd_cau_hinh, name='bd_cau_hinh'),

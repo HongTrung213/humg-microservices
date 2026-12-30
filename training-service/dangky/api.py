@@ -15,9 +15,9 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
-from . import export, group_editor, logic
+from . import de_xuat, export, export_diem_danh, group_editor, logic, ngay_nghi
 from .excel_import import parse_students, parse_timetable
-from .models import Campaign, CampaignStudent, ClassGroup, ClassSchedule, Registration
+from .models import Campaign, CampaignStudent, ClassGroup, ClassSchedule, Holiday, Registration, StudentRequest
 from .modes import LearningMode, phone_for
 from .services import (RegistrationError, campaign_is_open, group_snapshot, mode_summary, register_or_change,
                        sync_campaign_status, sync_student_roster, sync_timetable_rows, toggle_campaign, unassign)
@@ -137,18 +137,29 @@ def dot_detail(request, campaign_id):
         return Response({'message': f'Đã xoá đợt {name} và {n} kết quả đăng ký liên quan.'})
 
     groups, group_dicts = logic.campaign_groups(c, with_students=True)
+    deferred = de_xuat.deferred_ids(c)
+    pending = {r.student_id: r.summary for r in StudentRequest.objects.filter(
+        student__campaign=c, status=StudentRequest.Status.PENDING)}
     students = []
     for st in c.students.select_related('registration__group').order_by('student_code'):
         try:
             reg = st.registration
         except Registration.DoesNotExist:
             reg = None
-        students.append(logic.student_dict(st, reg.group.group_code if reg else None, reg.group_id if reg else None))
+        d = logic.student_dict(st, reg.group.group_code if reg else None, reg.group_id if reg else None)
+        d['deferred'] = st.pk in deferred
+        d['deferred_reason'] = deferred.get(st.pk, '')
+        d['pending_request'] = pending.get(st.pk, '')
+        students.append(d)
+    stats = logic.campaign_stats(c, group_dicts)
+    stats['deferred_total'] = len(deferred)
+    stats['pending_requests'] = len(pending)
+    week = logic.build_week(groups, request.query_params.get('tuan'))
     return Response({'campaign': logic.campaign_dict(c), 'editable': logic.is_editable(c),
-                     'is_open': campaign_is_open(c), 'stats': logic.campaign_stats(c, group_dicts),
+                     'is_open': campaign_is_open(c), 'stats': stats,
                      'modes': mode_summary(c) if c.mode_based else [],
-                     'groups': group_dicts, 'students': students,
-                     'week': logic.build_week(groups, request.query_params.get('tuan'))})
+                     'groups': group_dicts, 'students': students, 'week': week,
+                     'holiday_ranges': ngay_nghi.ranges(timezone.localdate())})
 
 
 @api_view(['POST'])
@@ -451,15 +462,19 @@ def _xlsx(data, filename):
 @permission_classes([CanBoTrungTam])
 def xuat_dot(request, campaign_id):
     c = get_object_or_404(Campaign, pk=campaign_id)
-    return _xlsx(export.export_campaign(c), f'DanhSachDangKy_{c.id}.xlsx')
+    if request.query_params.get('mau') == 'cu':      # mẫu DanhsachTATC cũ (có ngày sinh, phái, mã lớp, HL)
+        return _xlsx(export.export_campaign(c), f'DanhSachDangKy_{c.id}_mau_cu.xlsx')
+    return _xlsx(export_diem_danh.to_bytes(export_diem_danh.campaign_workbook(c)), f'DanhSachDangKy_{c.id}.xlsx')
 
 
 @api_view(['GET'])
 @permission_classes([CanBoTrungTam])
 def xuat_nhom(request, campaign_id, group_id):
     c = get_object_or_404(Campaign, pk=campaign_id)
-    g = get_object_or_404(ClassGroup.objects.prefetch_related('registrations__student'), pk=group_id, campaign=c)
-    return _xlsx(export.export_group(c, g), f'Danhsach_{c.id}_Nhom_{g.group_code}.xlsx')
+    g = get_object_or_404(ClassGroup.objects.prefetch_related('registrations__student', 'schedules'), pk=group_id, campaign=c)
+    if request.query_params.get('mau') == 'cu':
+        return _xlsx(export.export_group(c, g), f'Danhsach_{c.id}_Nhom_{g.group_code}_mau_cu.xlsx')
+    return _xlsx(export_diem_danh.to_bytes(export_diem_danh.group_workbook(c, g)), f'DiemDanh_{c.id}_Nhom_{g.group_code}.xlsx')
 
 
 @api_view(['GET'])
@@ -516,7 +531,8 @@ def sv_dot_detail(request, ma_sv, campaign_id):
     mine = [g for g in groups if reg and g.id == reg.group_id]      # lịch tuần: chỉ nhóm của mình
     return Response({'campaign': logic.campaign_dict(c), 'is_open': campaign_is_open(c),
                      'student': logic.student_dict(st, reg.group.group_code if reg else None, reg.group_id if reg else None),
-                     'groups': group_dicts, 'week': logic.build_week(mine, request.query_params.get('tuan'))})
+                     'groups': group_dicts, 'week': logic.build_week(mine, request.query_params.get('tuan')),
+                     **de_xuat.student_state(c, st)})
 
 
 @api_view(['POST'])
@@ -539,3 +555,131 @@ def sv_chon_nhom(request, ma_sv, campaign_id):
            'moved': f"Đã đổi nguyện vọng từ Nhóm {kq['old']} sang Nhóm {new}.",
            'created': f'Đã đăng ký Nhóm {new}.'}[kq['action']]
     return Response({'message': msg, 'group_code': new, 'action': kq['action']})
+
+
+
+# ====================================================================== V16: NGÀY NGHỈ (cán bộ)
+@api_view(['GET', 'POST'])
+@permission_classes([CanBoTrungTam])
+def ngay_nghi_list(request):
+    if request.method == 'POST':
+        try:
+            name, start, end, note = ngay_nghi.clean(request.data)
+        except ValueError as exc:
+            return _loi(exc)
+        h = Holiday.objects.create(name=name, start_date=start, end_date=end, note=note,
+                                   created_by=_ten(request) or str(request.data.get('nguoi_tao') or '')[:150])
+        n = ngay_nghi.impact([h]).get(h.pk, {})
+        msg = f'Đã thêm ngày nghỉ {h.name}.'
+        if n.get('lesson_count'):
+            msg += f" {n['lesson_count']} buổi học của {n['group_count']} nhóm được ẩn khỏi lịch tuần."
+        return Response({'message': msg, **ngay_nghi.holiday_dict(h)}, status=201)
+    holidays = list(Holiday.objects.order_by('-start_date', '-end_date'))
+    hit = ngay_nghi.impact(holidays)
+    today = timezone.localdate()
+    items = []
+    for h in holidays:
+        st = ngay_nghi.state(h, today)
+        items.append({**ngay_nghi.holiday_dict(h), **hit.get(h.pk, {'lesson_count': 0, 'group_count': 0}),
+                      'state': st[0], 'state_label': st[1]})
+    # Sắp tới / đang nghỉ trước (gần nhất trước), rồi đã qua (mới nhất trước)
+    nxt = [x for x in items if x['state'] != 'past']
+    past = [x for x in items if x['state'] == 'past']
+    nxt.sort(key=lambda x: x['start_date'])
+    past.sort(key=lambda x: x['start_date'], reverse=True)
+    return Response({'items': nxt + past, 'max_days': ngay_nghi.MAX_DAYS, 'goi_y_ten': ngay_nghi.GOI_Y_TEN})
+
+
+@api_view(['PATCH', 'DELETE'])
+@permission_classes([CanBoTrungTam])
+def ngay_nghi_detail(request, holiday_id):
+    with transaction.atomic():
+        h = Holiday.objects.select_for_update().filter(pk=holiday_id).first()
+        if not h:
+            return _loi('Ngày nghỉ không còn trong danh sách. Tải lại trang để xem bản mới nhất.', 404)
+        version = str(request.data.get('version') or request.query_params.get('version') or '').replace(' ', '+')
+        if version and version != h.updated_at.isoformat():
+            return _loi('Ngày nghỉ này vừa được người khác sửa. Tải lại trang để xem bản mới nhất.', 409)
+        if request.method == 'DELETE':
+            name = h.name
+            h.delete()
+            return Response({'message': f'Đã xóa ngày nghỉ {name}. Các buổi học trong thời gian này hiển thị lại trên lịch.'})
+        try:
+            name, start, end, note = ngay_nghi.clean(request.data, instance=h)
+        except ValueError as exc:
+            return _loi(exc)
+        h.name, h.start_date, h.end_date, h.note = name, start, end, note
+        h.save()
+    return Response({'message': f'Đã cập nhật ngày nghỉ {h.name}.', **ngay_nghi.holiday_dict(h)})
+
+
+# ====================================================================== V17: ĐỀ XUẤT CỦA SINH VIÊN
+@api_view(['GET'])
+@permission_classes([CanBoTrungTam])
+def de_xuat_list(request, campaign_id):
+    c = _dot(campaign_id)
+    data = de_xuat.staff_list(c, request.query_params.get('status') or StudentRequest.Status.PENDING)
+    return Response({'campaign': logic.campaign_dict(c), 'is_open': campaign_is_open(c),
+                     'pending_count': de_xuat.pending_count(c), **data})
+
+
+@api_view(['POST'])
+@permission_classes([CanBoTrungTam])
+def de_xuat_decide(request, campaign_id, request_id):
+    c = _dot(campaign_id)
+    try:
+        item, msg = de_xuat.decide(c, request_id, request.data.get('action'), request.data.get('decision_note'),
+                                   _ten(request) or str(request.data.get('nguoi_duyet') or ''))
+    except de_xuat.DeXuatError as exc:
+        return _loi(exc)
+    return Response({'message': msg, **de_xuat.request_dict(item)})
+
+
+@api_view(['POST'])
+@permission_classes([CanBoTrungTam])
+def sv_de_xuat(request, ma_sv, campaign_id):
+    c = _dot(campaign_id)
+    st = _dot_cua_sv(c, ma_sv)
+    if not st:
+        return _loi('Bạn không có trong danh sách sinh viên đã đóng tiền của đợt này.', 403)
+    try:
+        if request.data.get('action') == 'withdraw':
+            de_xuat.withdraw(c, st, request.data.get('request_id'))
+            return Response({'message': 'Đã rút đề xuất.'})
+        de_xuat.submit(c, st, request.data.get('kind'), request.data.get('reason'))
+    except de_xuat.DeXuatError as exc:
+        return _loi(exc)
+    return Response({'message': 'Đã gửi đề xuất. Nhóm hiện tại được giữ nguyên đến khi Trung tâm duyệt.'}, status=201)
+
+
+# ====================================================================== CÁC LỚP ĐANG MỞ (trang sinh viên)
+@api_view(['GET'])
+@permission_classes([CanBoTrungTam])
+def sv_lop_dang_mo(request, ma_sv):
+    """Tổng quan cho sinh viên: lớp bồi dưỡng CĐR đang nhận đăng ký và các nhóm của đợt đang mở.
+    Chỉ thông tin công khai (mã nhóm, lịch, phòng, số chỗ); không có danh sách sinh viên của người khác."""
+    from .models import CauHinhLopBoiDuong, DangKyBoiDuong
+    bd = []
+    for ch in CauHinhLopBoiDuong.objects.order_by('loai'):
+        mine = DangKyBoiDuong.objects.filter(loai=ch.loai, ma_sv=ma_sv,
+                                             trang_thai__in=DangKyBoiDuong.CON_HIEU_LUC).first()
+        bd.append({'loai': ch.loai, 'loai_label': ch.get_loai_display(), 'mo_dang_ky': ch.mo_dang_ky,
+                   'ten_mon': ch.ten_mon, 'hoc_phi': ch.hoc_phi, 'hinh_thuc': ch.hinh_thuc,
+                   'da_dang_ky': bool(mine), 'trang_thai': mine.get_trang_thai_display() if mine else ''})
+    dots = []
+    for c in Campaign.objects.exclude(status=Campaign.Status.DRAFT).order_by('-id')[:30]:
+        c = sync_campaign_status(c)
+        if c.status not in (Campaign.Status.OPEN, Campaign.Status.SCHEDULED) or c.phan_lop_xong:
+            continue
+        st = _dot_cua_sv(c, ma_sv)
+        _, group_dicts = logic.campaign_groups(c, only_active=True)
+        nhom = [{k: g.get(k) for k in ('id', 'group_code', 'subject_name', 'learning_mode', 'learning_mode_label',
+                                        'capacity', 'registered', 'remaining', 'is_full', 'schedules', 'study_start',
+                                        'study_end', 'lesson_total', 'lesson_off', 'lesson_actual', 'days_off')}
+                for g in group_dicts]
+        dots.append({'campaign': logic.campaign_dict(c), 'is_open': campaign_is_open(c), 'co_ten': bool(st),
+                     'learning_mode': st.learning_mode if st else '', 'groups': nhom})
+    today = timezone.localdate()
+    sap_nghi = [ngay_nghi.holiday_dict(h) for h in
+                Holiday.objects.filter(end_date__gte=today).order_by('start_date')[:5]]
+    return Response({'boi_duong': bd, 'dots': dots, 'ngay_nghi': sap_nghi})

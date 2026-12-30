@@ -69,6 +69,21 @@ def _gan_nhom(groups):
     return groups
 
 
+def _ngay(v):
+    from datetime import date
+    try:
+        return date.fromisoformat(str(v)[:10])
+    except (TypeError, ValueError):
+        return None
+
+
+def _thoi_diem(v):
+    from django.utils import timezone
+    from django.utils.dateparse import parse_datetime
+    t = parse_datetime(str(v)) if v else None
+    return timezone.localtime(t) if t and timezone.is_aware(t) else t
+
+
 def _tai_xuong(resp):
     if resp is None or resp.status_code != 200:
         raise Http404('Không xuất được danh sách')
@@ -96,7 +111,9 @@ def dk_dot_list(request):
     if resp is None or resp.status_code != 200:
         messages.error(request, 'Không lấy được danh sách đợt từ training-service.')
     dem = {k: sum(1 for c in dots if c['status'] == k) for k in TRANG_THAI_TONE}
-    return render(request, 'admin/dangky/dot_list.html', {'dots': dots, 'dem': dem, 'form': request.POST})
+    from .danh_muc_views import hoc_ky_cho_form
+    return render(request, 'admin/dangky/dot_list.html', {'dots': dots, 'dem': dem, 'form': request.POST,
+                                                          'hoc_kys': hoc_ky_cho_form(request)})
 
 
 @admin_required
@@ -118,7 +135,8 @@ def dk_buoc_2(request, did):
     return render(request, 'admin/dangky/buoc_2.html', {'d': d, 'c': _gan_nhan(d['campaign']), 'groups': _gan_nhom(d['groups'])})
 
 
-LOC_SV = [('all', 'Tất cả'), ('registered', 'Đã có nhóm'), ('unregistered', 'Chưa có nhóm')]
+LOC_SV = [('all', 'Tất cả'), ('registered', 'Đã có nhóm'), ('unregistered', 'Chưa có nhóm'),
+          ('deferred', 'Bảo lưu đợt sau'), ('pending', 'Đề xuất chờ duyệt')]
 CO_TRANG = (10, 25, 50, 100)
 
 
@@ -134,8 +152,14 @@ def _loc_sinh_vien(request, d):
     rows = d['students']
     if status == 'missing':
         rows = [s for s in rows if not s.get('phone')]
-    elif status in ('registered', 'unregistered'):
-        rows = [s for s in rows if bool(s.get('group_id')) == (status == 'registered')]
+    elif status == 'registered':
+        rows = [s for s in rows if s.get('group_id')]
+    elif status == 'unregistered':      # V17: sinh viên đã duyệt bảo lưu không tính là "chưa có nhóm"
+        rows = [s for s in rows if not s.get('group_id') and not s.get('deferred')]
+    elif status == 'deferred':
+        rows = [s for s in rows if s.get('deferred')]
+    elif status == 'pending':
+        rows = [s for s in rows if s.get('pending_request')]
     if mode:
         rows = [s for s in rows if s.get('learning_mode') == mode]
     if nhom:
@@ -179,7 +203,10 @@ def dk_dot_detail(request, did):
            'cal_admin': True, 'modes': d.get('modes') or [], 'nhom_theo_mode': theo_mode,
            'mode_based': d['campaign'].get('mode_based'), 'xong': d['campaign'].get('phan_lop_xong'),
            'nhom_json': json.dumps({str(k): [{'id': g['id'], 'code': g['group_code'], 'registered': g['registered'],
-                                               'capacity': g['capacity']} for g in v] for k, v in theo_mode.items()})}
+                                               'capacity': g['capacity']} for g in v] for k, v in theo_mode.items()}),
+           'holiday_ranges': d.get('holiday_ranges') or []}
+    from .danh_muc_views import hoc_ky_cho_form
+    ctx['hoc_kys'] = hoc_ky_cho_form(request)
     ctx.update(_loc_sinh_vien(request, d))
     return render(request, 'admin/dangky/dot_detail.html', ctx)
 
@@ -230,9 +257,10 @@ def _ve_danh_sach(request, did):
 @admin_required
 @require_POST
 def dk_sv_edit(request, did, sid):
+    # V18: form gọn không còn Phái, Mã lớp, HL, Ghi chú – chỉ gửi ô có trong form để giữ nguyên dữ liệu cũ của các cột đó.
     data = {k: request.POST.get(k, '') for k in ('student_code', 'full_name', 'date_of_birth', 'gender',
                                                   'administrative_class', 'hl', 'note', 'phone', 'learning_mode',
-                                                  'cohort', 'tuition', 'deferral', 'release')}
+                                                  'cohort', 'tuition', 'deferral', 'release') if k in request.POST}
     _bao(request, call_api(request, 'PATCH', DK + f'dot/{did}/sinh-vien/{sid}/', data=data))
     return _ve_danh_sach(request, did)
 
@@ -342,12 +370,70 @@ def dk_lich_xoa(request, did, gid, lid):
 
 @admin_required
 def dk_xuat(request, did):
-    return _tai_xuong(call_api(request, 'GET', DK + f'dot/{did}/xuat/'))
+    params = {'mau': 'cu'} if request.GET.get('mau') == 'cu' else None      # mặc định: mẫu DS điểm danh (V17)
+    return _tai_xuong(call_api(request, 'GET', DK + f'dot/{did}/xuat/', params=params))
 
 
 @admin_required
 def dk_xuat_nhom(request, did, gid):
-    return _tai_xuong(call_api(request, 'GET', DK + f'dot/{did}/nhom/{gid}/xuat/'))
+    params = {'mau': 'cu'} if request.GET.get('mau') == 'cu' else None
+    return _tai_xuong(call_api(request, 'GET', DK + f'dot/{did}/nhom/{gid}/xuat/', params=params))
+
+
+# ---------------------------------------------------------------- V16: ngày nghỉ chung của Trung tâm
+@admin_required
+def dk_ngay_nghi(request):
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        hid = request.POST.get('id') or ''
+        data = {k: request.POST.get(k, '') for k in ('name', 'start_date', 'end_date', 'note', 'version')}
+        if action == 'delete' and hid.isdigit():
+            _bao(request, call_api(request, 'DELETE', DK + f'ngay-nghi/{hid}/',
+                                   params={'version': data['version']}))
+        elif hid.isdigit():
+            _bao(request, call_api(request, 'PATCH', DK + f'ngay-nghi/{hid}/', data=data))
+        else:
+            data['nguoi_tao'] = request.user.username
+            _bao(request, call_api(request, 'POST', DK + 'ngay-nghi/', data=data))
+        return redirect('dk_ngay_nghi')
+    resp = call_api(request, 'GET', DK + 'ngay-nghi/')
+    d = _json(resp, {}) if resp is not None and resp.status_code == 200 else {}
+    if not d:
+        messages.error(request, 'Không tải được danh sách ngày nghỉ (training-service).')
+    for h in d.get('items', []):
+        h['start'], h['end'] = _ngay(h.get('start_date')), _ngay(h.get('end_date'))
+    return render(request, 'admin/dangky/ngay_nghi.html', {
+        'items': d.get('items', []), 'max_days': d.get('max_days', 90), 'goi_y_ten': d.get('goi_y_ten', []),
+        'day_choices': (1, 2, 3, 5, 7, 9)})
+
+
+# ---------------------------------------------------------------- V17: đề xuất của sinh viên
+@admin_required
+def dk_de_xuat(request, did):
+    status = request.GET.get('status') or 'PENDING'
+    resp = call_api(request, 'GET', DK + f'dot/{did}/de-xuat/', params={'status': status})
+    if resp is None or resp.status_code != 200:
+        messages.error(request, 'Không tải được đề xuất của đợt này.')
+        return _ve_chi_tiet(did)
+    d = _json(resp, {})
+    for r in d.get('items', []):
+        r['gui_luc'], r['duyet_luc'] = _thoi_diem(r.get('created_at')), _thoi_diem(r.get('decided_at'))
+    trang = Paginator(d.get('items', []), 25).get_page(request.GET.get('page'))
+    trang.links = list(trang.paginator.get_elided_page_range(trang.number, on_each_side=1, on_ends=1))
+    return render(request, 'admin/dangky/de_xuat.html', {
+        'c': _gan_nhan(d['campaign']), 'trang': trang, 'filters': d.get('filters', []),
+        'selected': d.get('selected'), 'pending_count': d.get('pending_count', 0), 'is_open': d.get('is_open')})
+
+
+@admin_required
+@require_POST
+def dk_de_xuat_duyet(request, did, rid):
+    data = {'action': request.POST.get('action', ''), 'decision_note': request.POST.get('decision_note', ''),
+            'nguoi_duyet': request.user.username}
+    _bao(request, call_api(request, 'POST', DK + f'dot/{did}/de-xuat/{rid}/', data=data))
+    status = request.POST.get('_status') if request.POST.get('_status') in (
+        'PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'REVOKED', 'DEFERRED', 'ALL') else 'PENDING'
+    return redirect(reverse('dk_de_xuat', args=[did]) + f'?status={status}')
 
 
 @admin_required
@@ -412,7 +498,30 @@ def sv_dk_dot(request, did):
     return render(request, 'students/dangky_dot.html', {
         'd': d, 'c': _gan_nhan(d['campaign']), 'groups': _gan_nhom(d['groups']), 'sv': d['student'],
         'week': d['week'], 'is_open': d['is_open'], 'cal_admin': False, 'mode_based': d['campaign'].get('mode_based'),
-        'nhom_cua_toi': next((g for g in d['groups'] if g['id'] == d['student'].get('group_id')), None)})
+        'nhom_cua_toi': next((g for g in d['groups'] if g['id'] == d['student'].get('group_id')), None),
+        'change_request': d.get('change_request'), 'deferred': d.get('deferred'),
+        'other_mode': d.get('other_mode'), 'other_mode_label': d.get('other_mode_label')})
+
+
+@login_required
+@require_POST
+def sv_dk_de_xuat(request, did):
+    """V17: sinh viên gửi / rút đề xuất đổi hình thức học hoặc bảo lưu đợt sau. MSSV lấy từ tài khoản đăng nhập."""
+    chan = _chi_sinh_vien(request)
+    if chan:
+        return chan
+    if request.POST.get('action') == 'withdraw':
+        body = {'action': 'withdraw', 'request_id': request.POST.get('request_id', '')}
+    else:
+        body = {'kind': request.POST.get('kind', ''), 'reason': request.POST.get('reason', '')[:600]}
+    resp = _goi_sv('POST', f'sv/{_ma_sv(request)}/dot/{did}/de-xuat/', json=body)
+    data = _json(resp, {}) if resp is not None else {}
+    if resp is not None and resp.status_code in (200, 201):
+        messages.success(request, data.get('message'))
+    else:
+        messages.error(request, data.get('detail') if isinstance(data, dict) and data.get('detail')
+                       else 'Không gửi được đề xuất, vui lòng thử lại.')
+    return redirect(reverse('students:dk_dot', args=[did]) + '#de-xuat')
 
 
 @login_required

@@ -210,3 +210,72 @@ class DangKyBoiDuong(models.Model):
     @property
     def ma_dang_ky(self):
         return f"{'TH' if self.loai == 'CDR_TH' else 'NN'}{self.pk or 0:05d}"
+
+
+# =========================================================== NGÀY NGHỈ (V16) VÀ ĐỀ XUẤT CỦA SINH VIÊN (V17)
+class Holiday(models.Model):
+    """Ngày nghỉ chung của Trung tâm, áp dụng cho mọi đợt và mọi nhóm. Lịch gốc của nhóm không bị sửa:
+    buổi học trùng ngày nghỉ chỉ bị ẩn khỏi lịch tuần và không tính vào số buổi học thực tế."""
+    name = models.CharField('Tên ngày nghỉ', max_length=100)
+    start_date = models.DateField('Từ ngày')
+    end_date = models.DateField('Đến hết ngày')
+    note = models.CharField('Ghi chú', max_length=255, blank=True, default='')
+    created_by = models.CharField(max_length=150, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['start_date', 'end_date', 'name']
+        verbose_name = 'Ngày nghỉ'
+        constraints = [
+            models.CheckConstraint(condition=models.Q(end_date__gte=models.F('start_date')), name='dk_holiday_end_after_start'),
+            models.UniqueConstraint(fields=['name', 'start_date', 'end_date'], name='dk_holiday_unique')]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def days(self):
+        return (self.end_date - self.start_date).days + 1
+
+
+class StudentRequest(models.Model):
+    """Đề xuất của sinh viên: đổi hình thức học hoặc bảo lưu sang đợt sau. Chỉ có hiệu lực khi cán bộ duyệt."""
+    class Kind(models.TextChoices):
+        MODE = 'MODE', 'Đổi hình thức học'
+        DEFER = 'DEFER', 'Bảo lưu đợt sau'
+
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'Chờ duyệt'
+        APPROVED = 'APPROVED', 'Đã duyệt'
+        REJECTED = 'REJECTED', 'Từ chối'
+        WITHDRAWN = 'WITHDRAWN', 'Đã rút'
+        REVOKED = 'REVOKED', 'Đã hủy bảo lưu'
+
+    student = models.ForeignKey(CampaignStudent, on_delete=models.CASCADE, related_name='requests')
+    kind = models.CharField('Nội dung', max_length=8, choices=Kind.choices)
+    old_mode = models.CharField(max_length=8, choices=LearningMode.choices, blank=True, default='')
+    new_mode = models.CharField(max_length=8, choices=LearningMode.choices, blank=True, default='')
+    reason = models.CharField('Lý do', max_length=500)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    decision_note = models.CharField('Phản hồi của Trung tâm', max_length=255, blank=True, default='')
+    decided_by = models.CharField(max_length=150, blank=True, default='')
+    decided_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        verbose_name = 'Đề xuất của sinh viên'
+        constraints = [models.UniqueConstraint(fields=['student'], condition=models.Q(status='PENDING'),
+                                               name='dk_one_pending_request')]
+        indexes = [models.Index(fields=['status', 'kind'])]
+
+    def __str__(self):
+        return f'{self.student} – {self.summary}'
+
+    @property
+    def summary(self):
+        if self.kind == self.Kind.MODE:
+            return f'Đổi {self.get_old_mode_display() or "?"} → {self.get_new_mode_display() or "?"}'
+        return self.get_kind_display()

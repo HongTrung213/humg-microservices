@@ -92,10 +92,12 @@ def _bo_loc(request):
     nganhs = _cached_get_json(STUDENT_SERVICE + 'nganh/', ttl=300) or []
     tk = _json(request, STUDENT_SERVICE + 'cdr/thong-ke/', {'nhom_theo': 'khoa_hoc'}, {}) or {}
     khoa_hocs = [g['nhom'] for g in tk.get('nhom', []) if g.get('nhom') and g['nhom'] != 'Chưa xác định']
+    dm = _cached_get_json(STUDENT_SERVICE + 'khoa-hoc/', ttl=300) or []       # danh mục Khóa học (đang đào tạo)
+    khoa_hocs = list(set(khoa_hocs) | {k['ma'] for k in dm if isinstance(k, dict) and k.get('is_active')})
     return {
         'khoas': khoas if isinstance(khoas, list) else [],
         'nganhs': nganhs if isinstance(nganhs, list) else [],
-        'khoa_hocs': sorted(khoa_hocs, reverse=True),
+        'khoa_hocs': sorted(khoa_hocs, key=lambda k: (len(k), k), reverse=True),
         'loc': {k: request.GET.get(k, '') for k in LOC_SV},
         'chuong_trinh_choices': CHUONG_TRINH,
         'canh_bao_nguon': getattr(request, '_canh_bao_nguon', None),

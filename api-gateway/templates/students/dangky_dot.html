@@ -26,9 +26,12 @@
             {% if nhom_cua_toi %}
             <div class="small text-muted mt-1">{% for s in nhom_cua_toi.schedules %}{{ s.day_label }} tiết {{ s.start_period }}–{{ s.end_period }}{% if s.time_label %} {{ s.time_label }}{% endif %} ({{ s.room|default:"chưa xếp phòng" }}){% if not forloop.last %} · {% endif %}{% endfor %}
                 {% if nhom_cua_toi.study_start %} · học {{ nhom_cua_toi.study_start|date:"d/m/Y" }} → {{ nhom_cua_toi.study_end|date:"d/m/Y" }}{% endif %}</div>
+            {% with g=nhom_cua_toi %}{% include "dangky/_buoi_nghi.html" %}{% endwith %}
             {% endif %}
         </div>
-        {% if is_open %}
+        {% if deferred %}
+        <p class="small mb-0"><span class="badge-status badge-secondary">Bảo lưu đợt sau</span> Bạn đã được duyệt bảo lưu nên không học đợt này. Liên hệ Trung tâm nếu muốn thay đổi.</p>
+        {% elif is_open %}
         <form method="post" action="{% url 'students:dk_chon' c.id %}">{% csrf_token %}
             <label class="visually-hidden" for="chonNhom">Đổi sang nhóm</label>
             <select id="chonNhom" name="group_id" class="form-select" required>
@@ -41,6 +44,33 @@
         <p class="small text-muted mb-0"><i class="fa-solid fa-lock"></i> {% if c.status == 'SCHEDULED' %}Đợt chưa mở – bạn xem trước lịch các nhóm; chọn / đổi nhóm được khi đợt mở.{% elif sv.group_id %}Đợt đã đóng – nhóm trên là nhóm chính thức của bạn.{% else %}Đợt đã đóng – Trung tâm sẽ xếp nhóm cho bạn.{% endif %}</p>
         {% endif %}
     </div>
+
+    {% if is_open or change_request %}
+    <section id="de-xuat" class="dk-request card mb-3"><div class="card-body d-flex flex-wrap gap-3 justify-content-between align-items-center">
+        <div class="flex-grow-1">
+            <div class="small fw-bold text-uppercase text-muted mb-1">Đề xuất thay đổi</div>
+            {% if change_request %}
+            <p class="mb-1"><span class="badge-status badge-{% if change_request.status == 'PENDING' %}warning{% elif change_request.status == 'APPROVED' %}success{% elif change_request.status == 'REJECTED' %}danger{% else %}secondary{% endif %}">{{ change_request.status_label }}</span>
+                <b>{{ change_request.summary }}</b></p>
+            <p class="small text-muted mb-1">Lý do: {{ change_request.reason }}</p>
+            {% if change_request.decision_note %}<p class="small mb-1">Trung tâm phản hồi: {{ change_request.decision_note }}</p>{% endif %}
+            {% if change_request.status == 'PENDING' %}<p class="small text-muted mb-0">Nhóm hiện tại được giữ nguyên trong khi chờ duyệt.</p>
+            {% elif change_request.status == 'APPROVED' and change_request.kind == 'MODE' and not sv.group_id %}<p class="small mb-0">Đã chuyển hình thức học: hãy chọn nhóm mới bên dưới khi đợt còn mở.</p>{% endif %}
+            {% else %}
+            <p class="small text-muted mb-0">{% if mode_based and other_mode %}Muốn đổi sang học {{ other_mode_label|lower }} hoặc bảo lưu sang đợt sau?{% else %}Muốn bảo lưu sang đợt sau?{% endif %} Gửi đề xuất kèm lý do để Trung tâm duyệt.</p>
+            {% endif %}
+        </div>
+        {% if is_open %}
+        {% if change_request.status == 'PENDING' %}
+        <form method="post" action="{% url 'students:dk_de_xuat' c.id %}" onsubmit="return confirm('Rút đề xuất này?')">{% csrf_token %}
+            <input type="hidden" name="action" value="withdraw"><input type="hidden" name="request_id" value="{{ change_request.id }}">
+            <button class="btn btn-outline-secondary btn-sm">Rút đề xuất</button></form>
+        {% elif not deferred %}
+        <button type="button" class="btn btn-outline-humg-blue btn-sm" data-bs-toggle="modal" data-bs-target="#deXuatModal">Gửi đề xuất</button>
+        {% endif %}
+        {% endif %}
+    </div></section>
+    {% endif %}
 
     <div class="dk-tabs" role="tablist">
         <button type="button" role="tab" id="tab-nhom" aria-controls="nhom" aria-selected="true" data-dk-tab="nhom">So sánh các nhóm <span>{{ groups|length }}</span></button>
@@ -62,6 +92,7 @@
                 </div>
                 {% if g.subject_name %}<div class="dk-subject">{{ g.subject_name }}</div>{% endif %}
                 <div class="dk-window"><span>THỜI GIAN HỌC</span>{% if g.study_start %}{{ g.study_start|date:"d/m/Y" }} → {{ g.study_end|date:"d/m/Y" }}{% else %}Chưa xác định{% endif %}</div>
+                {% include "dangky/_buoi_nghi.html" %}
                 <div class="dk-sched">
                     {% for s in g.schedules %}
                     <div class="dk-sched-row"><div class="dk-day"><small>{% if s.day_of_week == 8 %}CN{% else %}THỨ{% endif %}</small>{% if s.day_of_week != 8 %}{{ s.day_of_week }}{% endif %}</div>
@@ -73,7 +104,7 @@
                     <div><span class="small text-muted">Sĩ số</span> <strong><span data-dem>{{ g.registered }}</span>/{{ g.capacity }}</strong>
                         <div class="dk-bar {% if g.is_over_plan %}is-over{% endif %}"><i style="width:{{ g.percent|unlocalize }}%"></i></div></div>
                     {% if mode_based and g.is_full and g.id != sv.group_id %}<span class="badge-status badge-secondary">Đã đầy</span>
-                    {% elif is_open and g.id != sv.group_id %}
+                    {% elif is_open and g.id != sv.group_id and not deferred %}
                     <form method="post" action="{% url 'students:dk_chon' c.id %}" onsubmit="return confirm('{% if sv.group_id %}Đổi sang{% else %}Chọn{% endif %} Nhóm {{ g.group_code|escapejs }}?')">{% csrf_token %}
                         <input type="hidden" name="group_id" value="{{ g.id }}"><button class="btn btn-outline-humg-blue btn-sm">Chọn nhóm này</button></form>
                     {% endif %}
@@ -87,6 +118,28 @@
         {% include "dangky/_lich_tuan.html" with nhom_id=sv.group_id %}
     </section>
 </div>
+
+{% if is_open and not deferred and change_request.status != 'PENDING' %}
+<div class="modal fade" id="deXuatModal" tabindex="-1" aria-labelledby="deXuatTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" action="{% url 'students:dk_de_xuat' c.id %}" class="modal-content">{% csrf_token %}
+        <div class="modal-header"><h5 class="modal-title" id="deXuatTitle">Gửi đề xuất</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body">
+            <fieldset class="mb-3"><legend class="form-label fw-semibold fs-6">Nội dung đề xuất</legend>
+                {% if mode_based and other_mode %}
+                <div class="form-check mb-2"><input class="form-check-input" type="radio" name="kind" value="MODE" id="kMode" required>
+                    <label class="form-check-label" for="kMode"><b>Đổi sang học {{ other_mode_label|lower }}</b><small class="d-block text-muted">Hiện tại: {{ sv.learning_mode_label|lower }}. Khi được duyệt, chỗ ở nhóm cũ được trả lại, bạn tự chọn nhóm mới khi đợt còn mở.</small></label></div>
+                {% endif %}
+                <div class="form-check"><input class="form-check-input" type="radio" name="kind" value="DEFER" id="kDefer" required>
+                    <label class="form-check-label" for="kDefer"><b>Bảo lưu sang đợt sau</b><small class="d-block text-muted">Khi được duyệt, bạn không học đợt này. Chỗ đã đăng ký được trả lại.</small></label></div>
+            </fieldset>
+            <label class="form-label fw-semibold" for="lyDo">Lý do <span class="text-danger" aria-hidden="true">*</span></label>
+            <textarea id="lyDo" name="reason" class="form-control" rows="4" minlength="5" maxlength="500" required></textarea>
+            <div class="form-text">Ít nhất 5 ký tự, tối đa 500. Nhóm hiện tại được giữ nguyên đến khi Trung tâm duyệt.</div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button class="btn btn-humg-blue">Gửi đề xuất</button></div>
+    </form></div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}

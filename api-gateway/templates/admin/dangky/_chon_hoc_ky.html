@@ -1,0 +1,3 @@
+{% if hoc_kys %}<div class="col-12"><label class="form-label" for="{{ pfx }}HkDm">Chọn học kỳ từ danh mục</label>
+                    <select id="{{ pfx }}HkDm" class="form-select" data-hk-dm{% if pfx == "tao" %} data-auto="1"{% endif %} data-hk="{{ pfx }}Hk" data-nh="{{ pfx }}Nh"><option value="">— Gõ tay bên dưới —</option>{% for h in hoc_kys %}<option value="{{ h.loai }}|{{ h.nam_hoc }}"{% if h.hien_tai %} data-hien-tai="1"{% endif %}>{{ h.ten }}{% if h.hien_tai %} (hiện tại){% endif %}</option>{% endfor %}</select>
+                    <div class="form-text">Điền sẵn Học kỳ và Năm học. Quản lý tại <a href="{% url 'hoc_ky_list' %}">Danh mục học kỳ</a>.</div></div>{% endif %}

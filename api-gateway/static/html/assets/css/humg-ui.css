@@ -3590,6 +3590,25 @@ html[data-theme="dark"] .dk-cal-block small, html[data-theme="dark"] .dk-cal-blo
 html[data-theme="dark"] .dk-group.is-mine, html[data-theme="dark"] .dk-mine { background: #13281f; border-color: #2c6b52; }
 html[data-theme="dark"] .dk-group-code strong { color: #e6efff; }
 
+/* V16: ngày nghỉ trên lịch tuần và thẻ nhóm */
+.dk-cal-head .is-off { background: #fff4e5; }
+.dk-cal-head .is-off span { color: #9a5b00; }
+.dk-cal-col.is-off { background: repeating-linear-gradient(135deg, #fffaf2 0 10px, #fff4e5 10px 20px); }
+.dk-cal-off { background: #fff; border: 1px dashed #e0a24a; border-radius: 10px; color: #7a4a00; font-size: 12px; left: 6px; padding: 8px; position: absolute; right: 6px; text-align: center; top: 8px; z-index: 3; }
+.dk-cal-off b { display: block; font-size: 13px; }
+.dk-cal-off span, .dk-cal-off small { display: block; }
+.dk-cal-off small { color: #8a6a3a; margin-top: 2px; }
+.dk-days-off { align-items: center; color: #4b5768; display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 4px 0 8px; }
+.dk-off-item { background: #fff4e5; border: 1px solid #f1c98a; border-radius: 999px; color: #7a4a00; font-size: 11.5px; padding: 1px 8px; }
+.dk-bulk legend { font-size: 12.5px; }
+.dk-lessons input[type="time"] { min-width: 6.4rem; }
+.dk-lessons input[data-k="room"] { min-width: 6.5rem; }
+.dk-lessons input[type="date"] { min-width: 8.8rem; }
+html[data-theme="dark"] .dk-cal-head .is-off, html[data-theme="dark"] .dk-off-item { background: #3a2a12; color: #f6d39a; border-color: #6b4a1c; }
+html[data-theme="dark"] .dk-cal-col.is-off { background: repeating-linear-gradient(135deg, #241c10 0 10px, #2c2214 10px 20px); }
+html[data-theme="dark"] .dk-cal-off { background: #1d1a14; border-color: #8a6a3a; color: #f6d39a; }
+html[data-theme="dark"] .dk-days-off { color: #c3d2ea; }
+
 /* ============================================================ Đợt xét CĐR (dx-*) */
 .dx-info .card-body { padding: 16px 20px; }
 .dx-info-grid { display: grid; gap: 12px 24px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }

@@ -74,6 +74,10 @@ Nạp thẳng vào CSDL đang chạy thì số liệu sẽ cộng thêm dữ li�
   Danh sách đã chốt thì không xoá được (giữ lịch sử): `--xoa` để lại, lần nạp sau dùng lại.
   Ai đã nạp bản cũ (danh sách gộp hai chuẩn) thì chạy `chay_demo.ps1 -LamMoi` để làm lại dữ liệu sạch.
 - 5 tin tức có ảnh bìa, 3 ảnh trang chủ (ảnh trong `scripts/demo/anh/`, tự vẽ), 3 văn bản ở trang Văn bản.
+- 2 **ngày nghỉ** chung: Tết Dương lịch 01/01/2027 và Tết Nguyên đán 01/02 – 14/02/2027 (ngày **dự kiến** của bản demo,
+  thay bằng thông báo chính thức). Tết rơi vào lịch 3 nhóm TATC: mỗi nhóm trừ 4 buổi.
+- 3 **đề xuất bảo lưu** trong đợt TATC: 1 chờ duyệt, 1 đã duyệt (sinh viên rời nhóm), 1 bị từ chối có phản hồi.
+- Danh mục **Khóa học** (K62–K71) và **Học kỳ** (3 năm học gần nhất, chưa điền ngày): đây là danh mục thật, `--xoa` không xoá.
 
 ## 4. Phần "nhập trực tiếp" khi demo
 
@@ -105,6 +109,27 @@ Nhà trường; Trung tâm đối chiếu sao kê, ai đã nộp mới có tên 
 
 Chưa có (chờ chốt): đăng ký thi bảo lưu một phần (lệ phí 150.000 đồng, mã MS03/MS04 của form), chuyển đăng ký khi
 hoãn thi, lọc đối tượng theo khóa / hệ / khoa. Sao kê chỉ dùng được một lần: muốn chạy lại thì nạp lại dữ liệu demo.
+
+## 4c. Demo ngày nghỉ, giờ học, đề xuất của sinh viên, file điểm danh (port bản V18 phần mềm TATC)
+
+1. `demo_canbo` → Đào tạo → **Ngày nghỉ**: thấy Tết Nguyên đán "12 buổi · 3 nhóm". Bấm **Thêm ngày nghỉ**, chọn từ gợi ý
+   (vd Giỗ Tổ Hùng Vương), chọn ngày, bấm **2 ngày** – ô "Đến hết ngày" tự điền.
+2. Mở đợt TATC → tab **Theo nhóm**: mỗi nhóm hiện "24 buổi học thực tế · trừ 4 buổi nghỉ". Tab **Theo tuần** → bấm tới
+   tuần 08/02/2027: các ngày ghi **Nghỉ – Tết Nguyên đán**, "1 buổi không học"; lịch gốc của nhóm không đổi.
+3. **Sửa nhóm và lịch**: chọn giờ bắt đầu – kết thúc (lưu dạng 17h30 – 20h30), **Thời gian học chung** để đặt cùng ngày
+   cho mọi buổi; dòng tóm tắt báo tổng buổi, buổi nghỉ, buổi học thực tế. Giờ kết thúc trước giờ bắt đầu thì không lưu.
+4. Đăng nhập `2591060021` (Khải) → Chọn nhóm học → **Gửi đề xuất** → Bảo lưu sang đợt sau, ghi lý do. Nhóm giữ nguyên
+   khi chờ; Khải có thể **Rút đề xuất**.
+5. `demo_canbo` → nút **Đề xuất** (có số đang chờ): **Từ chối** phải ghi phản hồi; **Duyệt** trả lại chỗ ở nhóm cũ.
+   Bộ lọc **Đang bảo lưu**, nút **Hủy bảo lưu**. Tab Danh sách sinh viên có lọc "Bảo lưu đợt sau", "Đề xuất chờ duyệt".
+6. **Xuất Excel cả đợt** (mẫu DS điểm danh): sheet Tổng hợp, Chưa đăng ký (sinh viên bảo lưu xếp cuối, kèm lý do), mỗi
+   nhóm một sheet 15 buổi, có SĐT, ô GV, tên xếp theo bảng chữ cái tiếng Việt. Mẫu cũ DanhsachTATC ở mũi tên cạnh nút.
+7. Form **Sửa sinh viên** gọn (bỏ Phái, Mã lớp, HL, Ghi chú; dữ liệu cũ vẫn giữ). Sinh viên → **Các lớp đang mở**: lớp
+   bồi dưỡng CĐR đang nhận đăng ký, nhóm học của đợt đang mở (lịch, phòng, số buổi thực tế, số chỗ còn), ngày nghỉ sắp tới.
+8. Đào tạo → **Khóa học**, **Học kỳ**: thêm / sửa danh mục. Form tạo đợt có ô **Chọn học kỳ từ danh mục** (chọn sẵn học kỳ hiện tại).
+
+Đổi hình thức học (trực tiếp ↔ trực tuyến) chỉ có ở đợt phân hình thức (TKB có cột Hình thức học, hoặc đợt phân lớp
+bồi dưỡng CĐR); đợt TATC của bản demo là đợt cũ nên sinh viên chỉ có lựa chọn bảo lưu.
 
 ## 5. Demo đăng ký lớp bồi dưỡng CĐR (đối soát, phân lớp, bảo lưu)
 
