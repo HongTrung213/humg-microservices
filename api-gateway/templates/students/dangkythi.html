@@ -44,6 +44,7 @@
                     {% endif %}
                     <div class="col-sm-6"><label class="form-label" for="sdt-{{ x.d.id }}">Số điện thoại</label><input id="sdt-{{ x.d.id }}" name="sdt" type="tel" class="form-control" value="{{ sdt }}" required autocomplete="tel"></div>
                     <div class="col-sm-6"><label class="form-label" for="gc-{{ x.d.id }}">Ghi chú (nếu có)</label><input id="gc-{{ x.d.id }}" name="ghi_chu" class="form-control" maxlength="255"></div>
+                    {% include 'students/_cau_hoi.html' with ds=x.d.cau_hoi px=x.d.id %}
                     {% if x.d.le_phi_text %}<p class="col-12 small mb-0" aria-live="polite">Lệ phí phải nộp: <b data-tien>{{ x.d.le_phi_text }}</b> · mã <b data-ma>{{ x.d.ma_toan_phan }}</b> (ghi trong nội dung chuyển khoản, mã QR tự điền).</p>{% endif %}
                     <div class="col-12"><button class="btn btn-primary" {% if not co_cdr %}disabled{% endif %}>Đăng ký dự thi</button>
                         <span class="small text-muted ms-2">Họ tên, ngày sinh, lớp lấy theo hồ sơ{% if sv %} ({{ sv.ho_ten }}{% if sv.lop %}, {{ sv.lop }}{% endif %}){% endif %}.</span></div>

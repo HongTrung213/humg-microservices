@@ -4,6 +4,7 @@
 {% block breadcrumb_items %}<li class="breadcrumb-item">Đào tạo</li><li class="breadcrumb-item active" aria-current="page">Đăng ký chứng nhận</li>{% endblock %}
 {% block page_actions %}
 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#cauHinhModal"><i class="fa-solid fa-sliders"></i> Cấu hình</button>
+<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#cauHoiModal"><i class="fa-solid fa-list-check"></i> Câu hỏi form{% if cq_so %} <span class="badge text-bg-light border">{{ cq_so }}</span>{% endif %}</button>
 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#themModal"><i class="fa-solid fa-user-plus"></i> Nhập hộ đăng ký</button>
 <a class="btn btn-primary btn-sm" href="{% url 'cn_xuat' %}?{{ xuat_qs }}"><i class="fa-solid fa-file-arrow-down"></i> Xuất Excel theo bộ lọc</a>
 {% endblock %}
@@ -56,7 +57,7 @@
                 <tr>
                     <td><input type="checkbox" class="form-check-input cn-chon" name="ids" value="{{ r.id }}" aria-label="Chọn {{ r.ho_ten }} – {{ r.loai_label }}"></td>
                     <td class="text-nowrap fw-semibold">{{ r.ma_dang_ky }}</td>
-                    <td style="min-width:190px"><strong>{{ r.ho_ten }}</strong><div class="small text-muted text-nowrap">MSSV {{ r.ma_sv }}</div>{% if r.ngay_sinh_text or r.sdt %}<div class="small text-muted text-nowrap">{% if r.ngay_sinh_text %}NS {{ r.ngay_sinh_text }}{% endif %}{% if r.ngay_sinh_text and r.sdt %} · {% endif %}{{ r.sdt }}</div>{% endif %}{% if r.ghi_chu %}<div class="small text-muted">SV ghi chú: {{ r.ghi_chu }}</div>{% endif %}</td>
+                    <td style="min-width:190px"><strong>{{ r.ho_ten }}</strong><div class="small text-muted text-nowrap">MSSV {{ r.ma_sv }}</div>{% if r.ngay_sinh_text or r.sdt %}<div class="small text-muted text-nowrap">{% if r.ngay_sinh_text %}NS {{ r.ngay_sinh_text }}{% endif %}{% if r.ngay_sinh_text and r.sdt %} · {% endif %}{{ r.sdt }}</div>{% endif %}{% if r.ghi_chu %}<div class="small text-muted">SV ghi chú: {{ r.ghi_chu }}</div>{% endif %}{% include 'students/_tra_loi.html' with tl=r.tra_loi %}</td>
                     <td class="small">{{ r.lop|default:"—" }}<div class="text-muted">{{ r.khoa }}</div></td>
                     <td class="small">{{ r.loai_label }}</td>
                     <td class="small" style="min-width:190px">{{ r.can_cu|default:"—" }}</td>
@@ -82,6 +83,7 @@
     {% endif %}
 </div>
 
+{% url 'cn_cau_hoi' as cq_action %}{% include 'admin/_cau_hoi_modal.html' with cq_id='cauHoiModal' cq_tieu_de='Câu hỏi trên form đăng ký chứng nhận' cq_dot='Áp dụng cho các đăng ký từ nay (đợt tháng hiện tại)' %}
 {# ---------------------------------------------------------------- cấu hình #}
 <div class="modal fade" id="cauHinhModal" tabindex="-1" aria-labelledby="cauHinhTitle" aria-hidden="true">
     <div class="modal-dialog modal-lg"><form method="post" action="{% url 'cn_cau_hinh' %}" class="modal-content">{% csrf_token %}

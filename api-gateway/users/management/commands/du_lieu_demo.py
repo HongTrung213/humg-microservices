@@ -34,6 +34,7 @@ from openpyxl.styles import Alignment, Border, Font, Side
 
 from gateway.views import (CERT_SERVICE, CMS_SERVICE, EXAM_SERVICE, NOTIFICATION_SERVICE, STUDENT_SERVICE,
                            TRAINING_SERVICE, _mint_user_token, _svc_headers)
+from gateway import cau_hoi_mau
 from users.models import UserProfile
 
 PASSWORD = 'Cfi#Humg2026'
@@ -673,11 +674,17 @@ class Command(BaseCommand):
                                                        'ten_tai_khoan': 'TRUNG TAM NGOAI NGU - TIN HOC HUMG (DEMO)'})
         hd = ('(Dữ liệu demo) Quét mã QR trên trang này bằng app ngân hàng: số tiền và nội dung được điền sẵn đúng cú pháp. '
               'Có thể nộp trực tiếp tại Văn phòng Trung tâm.')
+        zalo = cau_hoi_mau.mau('tatcplus')
+        zalo[0].update(nhan='Tham gia nhóm Zalo lớp TATC năm 2027',
+                       goi_y='(Dữ liệu demo) Link nhóm Zalo do Trung tâm thông báo cho đợt này.')
         cau_hinh = {
-            'CDR_TH': {'hoc_phi': 868200, 'ten_mon': 'Bồi dưỡng và ôn luyện CĐR CNTT (CNTTplus01)'},
-            'CDR_NN': {'hoc_phi': 1740200, 'ten_mon': 'Bồi dưỡng và ôn luyện CĐR Ngoại ngữ (cdrTA02)'},
+            'CDR_TH': {'hoc_phi': 868200, 'ten_mon': 'Bồi dưỡng và ôn luyện CĐR CNTT (CNTTplus01)',
+                       'cau_hoi': cau_hoi_mau.mau('boi_duong')},
+            'CDR_NN': {'hoc_phi': 1740200, 'ten_mon': 'Bồi dưỡng và ôn luyện CĐR Ngoại ngữ (cdrTA02)',
+                       'cau_hoi': cau_hoi_mau.mau('boi_duong')},
             'TATCPLUS': {'hoc_phi': 1635300, 'ten_mon': 'Tiếng Anh tăng cường TATCPlus', 'si_so_toi_thieu': 15,
-                         'cac_dot_bao_luu': 'Đợt 3 năm 2026 (Tháng 9, 10 năm 2026)\nĐợt 4 năm 2026 (Tháng 10, 11 năm 2026)'}}
+                         'cac_dot_bao_luu': 'Đợt 3 năm 2026 (Tháng 9, 10 năm 2026)\nĐợt 4 năm 2026 (Tháng 10, 11 năm 2026)',
+                         'cau_hoi': zalo}}
         for loai, them_ch in cau_hinh.items():
             self._req('PATCH', bdu + f'cau-hinh/{loai}/', json=dict({
                 'mo_dang_ky': '1', 'si_so_toi_thieu': 20, 'si_so_toi_da': 40, 'cho_truc_tiep': '1', 'cho_truc_tuyen': '1',
@@ -691,12 +698,13 @@ class Command(BaseCommand):
         rnd.shuffle(chua_nn)
         tao = {'CDR_TH': [], 'CDR_NN': [], 'TATCPLUS': []}
 
-        def them(loai, s, hinh_thuc, ghi_chu='', bao_luu_tu=''):
+        def them(loai, s, hinh_thuc, ghi_chu='', bao_luu_tu='', tra_loi=None):
             khoa = s.get('khoa_hoc') or (f"K{s['_nam'] - 1955}" if s.get('_nam') else '')
             try:
                 d = self.post(bdu + 'dang-ky/them/', json_body={
                     'loai': loai, 'ma_sv': s['ma_sv'], 'ho_ten': s['ho_ten'], 'lop': s.get('lop') or '',
-                    'khoa': khoa, 'hinh_thuc': hinh_thuc, 'ghi_chu': ghi_chu, 'bao_luu_tu': bao_luu_tu})
+                    'khoa': khoa, 'hinh_thuc': hinh_thuc, 'ghi_chu': ghi_chu, 'bao_luu_tu': bao_luu_tu,
+                    'tra_loi': tra_loi or {}})
             except Loi:
                 return None
             self.ghi('dang_ky_bd', d['id'])
@@ -723,7 +731,8 @@ class Command(BaseCommand):
         tatc = []
         for i, s in enumerate(k_moi[:7]):
             if them('TATCPLUS', s, 'OFFLINE' if i % 3 else 'ONLINE',
-                    bao_luu_tu='Đợt 3 năm 2026 (Tháng 9, 10 năm 2026)' if i == 6 else ''):
+                    bao_luu_tu='Đợt 3 năm 2026 (Tháng 9, 10 năm 2026)' if i == 6 else '',
+                    tra_loi={'q1': 'Chưa tham gia' if i in (2, 5) else 'Đã tham gia'}):
                 tatc.append(s)
         self.luu_manifest()
         self.sao_ke_hoc_phi(chua_th, chua_nn, tatc)
@@ -1025,10 +1034,14 @@ class Command(BaseCommand):
         cac_dot_bl = '\n'.join(('Đợt I năm học 2025-2026', 'Đợt II+III năm học 2025-2026',
                                  'Đợt IV, V, VI, VII năm học 2025-2026', 'Đợt I năm học 2026-2027',
                                  'Đợt II năm học 2026-2027'))                 # như Câu 5 của form
-        for d in (dot_th, dot_nn):
+        # Câu hỏi riêng của đợt theo form cũ: "xin hoãn / vắng thi đợt trước" (tên đợt trước đổi theo từng đợt)
+        for d, truoc in ((dot_th, 'Đợt III năm học 2026-2027'), (dot_nn, 'Đợt II năm học 2026-2027')):
             self._req('PATCH', dkt + f"dot/{d['id']}/cau-hinh/", json={
                 'mo_dang_ky': '1', 'han_dang_ky': han, 'le_phi': '250000', 'le_phi_bao_luu': '150000',
-                'cac_dot_bao_luu': cac_dot_bl, 'huong_dan_nop_tien': hd})
+                'cac_dot_bao_luu': cac_dot_bl, 'huong_dan_nop_tien': hd,
+                'cau_hoi': cau_hoi_mau.mau('thi_cdr', truoc)})
+        # Form đăng ký chứng nhận: cách nhận (câu "người nhận hộ" chỉ hiện khi nhờ nhận hộ)
+        self._req('PATCH', CERT_SERVICE + 'chungnhan/cau-hinh/', json={'cau_hoi': cau_hoi_mau.mau('chung_nhan')})
 
         nhan_vat = {nv['ma_sv'] for nv in NHAN_VAT}
         lich_th, lich_nn = getattr(self, 'lich_cntt_iii', set()), getattr(self, 'lich_nn_i', set())

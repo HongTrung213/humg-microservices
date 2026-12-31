@@ -159,6 +159,8 @@ class CauHinhLopBoiDuong(models.Model):
     mau_noi_dung = models.CharField('Cú pháp nội dung chuyển khoản', max_length=100, blank=True, default='')
     cac_dot_bao_luu = models.TextField('Các đợt được bảo lưu, không phải nộp lại (mỗi dòng một đợt)', blank=True,
                                        default='')
+    cau_hoi = models.JSONField('Câu hỏi bổ sung của đợt đăng ký', default=list, blank=True,
+                               help_text='Câu hỏi riêng từng đợt trên form đăng ký (xem dangky/cau_hoi.py)')
     updated_by = models.CharField(max_length=150, blank=True, default='')
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -200,6 +202,7 @@ class DangKyBoiDuong(models.Model):
     ly_do = models.CharField('Ghi chú của cán bộ', max_length=255, blank=True, default='')
     # Sinh viên hoãn học ở đợt trước, đã nộp học phí (như Câu 8 form TATCPlus): không phải nộp lại, chờ Trung tâm xác nhận
     bao_luu_tu = models.CharField('Bảo lưu từ đợt', max_length=120, blank=True, default='')
+    tra_loi = models.JSONField('Câu trả lời câu hỏi bổ sung', default=list, blank=True)
     so_tien_da_nop = models.PositiveIntegerField('Số tiền đã nộp', null=True, blank=True)
     ma_giao_dich = models.CharField('Mã giao dịch ngân hàng', max_length=60, blank=True, default='')
     # Đợt phân lớp đang chứa đăng ký này (null = còn trong danh sách chờ).

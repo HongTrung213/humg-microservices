@@ -1,0 +1,19 @@
+{# Câu hỏi bổ sung của đợt trên form sinh viên. Tham số: ds (danh sách câu hỏi), px (tiền tố id cho duy nhất trên trang) #}
+{% for c in ds %}
+<div class="{% if c.kieu == 'doan' or c.kieu == 'mot' or c.kieu == 'nhieu' %}col-12{% else %}col-sm-6{% endif %}" data-cq{% if c.hien_khi %} data-cq-hien-ma="{{ c.hien_khi.ma }}" data-cq-hien-gt="{{ c.hien_khi.gia_tri }}" hidden{% endif %}>
+    {% if c.kieu == 'mot' or c.kieu == 'nhieu' %}
+    <fieldset {% if c.kieu == 'nhieu' and c.bat_buoc %}data-cq-nhieu-bat-buoc{% endif %}{% if c.goi_y %} aria-describedby="cq-{{ px }}-{{ c.ma }}-gy"{% endif %}>
+        <legend class="form-label fs-6 mb-1">{{ c.nhan }}{% if c.bat_buoc %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</legend>
+        {% for o in c.lua_chon %}<div class="form-check"><input class="form-check-input" type="{% if c.kieu == 'mot' %}radio{% else %}checkbox{% endif %}" name="cq_{{ c.ma }}" value="{{ o }}" id="cq-{{ px }}-{{ c.ma }}-{{ forloop.counter }}"{% if c.kieu == 'mot' and c.bat_buoc %} required{% endif %}{% if c.hien_khi %} disabled{% endif %}>
+            <label class="form-check-label" for="cq-{{ px }}-{{ c.ma }}-{{ forloop.counter }}">{{ o }}</label></div>{% endfor %}
+        {% if c.kieu == 'nhieu' and c.bat_buoc %}<div class="invalid-feedback d-block" data-cq-thieu hidden>Chọn ít nhất một mục.</div>{% endif %}
+    </fieldset>
+    {% else %}
+    <label class="form-label" for="cq-{{ px }}-{{ c.ma }}">{{ c.nhan }}{% if c.bat_buoc %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
+    {% if c.kieu == 'doan' %}<textarea id="cq-{{ px }}-{{ c.ma }}" name="cq_{{ c.ma }}" class="form-control" rows="2" maxlength="2000"{% if c.bat_buoc %} required{% endif %}{% if c.hien_khi %} disabled{% endif %}{% if c.goi_y %} aria-describedby="cq-{{ px }}-{{ c.ma }}-gy"{% endif %}></textarea>
+    {% else %}<input id="cq-{{ px }}-{{ c.ma }}" name="cq_{{ c.ma }}" class="form-control" maxlength="300"
+        type="{% if c.kieu == 'ngay' %}date{% elif c.kieu == 'email' %}email{% else %}text{% endif %}"{% if c.kieu == 'so' %} inputmode="decimal" pattern="-?[0-9]+([.,][0-9]+)?"{% endif %}{% if c.kieu == 'email' %} autocomplete="email"{% endif %}{% if c.bat_buoc %} required{% endif %}{% if c.hien_khi %} disabled{% endif %}{% if c.goi_y %} aria-describedby="cq-{{ px }}-{{ c.ma }}-gy"{% endif %}>{% endif %}
+    {% endif %}
+    {% if c.goi_y %}<div class="form-text" id="cq-{{ px }}-{{ c.ma }}-gy">{{ c.goi_y|urlize }}</div>{% endif %}
+</div>
+{% endfor %}

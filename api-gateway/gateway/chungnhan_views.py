@@ -19,6 +19,7 @@ from django.urls import reverse
 from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
+from . import cau_hoi_mau as cq
 from .access import admin_required, vai_tro
 from .boiduong_views import _ho_so
 from .dangky_views import _json, _ma_sv
@@ -98,7 +99,8 @@ def sv_cn(request):
             messages.error(request, f'Hệ thống chưa ghi nhận bạn đạt CĐR {", ".join(chua_dat)}. Nếu bạn đã thi đạt, '
                                     'hãy gửi Yêu cầu hỗ trợ kèm ngày thi và điểm để Trung tâm kiểm tra.')
         else:
-            data = dict(_ho_so_gui(sv), loai=chon, sdt=request.POST.get('sdt', ''), ghi_chu=request.POST.get('ghi_chu', ''))
+            data = dict(_ho_so_gui(sv), loai=chon, sdt=request.POST.get('sdt', ''), ghi_chu=request.POST.get('ghi_chu', ''),
+                        tra_loi=cq.tra_loi_tu_form(request.POST))
             for m in mon:
                 if m['loai'] in chon:
                     data[f'can_cu_{m["loai"]}'] = m['nguon']
@@ -161,8 +163,10 @@ def cn_dang_ky(request):
     trang = Paginator(rows, size).get_page(g.get('page'))
     trang.links = list(trang.paginator.get_elided_page_range(trang.number, on_each_side=1, on_ends=1))
     giu = {k: v for k, v in (*loc.items(), ('size', g.get('size', ''))) if v}
+    ch = data.get('cau_hinh') or {}
     return render(request, 'admin/chungnhan/dang_ky.html', {
-        'ch': data.get('cau_hinh') or {}, 'cac_ky': data.get('cac_ky') or [], 'loc': loc,
+        **cq.ngu_canh('chung_nhan', ch.get('cau_hoi'), so_dang_ky=sum(v for k, v in dem.items() if k != 'ALL')),
+        'ch': ch, 'cac_ky': data.get('cac_ky') or [], 'loc': loc,
         'tabs': [(k, t, dem.get(k, 0)) for k, t in LOC], 'trang': trang, 'size': size, 'co_trang': CO_TRANG,
         'tong': data.get('tong', len(rows)), 'cac_loai': LOAI.items(),
         'giu_qs': urlencode(giu), 'xuat_qs': urlencode({k: v for k, v in loc.items() if v})})
@@ -174,6 +178,17 @@ def cn_cau_hinh(request):
     data = {'mo_dang_ky': '1' if request.POST.get('mo_dang_ky') else '0',
             'huong_dan': request.POST.get('huong_dan', ''), 'link_uy_quyen': request.POST.get('link_uy_quyen', '')}
     _bao(request, call_api(request, 'PATCH', CN + 'cau-hinh/', data=data))
+    return _ve()
+
+
+@admin_required
+@require_POST
+def cn_cau_hoi(request):
+    ds = cq.json_tu_form(request.POST)
+    if ds is None:
+        messages.error(request, 'Danh sách câu hỏi không hợp lệ, vui lòng thử lại.')
+    else:
+        _bao(request, call_api(request, 'PATCH', CN + 'cau-hinh/', data={'cau_hoi': ds}))
     return _ve()
 
 

@@ -38,6 +38,7 @@
                     <p class="small mt-2 mb-0">Đã nhận {{ r.ngay_nhan_text }}{% if r.nguoi_nhan_ho %} – người nhận hộ: {{ r.nguoi_nhan_ho }}{% endif %}. Cần cấp lại, vui lòng liên hệ Trung tâm.</p>
                     {% endif %}
                     {% if r.ly_do %}<p class="small text-muted mb-2">Ghi chú của Trung tâm: {{ r.ly_do }}</p>{% endif %}
+                    {% include 'students/_tra_loi.html' with tl=r.tra_loi %}
                     {% if r.huy_duoc %}<form method="post" action="{% url 'students:cn_huy' r.id %}" onsubmit="return confirm('Hủy đăng ký {{ r.ma_dang_ky }}?')">{% csrf_token %}<button class="btn btn-outline-danger btn-sm">Hủy đăng ký</button></form>{% endif %}
                 </div>
                 {% endwith %}
@@ -63,7 +64,8 @@
                     {% for m in co_the %}<div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="loai" value="{{ m.loai }}" id="loai-{{ m.loai }}" checked><label class="form-check-label" for="loai-{{ m.loai }}">{{ m.ten }}</label></div>{% endfor %}
                 </fieldset>
                 <div class="col-sm-6"><label class="form-label" for="cn-sdt">Số điện thoại</label><input id="cn-sdt" name="sdt" type="tel" class="form-control" value="{{ sdt }}" required autocomplete="tel"></div>
-                <div class="col-sm-6"><label class="form-label" for="cn-gc">Ghi chú (nếu có)</label><input id="cn-gc" name="ghi_chu" class="form-control" maxlength="255" placeholder="vd: nhờ bạn nhận hộ"></div>
+                <div class="col-sm-6"><label class="form-label" for="cn-gc">Ghi chú (nếu có)</label><input id="cn-gc" name="ghi_chu" class="form-control" maxlength="255"{% if not ch.cau_hoi %} placeholder="vd: nhờ bạn nhận hộ"{% endif %}></div>
+                {% include 'students/_cau_hoi.html' with ds=ch.cau_hoi px='cn' %}
                 <div class="col-12"><button class="btn btn-primary">Đăng ký</button>
                     <span class="small text-muted ms-2">Họ tên, ngày sinh, lớp lấy theo hồ sơ{% if sv %} ({{ sv.ho_ten }}{% if sv.lop %}, {{ sv.lop }}{% endif %}){% endif %}. Thông tin sai, vui lòng gửi yêu cầu hỗ trợ.</span></div>
             </form>

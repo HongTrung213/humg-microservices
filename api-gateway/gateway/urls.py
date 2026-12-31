@@ -184,6 +184,7 @@ urlpatterns = [
     # Đăng ký lớp bồi dưỡng CĐR (Tin học, Ngoại ngữ): cấu hình, đối soát, phân lớp
     path('admin/lop-boi-duong-cdr/', boiduong_views.bd_dang_ky, name='bd_dang_ky'),
     path('admin/lop-boi-duong-cdr/cau-hinh/<str:loai>/', boiduong_views.bd_cau_hinh, name='bd_cau_hinh'),
+    path('admin/lop-boi-duong-cdr/cau-hoi/<str:loai>/', boiduong_views.bd_cau_hoi, name='bd_cau_hoi'),
     path('admin/lop-boi-duong-cdr/them/', boiduong_views.bd_them, name='bd_them'),
     path('admin/lop-boi-duong-cdr/xuat/', boiduong_views.bd_xuat, name='bd_xuat'),
     path('admin/lop-boi-duong-cdr/doi-soat/', boiduong_views.bd_doi_soat, name='bd_doi_soat'),
@@ -196,6 +197,7 @@ urlpatterns = [
     # Đăng ký nhận chứng nhận Tin học, Ngoại ngữ
     path('admin/dang-ky-chung-nhan/', chungnhan_views.cn_dang_ky, name='cn_dang_ky'),
     path('admin/dang-ky-chung-nhan/cau-hinh/', chungnhan_views.cn_cau_hinh, name='cn_cau_hinh'),
+    path('admin/dang-ky-chung-nhan/cau-hoi/', chungnhan_views.cn_cau_hoi, name='cn_cau_hoi'),
     path('admin/dang-ky-chung-nhan/them/', chungnhan_views.cn_them, name='cn_them'),
     path('admin/dang-ky-chung-nhan/trang-thai/', chungnhan_views.cn_trang_thai, name='cn_trang_thai'),
     path('admin/dang-ky-chung-nhan/xuat/', chungnhan_views.cn_xuat, name='cn_xuat'),
@@ -209,6 +211,7 @@ urlpatterns = [
     path('admin/dang-ky-thi/doi-soat/xac-nhan/', dangkythi_views.dkt_doi_soat_xac_nhan, name='dkt_doi_soat_xac_nhan'),
     path('admin/dang-ky-thi/hoan-tien/xuat/', dangkythi_views.dkt_xuat_hoan, name='dkt_xuat_hoan'),
     path('admin/dang-ky-thi/<int:dot_id>/cau-hinh/', dangkythi_views.dkt_cau_hinh, name='dkt_cau_hinh'),
+    path('admin/dang-ky-thi/<int:dot_id>/cau-hoi/', dangkythi_views.dkt_cau_hoi, name='dkt_cau_hoi'),
     path('admin/dang-ky-thi/<int:dot_id>/them/', dangkythi_views.dkt_them, name='dkt_them'),
     path('admin/dang-ky-thi/<int:dot_id>/xuat/', dangkythi_views.dkt_xuat, name='dkt_xuat'),
     path('admin/dang-ky-thi/<int:dot_id>/doi-soat/', dangkythi_views.dkt_doi_soat, name='dkt_doi_soat'),

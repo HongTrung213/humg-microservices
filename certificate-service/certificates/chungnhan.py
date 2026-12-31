@@ -17,6 +17,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from . import cau_hoi as ch_
 from .models import CauHinhChungNhan, DangKyChungNhan as DK
 
 TT = DK.TrangThai
@@ -90,7 +91,8 @@ def cau_hinh_dict(ch=None):
     k = ky_hien_tai()
     return {'mo_dang_ky': ch.mo_dang_ky, 'huong_dan': ch.huong_dan, 'link_uy_quyen': ch.link_uy_quyen,
             'nguoi_cap_nhat': ch.nguoi_cap_nhat, 'cap_nhat_luc': _gio(ch.cap_nhat_luc),
-            'ky_hien_tai': k, 'ky_hien_tai_label': ky_label(k), 'du_kien_nhan': du_kien_nhan(k)}
+            'ky_hien_tai': k, 'ky_hien_tai_label': ky_label(k), 'du_kien_nhan': du_kien_nhan(k),
+            'cau_hoi': ch.cau_hoi or []}
 
 
 def cap_nhat_cau_hinh(data, nguoi):
@@ -104,6 +106,13 @@ def cap_nhat_cau_hinh(data, nguoi):
         if link and not link.lower().startswith(('https://', 'http://')):
             raise ChungNhanError('Đường dẫn mẫu giấy ủy quyền phải bắt đầu bằng https://')
         ch.link_uy_quyen = link[:500]
+    if 'cau_hoi' in data:
+        import json
+        raw = data.get('cau_hoi')
+        try:
+            ch.cau_hoi = ch_.chuan_hoa(json.loads(raw or '[]') if isinstance(raw, str) else raw)
+        except (ValueError, ch_.CauHoiError) as exc:
+            raise ChungNhanError(str(exc) if isinstance(exc, ch_.CauHoiError) else 'Danh sách câu hỏi không hợp lệ.')
     ch.nguoi_cap_nhat = nguoi or ch.nguoi_cap_nhat
     ch.save()
     return ch
@@ -124,6 +133,7 @@ def dang_ky_dict(dk):
         'ngay_dang_ky_text': _gio(dk.ngay_dang_ky), 'ngay_cap_nhat_text': _gio(dk.ngay_cap_nhat),
         'ngay_nhan_text': _gio(dk.ngay_nhan),
         'huy_duoc': dk.trang_thai == TT.CHO_XU_LY,
+        'tra_loi': [{'nhan': t.get('nhan', ''), 'gia_tri': ch_.chu(t)} for t in dk.tra_loi or []],
     }
 
 
@@ -160,8 +170,12 @@ def _tao(ma_sv, data, nguoi_tao=''):
             f'{ho_ten} ({ma_sv}) đã đăng ký chứng nhận {x.get_loai_display()} – mã {x.ma_dang_ky}, trạng thái '
             f'"{x.get_trang_thai_display()}". Cần cấp lại thì liên hệ Trung tâm.')
     sdt = ''.join(c for c in str(data.get('sdt') or '') if c.isdigit() or c == '+')[:20]
+    try:
+        tra_loi = ch_.kiem_tra(cau_hinh().cau_hoi, data.get('tra_loi'), bat_buoc=not nguoi_tao)
+    except ch_.CauHoiError as exc:
+        raise ChungNhanError(str(exc))
     sv_id = data.get('sinh_vien_id')
-    chung = dict(
+    chung = dict(tra_loi=tra_loi,
         ma_sv=ma_sv, ho_ten=ho_ten, ngay_sinh=_ngay(data.get('ngay_sinh')), lop=_chuoi(data.get('lop'), 50),
         khoa=_chuoi(data.get('khoa'), 20), sdt=sdt, email=_chuoi(data.get('email'), 150),
         sinh_vien_id=int(sv_id) if str(sv_id or '').isdigit() else None, ky=ky_hien_tai(),
@@ -286,10 +300,18 @@ def xuat_excel(qs, tieu_de):
     bold, fill = Font(bold=True), PatternFill('solid', fgColor='D9E2F3')
     for c in ws[1]:
         c.font, c.fill, c.alignment = bold, fill, Alignment(horizontal='center', vertical='center', wrap_text=True)
-    for i, dk in enumerate(qs.order_by('loai', 'lop', 'ma_sv')[:10000], 1):
+    ds = list(qs.order_by('loai', 'lop', 'ma_sv')[:10000])
+    them_cot, lay = ch_.cot_xuat(cau_hinh().cau_hoi, [dk.tra_loi for dk in ds])
+    for j, ten in enumerate(them_cot, len(COT) + 1):
+        c = ws.cell(row=1, column=j, value=ten)
+        c.font, c.fill = bold, PatternFill('solid', fgColor='FCE4D6')
+        c.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
+        ws.column_dimensions[get_column_letter(j)].width = 30
+    for i, dk in enumerate(ds, 1):
         ws.append([i, dk.ma_dang_ky, dk.ma_sv, dk.ho_ten, dk.ngay_sinh.strftime('%d/%m/%Y') if dk.ngay_sinh else '',
                    dk.lop, dk.khoa, dk.sdt, dk.email, dk.get_loai_display(), dk.can_cu, ky_label(dk.ky),
-                   _gio(dk.ngay_dang_ky), dk.get_trang_thai_display(), dk.ghi_chu, dk.ly_do, dk.nguoi_nhan_ho, ''])
+                   _gio(dk.ngay_dang_ky), dk.get_trang_thai_display(), dk.ghi_chu, dk.ly_do, dk.nguoi_nhan_ho, '']
+                  + lay(dk.tra_loi))
     for col, w in zip(range(1, len(COT) + 1), RONG):
         ws.column_dimensions[get_column_letter(col)].width = w
     for row in ws.iter_rows(min_row=2):

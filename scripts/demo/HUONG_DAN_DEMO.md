@@ -144,6 +144,23 @@ dùng được một lần: muốn chạy lại thì nạp lại dữ liệu dem
 Đổi hình thức học (trực tiếp ↔ trực tuyến) chỉ có ở đợt phân hình thức (TKB có cột Hình thức học, hoặc đợt phân lớp
 bồi dưỡng CĐR); đợt TATC của bản demo là đợt cũ nên sinh viên chỉ có lựa chọn bảo lưu.
 
+## 4d. Câu hỏi của đợt trên form đăng ký (thay câu hỏi riêng của MS Forms / Google Forms)
+
+Mỗi form đăng ký (thi CĐR, lớp bồi dưỡng / TATCPlus, chứng nhận) có mục cố định (lấy hồ sơ, SĐT, hình thức, bảo lưu…)
+và **câu hỏi của đợt** do cán bộ tự sửa: nút **Câu hỏi của đợt** (trang Đăng ký thi) hoặc **Câu hỏi form** (trang lớp
+bồi dưỡng, chứng nhận). Dữ liệu demo đã nạp sẵn mẫu theo form cũ.
+
+1. `demo_canbo` → Đợt thi → **Đăng ký dự thi CĐR** → chọn đợt CNTT IV → **Câu hỏi của đợt**: đã có câu "xin hoãn / vắng
+   thi Đợt III" (tên đợt trước tự điền). Bấm **Thêm câu hỏi**, gõ thử "Họ và tên" → phần mềm nhắc thông tin đã có trong
+   hồ sơ. Đổi thành "Lý do vắng thi đợt trước", kiểu **Đoạn văn**, **Bắt buộc**, **Hiện câu này khi** Câu 1 chọn
+   "Vắng thi (bỏ thi)" → **Lưu câu hỏi**.
+2. Cửa sổ ẩn danh, `2294010066` → **Đăng ký thi CĐR**: câu lý do chỉ hiện khi chọn "Vắng thi". Đăng ký xong, thẻ đăng ký có
+   mục **Câu trả lời trên form**.
+3. Quay lại cán bộ: dòng của sinh viên có **Câu trả lời trên form**; file Excel xuất có thêm cột cho từng câu hỏi.
+4. Đợt sau: **Chép từ đợt khác** rồi sửa tên đợt, hoặc **Dùng mẫu form cũ**. Câu trả lời cũ giữ nguyên dù câu hỏi đã sửa.
+5. Tương tự: TATCPlus (câu nhóm Zalo – dán link nhóm của đợt vào gợi ý), lớp ôn CĐR (kênh biết thông tin, email thường
+   dùng), chứng nhận (cách nhận; "Họ tên người nhận hộ" chỉ hỏi khi nhờ nhận hộ).
+
 ## 5. Demo đăng ký lớp bồi dưỡng CĐR, TATCPlus (mã QR học phí, đối soát sao kê, phân lớp, bảo lưu)
 
 Học phí lớp nộp vào **tài khoản Trung tâm** (khác lệ phí thi nộp tài khoản Trường). Dữ liệu demo dùng tài khoản giả

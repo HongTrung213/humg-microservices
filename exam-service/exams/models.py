@@ -94,6 +94,8 @@ class DotThi(models.Model):
     huong_dan_nop_tien = models.TextField('Hướng dẫn nộp lệ phí', blank=True, default='')
     han_hoan_tien = models.DateTimeField('Hạn sinh viên tự hủy được hoàn lệ phí', null=True, blank=True,
                                          help_text='Bỏ trống: lấy theo hạn đăng ký')
+    cau_hoi = models.JSONField('Câu hỏi bổ sung của đợt', default=list, blank=True,
+                               help_text='Câu hỏi riêng từng đợt trên form đăng ký (xem exams/cau_hoi.py)')
 
     class Meta:
         ordering = ['-ngay_bat_dau', '-id']
@@ -245,6 +247,7 @@ class DangKyThi(models.Model):
                                  default=HinhThuc.TOAN_PHAN)
     dot_bao_luu = models.CharField('Đợt có kết quả bảo lưu', max_length=100, blank=True, default='')
     phan_bao_luu = models.CharField('Phần được bảo lưu', max_length=10, blank=True, default='')
+    tra_loi = models.JSONField('Câu trả lời câu hỏi bổ sung', default=list, blank=True)
     trang_thai = models.CharField(max_length=14, choices=TrangThai.choices, default=TrangThai.DA_DANG_KY, db_index=True)
     ly_do = models.CharField('Ghi chú của cán bộ / lý do', max_length=255, blank=True, default='')
     nguoi_tao = models.CharField('Cán bộ nhập hộ', max_length=150, blank=True, default='')

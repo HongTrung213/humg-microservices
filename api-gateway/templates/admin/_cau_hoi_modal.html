@@ -1,0 +1,30 @@
+{# Modal sửa "Câu hỏi của đợt". Tham số: cq_id, cq_action, cq_tieu_de, cq_dot + ngu_canh() trong gateway/cau_hoi_mau.py #}
+<div class="modal fade" id="{{ cq_id }}" tabindex="-1" aria-labelledby="{{ cq_id }}-title" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable"><form method="post" action="{{ cq_action }}" class="modal-content">{% csrf_token %}
+        <input type="hidden" name="cau_hoi" value="">
+        <div class="modal-header"><div><h2 class="modal-title h5" id="{{ cq_id }}-title">{{ cq_tieu_de }}</h2>
+            {% if cq_dot %}<div class="small text-muted">{{ cq_dot }}</div>{% endif %}</div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body" data-cq-editor>
+            {% with a=cq_id|add:"-cq-hien-tai" b=cq_id|add:"-cq-mau" c=cq_id|add:"-cq-thu-vien" d=cq_id|add:"-cq-chep" %}{{ cq_hien_tai|json_script:a }}{{ cq_mau|json_script:b }}{{ cq_thu_vien|json_script:c }}{{ cq_chep|json_script:d }}{% endwith %}
+            <div class="alert alert-light border small mb-3">
+                <b>Mục cố định đã có sẵn</b> (không cần thêm): MSSV, họ tên, ngày sinh, lớp, khoa, email trường lấy theo hồ sơ;
+                số điện thoại; các mục quyết định lệ phí, hình thức, bảo lưu. Ở đây chỉ thêm câu riêng của đợt.
+                {% if cq_goi_y_mau %}<div class="mt-1 text-muted">{{ cq_goi_y_mau }}</div>{% endif %}
+                {% if cq_so_dang_ky %}<div class="mt-1 text-warning-emphasis">Đợt đã có {{ cq_so_dang_ky }} đăng ký: câu trả lời cũ giữ nguyên theo câu hỏi lúc sinh viên trả lời; câu hỏi mới chỉ áp dụng cho đăng ký sau.</div>{% endif %}
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+                <button type="button" class="btn btn-primary btn-sm" data-cq-dung-mau><i class="fa-solid fa-wand-magic-sparkles"></i> Dùng mẫu form cũ</button>
+                <button type="button" class="btn btn-outline-primary btn-sm" data-cq-them><i class="fa-solid fa-plus"></i> Thêm câu hỏi</button>
+                <div class="dropdown"><button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Thêm từ thư viện</button>
+                    <ul class="dropdown-menu" data-cq-thu-vien-list></ul></div>
+                {% if cq_chep %}<label class="visually-hidden" for="{{ cq_id }}-chep">Chép câu hỏi từ đợt khác</label>
+                <select id="{{ cq_id }}-chep" class="form-select form-select-sm" style="width:auto" data-cq-chep-chon><option value="">Chép từ đợt khác…</option></select>{% endif %}
+                <span class="small text-muted ms-auto" data-cq-dem aria-live="polite"></span>
+            </div>
+            <div class="alert alert-danger py-2 small" data-cq-loi hidden role="alert"></div>
+            <div data-cq-list></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button class="btn btn-primary">Lưu câu hỏi</button></div>
+    </form></div>
+</div>

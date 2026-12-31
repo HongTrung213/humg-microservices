@@ -24,6 +24,7 @@ from django.urls import reverse
 from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
+from . import cau_hoi_mau as cq
 from .access import admin_required, vai_tro
 from .boiduong_views import _ho_so
 from .dangky_views import _json, _ma_sv, _tep
@@ -119,7 +120,7 @@ def sv_dkt(request):
             messages.info(request, f'Bạn đã đạt (hoặc được miễn) {dot["mon"]}, không cần đăng ký thi.')
         else:
             body = dict(_ho_so_gui(sv), sdt=request.POST.get('sdt', ''), ghi_chu=request.POST.get('ghi_chu', ''),
-                        **_hinh_thuc_gui(request.POST))
+                        tra_loi=cq.tra_loi_tu_form(request.POST, dot.get('cau_hoi')), **_hinh_thuc_gui(request.POST))
             _bao(request, _goi_sv('POST', f'sv/{ma}/dang-ky/{int(did)}/', json=body), ok=(201,))
         return redirect('students:dkt')
     if resp is None or resp.status_code != 200:
@@ -185,7 +186,17 @@ def dkt_dang_ky(request):
     dot = data.get('dot') or {}
     dem = dot.get('dem') or {}
     giu = {k: v for k, v in (('dot', dot_id), ('trang_thai', tt), ('q', q), ('size', g.get('size', ''))) if v}
-    return render(request, 'admin/dangkythi/dang_ky.html', {
+    # Câu hỏi của đợt: mẫu theo form cũ điền sẵn tên đợt trước cùng môn; chép được từ đợt khác
+    truoc = ''
+    if dot:
+        cung = [d for d in dots if d.get('loai') == dot.get('loai') and not d.get('thi_thu')]
+        vi_tri = next((i for i, d in enumerate(cung) if d['id'] == dot['id']), None)
+        if vi_tri is not None and vi_tri + 1 < len(cung):       # danh sách mới nhất trước
+            truoc = cung[vi_tri + 1]['ten_dot']
+    cau_hoi = cq.ngu_canh('thi_cdr', dot.get('cau_hoi'), so_dang_ky=dem.get('ALL', 0), dot_truoc=truoc,
+                          chep_tu=[{'ten': d['ten_dot'], 'cau_hoi': d.get('cau_hoi')} for d in dots
+                                   if d['id'] != dot.get('id')])
+    return render(request, 'admin/dangkythi/dang_ky.html', {**cau_hoi,
         'dots': dots, 'dot': dot, 'dot_id': dot_id, 'tk': tong.get('tai_khoan') or {}, 'cho_hoan': tong.get('cho_hoan', 0),
         'tabs': [(k, t, dem.get(k, 0) if k != 'ALL' else dem.get('ALL', 0)) for k, t in LOC], 'loc_tt': tt, 'loc_q': q,
         'trang': trang, 'size': size, 'co_trang': CO_TRANG, 'tong': data.get('tong', len(rows)), 'giu_qs': urlencode(giu)})
@@ -200,6 +211,17 @@ def dkt_cau_hinh(request, dot_id):
             'le_phi_bao_luu': p.get('le_phi_bao_luu', ''), 'cac_dot_bao_luu': p.get('cac_dot_bao_luu', ''),
             'huong_dan_nop_tien': p.get('huong_dan_nop_tien', '')}
     _bao(request, call_api(request, 'PATCH', DKT + f'dot/{int(dot_id)}/cau-hinh/', data=data))
+    return _ve(dot_id)
+
+
+@admin_required
+@require_POST
+def dkt_cau_hoi(request, dot_id):
+    ds = cq.json_tu_form(request.POST)
+    if ds is None:
+        messages.error(request, 'Danh sách câu hỏi không hợp lệ, vui lòng thử lại.')
+    else:
+        _bao(request, call_api(request, 'PATCH', DKT + f'dot/{int(dot_id)}/cau-hinh/', data={'cau_hoi': ds}))
     return _ve(dot_id)
 
 

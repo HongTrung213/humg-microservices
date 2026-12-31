@@ -1,0 +1,4 @@
+{# Câu trả lời câu hỏi bổ sung của một đăng ký. Tham số: tl (danh sách {nhan, gia_tri}) #}
+{% if tl %}<details class="small mt-2"><summary class="text-muted">Câu trả lời trên form ({{ tl|length }})</summary>
+    <dl class="mb-0 mt-1">{% for t in tl %}<dt class="fw-normal text-muted">{{ t.nhan }}</dt><dd class="mb-1">{{ t.gia_tri|default:"—" }}</dd>{% endfor %}</dl>
+</details>{% endif %}

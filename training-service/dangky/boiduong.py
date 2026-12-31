@@ -25,6 +25,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from . import cau_hoi as ch_
 from . import thanh_toan as tt_
 from .models import (LOAI_BD, CampaignStudent, Campaign, CauHinhLopBoiDuong, ClassGroup, DangKyBoiDuong, GiaoDichHocPhi,
                      Registration, TaiKhoanHocPhi)
@@ -76,6 +77,7 @@ def cau_hinh_dict(ch):
                                                         f'{TIEN_TO[ch.loai]}00012')),
             'tu_mau': [{'ma': '{' + k + '}', 'ten': v} for k, v in TU_MAU.items()],
             'cac_dot_bao_luu': cac_dot_bao_luu(ch), 'cac_dot_bao_luu_text': ch.cac_dot_bao_luu,
+            'cau_hoi': ch.cau_hoi or [],
             'updated_by': ch.updated_by, 'updated_at': ch.updated_at.isoformat() if ch.updated_at else None}
 
 
@@ -186,9 +188,25 @@ def cap_nhat_cau_hinh(loai, data, nguoi=''):
     if 'cac_dot_bao_luu' in data:
         dong = [' '.join(x.split())[:120] for x in str(data.get('cac_dot_bao_luu') or '').splitlines() if x.strip()]
         ch.cac_dot_bao_luu = '\n'.join(dict.fromkeys(dong[:20]))
+    if 'cau_hoi' in data:
+        ch.cau_hoi = chuan_hoa_cau_hoi(data.get('cau_hoi'))
     ch.updated_by = nguoi
     ch.save()
     return ch
+
+
+def chuan_hoa_cau_hoi(raw):
+    """Câu hỏi bổ sung gửi lên dạng danh sách hoặc chuỗi JSON (từ form cấu hình)."""
+    import json
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw or '[]')
+        except ValueError:
+            raise BoiDuongError('Danh sách câu hỏi không hợp lệ.')
+    try:
+        return ch_.chuan_hoa(raw)
+    except ch_.CauHoiError as exc:
+        raise BoiDuongError(str(exc))
 
 
 # ------------------------------------------------------------------ dữ liệu
@@ -205,7 +223,8 @@ def dang_ky_dict(dk, cfg=None):
          'dot_ten': dk.dot.name if dk.dot_id else '', 'dot_status': dk.dot.status if dk.dot_id else '',
          'nhom': None, 'bao_luu_tu': dk.bao_luu_tu, 'phai_nop': tien, 'phai_nop_text': tt_.tien(tien),
          'noi_dung_ck': noi_dung_ck(dk, cfg), 'so_tien_da_nop': dk.so_tien_da_nop,
-         'so_tien_da_nop_text': tt_.tien(dk.so_tien_da_nop), 'ma_giao_dich': dk.ma_giao_dich}
+         'so_tien_da_nop_text': tt_.tien(dk.so_tien_da_nop), 'ma_giao_dich': dk.ma_giao_dich,
+         'tra_loi': [{'nhan': t.get('nhan', ''), 'gia_tri': ch_.chu(t)} for t in dk.tra_loi or []]}
     if dk.dot_id:
         hs = CampaignStudent.objects.filter(campaign_id=dk.dot_id, dang_ky=dk).select_related('registration__group').first()
         reg = getattr(hs, 'registration', None) if hs else None
@@ -271,10 +290,15 @@ def _tao_dang_ky(ma_sv, data, can_bo=False):
         if bao_luu_tu not in ds:
             raise BoiDuongError('Đợt bảo lưu không có trong danh sách Trung tâm đã thông báo.')
     try:
+        tra_loi = ch_.kiem_tra(ch.cau_hoi, data.get('tra_loi'), bat_buoc=not can_bo)
+    except ch_.CauHoiError as exc:
+        raise BoiDuongError(str(exc))
+    try:
         dk = DangKyBoiDuong.objects.create(
             loai=loai, ma_sv=ma_sv, ho_ten=ho_ten[:255], lop=(data.get('lop') or '')[:100],
             khoa=(data.get('khoa') or '')[:50], sdt=sdt, email=(data.get('email') or '')[:254],
-            hinh_thuc=hinh_thuc, ghi_chu=(data.get('ghi_chu') or '').strip()[:255], bao_luu_tu=bao_luu_tu)
+            hinh_thuc=hinh_thuc, ghi_chu=(data.get('ghi_chu') or '').strip()[:255], bao_luu_tu=bao_luu_tu,
+            tra_loi=tra_loi)
     except IntegrityError:
         raise BoiDuongError(f'{ai} đã có đăng ký lớp bồi dưỡng {ch.get_loai_display()} đang chờ xếp lớp.')
     return dk
@@ -362,11 +386,18 @@ def xuat_cho_xep(loai):
     bold, fill = Font(bold=True), PatternFill('solid', fgColor='D9E2F3')
     for c in ws[1]:
         c.font, c.fill, c.alignment = bold, fill, Alignment(horizontal='center', vertical='center', wrap_text=True)
-    for i, dk in enumerate(cho_xep(loai).order_by('hinh_thuc', 'ngay_dang_ky', 'id'), 1):
+    ds = list(cho_xep(loai).order_by('hinh_thuc', 'ngay_dang_ky', 'id'))
+    them_cot, lay = ch_.cot_xuat(ch.cau_hoi, [dk.tra_loi for dk in ds])
+    fill_q = PatternFill('solid', fgColor='FCE4D6')
+    for j, ten in enumerate(them_cot, len(COT) + 1):
+        c = ws.cell(row=1, column=j, value=ten)
+        c.font, c.fill, c.alignment = bold, fill_q, Alignment(horizontal='center', vertical='center', wrap_text=True)
+        ws.column_dimensions[get_column_letter(j)].width = 30
+    for i, dk in enumerate(ds, 1):
         ws.append([i, dk.ma_dang_ky, dk.ma_sv, dk.ho_ten, dk.lop, dk.khoa, dk.sdt, dk.email,
                    TEN_HINH_THUC.get(dk.hinh_thuc, ''), timezone.localtime(dk.ngay_dang_ky).strftime('%d/%m/%Y %H:%M'),
                    dk.get_trang_thai_display(), 'x' if dk.trang_thai in DangKyBoiDuong.DA_NOP else '',
-                   dk.ghi_chu, dk.ly_do, phai_nop(dk, cfg), noi_dung_ck(dk, cfg), dk.bao_luu_tu])
+                   dk.ghi_chu, dk.ly_do, phai_nop(dk, cfg), noi_dung_ck(dk, cfg), dk.bao_luu_tu] + lay(dk.tra_loi))
     for col, w in zip(range(1, len(COT) + 1), (6, 12, 13, 26, 14, 8, 13, 28, 13, 17, 16, 12, 28, 24, 12, 44, 28)):
         ws.column_dimensions[get_column_letter(col)].width = w
     for row in ws.iter_rows(min_row=2):

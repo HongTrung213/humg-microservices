@@ -58,6 +58,7 @@
                     {% else %}
                     <p class="small mt-2 mb-0">Học phí đang được bảo lưu. Bạn sẽ được đưa vào đợt phân lớp tiếp theo.</p>
                     {% endif %}
+                    {% include 'students/_tra_loi.html' with tl=r.tra_loi %}
                 </div>
                 {% endwith %}
                 {% elif x.dat %}
@@ -77,6 +78,7 @@
                             <select id="blv-{{ x.ch.loai }}" name="bao_luu_tu" class="form-select" disabled><option value="">Chọn đợt</option>{% for o in x.ch.cac_dot_bao_luu %}<option>{{ o }}</option>{% endfor %}</select></div>
                     </div>
                     {% endif %}
+                    {% include 'students/_cau_hoi.html' with ds=x.ch.cau_hoi px=x.ch.loai %}
                     {% if x.ch.hoc_phi_text %}<p class="col-12 small mb-0" data-bd-tien>Học phí: <b>{{ x.ch.hoc_phi_text }}</b>. Đăng ký xong sẽ có mã QR điền sẵn số tiền và nội dung chuyển khoản.</p>{% endif %}
                     <div class="col-12"><button class="btn btn-primary">Đăng ký</button>
                         <span class="small text-muted ms-2">Họ tên, lớp, khóa lấy theo hồ sơ{% if sv %} ({{ sv.ho_ten }}{% if sv.lop %}, {{ sv.lop }}{% endif %}){% endif %}.</span></div>

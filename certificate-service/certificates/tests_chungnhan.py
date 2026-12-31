@@ -147,3 +147,31 @@ class CanBoTests(TestCase):
         self.assertEqual(r.status_code, 200)
         ch = CauHinhChungNhan.lay()
         self.assertEqual((ch.mo_dang_ky, ch.huong_dan, ch.nguoi_cap_nhat), (False, 'Nhận tại phòng C403.', 'user_1'))
+
+
+class CauHoiDangKyTests(TestCase):
+    """Câu hỏi bổ sung: nhận chứng nhận trực tiếp hay nhờ người nhận hộ (câu phụ chỉ hỏi khi nhờ nhận hộ)."""
+
+    def setUp(self):
+        self.gw, self.cb = api('service'), api('staff')
+        r = self.cb.patch('/api/chungnhan/cau-hinh/', {'cau_hoi': [
+            {'ma': 'q1', 'nhan': 'Bạn nhận chứng nhận thế nào?', 'kieu': 'mot', 'bat_buoc': True,
+             'lua_chon': ['Tự nhận tại Trung tâm', 'Nhờ người nhận hộ (mang giấy ủy quyền)']},
+            {'nhan': 'Họ tên người nhận hộ', 'kieu': 'ngan', 'bat_buoc': True,
+             'hien_khi': {'ma': 'q1', 'gia_tri': 'Nhờ người nhận hộ (mang giấy ủy quyền)'}}]}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+
+    def test_cau_phu_va_xuat(self):
+        url = f'/api/chungnhan/sv/{MA}/dang-ky/'
+        r = self.gw.post(url, dict(SV, loai=['TIN_HOC'], tra_loi={'q1': 'Nhờ người nhận hộ (mang giấy ủy quyền)'}),
+                         format='json')
+        self.assertIn('Họ tên người nhận hộ', r.json()['detail'])
+        r = self.gw.post(url, dict(SV, loai=['TIN_HOC'], tra_loi={'q1': 'Nhờ người nhận hộ (mang giấy ủy quyền)',
+                                                                  'q2': 'Nguyễn Văn B'}), format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(DK.objects.get(ma_sv=MA).tra_loi[1]['gia_tri'], 'Nguyễn Văn B')
+        ws = load_workbook(BytesIO(self.cb.get('/api/chungnhan/xuat/').content)).active
+        self.assertEqual([c.value for c in ws[1]][-2:], ['Bạn nhận chứng nhận thế nào?', 'Họ tên người nhận hộ'])
+        x = self.cb.get('/api/chungnhan/').json()
+        rows = x['rows'] if isinstance(x, dict) else x
+        self.assertEqual(rows[0]['tra_loi'][1]['gia_tri'], 'Nguyễn Văn B')

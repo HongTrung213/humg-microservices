@@ -338,3 +338,42 @@ class LopOnLuyenCdrTests(TestCase):
         d = self.api.post(BAI + 'sao-ke/xem-truoc/', {'file': _sao_ke(rows)}, format='multipart').json()
         self.assertEqual([(i['ma_giao_dich'], i['ket_qua']) for i in d['items']], [('B2', 'DA_NOP')])
         self.assertEqual(r.status_code, 201)
+
+
+class CauHoiTheoDotTests(TestCase):
+    """Câu hỏi bổ sung theo đợt (vd TATCPlus: đã vào nhóm Zalo lớp chưa; lớp ôn: biết thông tin qua kênh nào)."""
+
+    def setUp(self):
+        self.api = APIClient()
+        self.api.credentials(HTTP_AUTHORIZATION=bearer('staff', 'nv.trung'))
+        self.api.patch(BAI + 'cau-hinh/TATCPLUS/', {'mo_dang_ky': '1', 'hoc_phi': '1635300', 'cau_hoi': [
+            {'nhan': 'Tham gia nhóm Zalo lớp TATC 2027', 'kieu': 'mot', 'lua_chon': ['Đã tham gia', 'Chưa tham gia'],
+             'bat_buoc': True, 'goi_y': 'Link nhóm: https://zalo.me/g/demo'},
+            {'nhan': 'Bạn biết thông tin qua kênh nào?', 'kieu': 'nhieu', 'lua_chon': ['Zalo', 'Facebook', 'Khoa']}]},
+            format='json')
+
+    def test_dang_ky_luu_cau_tra_loi_va_xuat(self):
+        ch = self.api.get(BAI + 'cau-hinh/TATCPLUS/').json()
+        self.assertEqual([c['ma'] for c in ch['cau_hoi']], ['q1', 'q2'])
+        url = BAI + 'sv/2621010009/dang-ky/'
+        base = {'loai': 'TATCPLUS', 'hinh_thuc': 'OFFLINE', 'ho_ten': 'Nguyễn Văn A', 'sdt': '0907654321'}
+        r = self.api.post(url, base, format='json')
+        self.assertIn('Tham gia nhóm Zalo', r.json()['detail'])
+        r = self.api.post(url, dict(base, tra_loi={'q1': 'Đã tham gia', 'q2': ['Khoa', 'Zalo']}), format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        r = self.api.post(BAI + 'dang-ky/them/', {'loai': 'TATCPLUS', 'ma_sv': '2621010010', 'ho_ten': 'B',
+                                                  'hinh_thuc': 'OFFLINE'}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)                   # nhập hộ: không bắt buộc trả lời
+        ds = self.api.get(BAI + 'dang-ky/', {'loai': 'TATCPLUS', 'trang_thai': ''}).json()['rows']
+        x = next(d for d in ds if d['ma_sv'] == '2621010009')
+        self.assertEqual(x['tra_loi'][1], {'nhan': 'Bạn biết thông tin qua kênh nào?', 'gia_tri': 'Zalo; Khoa'})
+        ws = load_workbook(io.BytesIO(self.api.get(BAI + 'dang-ky/xuat/', {'loai': 'TATCPLUS'}).content)).active
+        hdr = [c.value for c in ws[1]]
+        self.assertEqual(hdr[-2:], ['Tham gia nhóm Zalo lớp TATC 2027', 'Bạn biết thông tin qua kênh nào?'])
+        self.assertIn('Đã tham gia', [c.value for c in ws[2]] + [c.value for c in ws[3]])
+
+    def test_cau_hoi_sai_bao_loi(self):
+        r = self.api.patch(BAI + 'cau-hinh/TATCPLUS/', {'cau_hoi': '[{"nhan": "A", "kieu": "mot", "lua_chon": ["x"]}]'},
+                           format='json')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('ít nhất 2 lựa chọn', r.json()['detail'])

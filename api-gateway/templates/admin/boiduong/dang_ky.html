@@ -4,6 +4,7 @@
 {% block breadcrumb_items %}<li class="breadcrumb-item">Đào tạo</li><li class="breadcrumb-item active" aria-current="page">Đăng ký lớp bồi dưỡng</li>{% endblock %}
 {% block page_actions %}
 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#cauHinhModal"><i class="fa-solid fa-sliders"></i> Cấu hình</button>
+<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#cauHoiModal"><i class="fa-solid fa-list-check"></i> Câu hỏi form{% if cq_so %} <span class="badge text-bg-light border">{{ cq_so }}</span>{% endif %}</button>
 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#taiKhoanModal"><i class="fa-solid fa-building-columns"></i> Tài khoản nhận học phí</button>
 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#themModal"><i class="fa-solid fa-user-plus"></i> Nhập hộ đăng ký</button>
 <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#saoKeModal"><i class="fa-solid fa-file-invoice-dollar"></i> Tải sao kê để đối chiếu</button>
@@ -24,7 +25,7 @@
 
 <ol class="dk-steps">
     <li><b>Sinh viên đăng ký trên Cổng</b><span>Chọn hình thức học, nhận mã QR học phí (tài khoản Trung tâm); trạng thái "Đã đăng ký".</span></li>
-    <li><b>Tải sao kê để đối chiếu</b><span>Phần mềm tự khớp với đăng ký cả 3 loại lớp, xem trước rồi xác nhận. Vẫn đối soát thủ công được.</span></li>
+    <li><b>Tải sao kê để đối chiếu</b><span>Cán bộ tải file sao kê tài khoản Trung tâm (ngân hàng / TC-KT gửi định kỳ) lên; phần mềm gợi ý dòng khớp, cán bộ xem rồi bấm xác nhận. Không kết nối ngân hàng.</span></li>
     <li><b>Kiểm tra trường hợp lẻ</b><span>Chuyển thiếu, bảo lưu từ đợt trước, nộp tiền mặt: đánh dấu tay trên bảng.</span></li>
     <li><b>Tạo đợt phân lớp</b><span>Từ danh sách đã đối soát + bảo lưu. Sinh viên chọn nhóm, cán bộ xếp người còn lại.</span></li>
 </ol>
@@ -79,7 +80,7 @@
                 <tr>
                     <td>{% if r.chon_duoc %}<input type="checkbox" class="form-check-input bd-chon" name="ids" value="{{ r.id }}" aria-label="Chọn {{ r.ho_ten }}">{% endif %}</td>
                     <td class="text-nowrap fw-semibold">{{ r.ma_dang_ky }}</td>
-                    <td><strong>{{ r.ho_ten }}</strong><div class="small text-muted">MSSV {{ r.ma_sv }}</div>{% if r.bao_luu_tu %}<div class="small"><span class="badge-status badge-warning">Bảo lưu từ {{ r.bao_luu_tu|truncatechars:40 }}</span>{% if r.trang_thai == 'DA_DANG_KY' %} <span class="text-muted">chờ Trung tâm xác nhận</span>{% endif %}</div>{% endif %}{% if r.ghi_chu %}<div class="small text-muted">{{ r.ghi_chu }}</div>{% endif %}</td>
+                    <td><strong>{{ r.ho_ten }}</strong><div class="small text-muted">MSSV {{ r.ma_sv }}</div>{% if r.bao_luu_tu %}<div class="small"><span class="badge-status badge-warning">Bảo lưu từ {{ r.bao_luu_tu|truncatechars:40 }}</span>{% if r.trang_thai == 'DA_DANG_KY' %} <span class="text-muted">chờ Trung tâm xác nhận</span>{% endif %}</div>{% endif %}{% if r.ghi_chu %}<div class="small text-muted">{{ r.ghi_chu }}</div>{% endif %}{% include 'students/_tra_loi.html' with tl=r.tra_loi %}</td>
                     <td class="small">{{ r.lop|default:"—" }}<div class="text-muted">{{ r.khoa }}</div></td>
                     <td class="text-nowrap small">{{ r.sdt|default:"—" }}</td>
                     <td class="small">{{ r.hinh_thuc_label }}</td>
@@ -107,6 +108,7 @@
     {% endif %}
 </div>
 
+{% url 'bd_cau_hoi' loai as cq_action %}{% include 'admin/_cau_hoi_modal.html' with cq_id='cauHoiModal' cq_tieu_de='Câu hỏi trên form đăng ký lớp' cq_dot=loai_label %}
 {# ---------------------------------------------------------------- cấu hình #}
 <div class="modal fade" id="cauHinhModal" tabindex="-1" aria-labelledby="cauHinhTitle" aria-hidden="true">
     <div class="modal-dialog modal-lg"><form method="post" action="{% url 'bd_cau_hinh' loai %}" class="modal-content">{% csrf_token %}

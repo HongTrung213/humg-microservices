@@ -18,6 +18,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from . import cau_hoi_mau as cq
 from .access import admin_required
 from .dangky_views import _bao, _chi_sinh_vien, _goi_sv, _json, _ma_sv, _tai_xuong, _tep
 from .views import STUDENT_SERVICE, TRAINING_SERVICE, _cached_get_json, call_api, parallel_api_get
@@ -57,6 +58,9 @@ def bd_dang_ky(request):
     loai = _loai(g.get('loai'))
     tt = g.get('trang_thai') if g.get('trang_thai') in dict(LOC) else 'CHO_XEP'
     params = {'loai': loai, 'trang_thai': tt, 'hinh_thuc': g.get('hinh_thuc', ''), 'q': g.get('q', '')}
+    r2 = call_api(request, 'GET', BD + 'cau-hinh/')          # cấu hình các loại lớp khác: để chép câu hỏi
+    ds_cfg = _json(r2, []) if r2 is not None and r2.status_code == 200 else []
+    cfg_khac = {c.get('loai'): c for c in ds_cfg if isinstance(c, dict)} if isinstance(ds_cfg, list) else {}
     resp = call_api(request, 'GET', BD + 'dang-ky/', params=params)
     if resp is None or resp.status_code != 200:
         _bao(request, resp)
@@ -77,7 +81,11 @@ def bd_dang_ky(request):
     for h in cb.get('hinh_thuc') or []:
         h['chua'] = h.get('tong', 0) - h.get('da_doi_soat', 0)
     cb['du_ds'] = [h for h in cb.get('hinh_thuc') or [] if h.get('du')]
-    return render(request, 'admin/boiduong/dang_ky.html', {
+    cau_hoi = cq.ngu_canh('tatcplus' if loai == 'TATCPLUS' else 'boi_duong', (ch or {}).get('cau_hoi'),
+                          so_dang_ky=sum(dem.get(k, 0) for k in ('DA_DANG_KY', 'DA_DOI_SOAT', 'BAO_LUU', 'DA_XEP_LOP', 'HUY')),
+                          chep_tu=[{'ten': f'Lớp {t}', 'cau_hoi': c.get('cau_hoi')} for k, t in LOAI.items()
+                                   for c in [cfg_khac.get(k) or {}] if k != loai])
+    return render(request, 'admin/boiduong/dang_ky.html', {**cau_hoi,
         'loai': loai, 'loai_label': LOAI[loai], 'cac_loai': LOAI.items(), 'ch': ch, 'cb': cb,
         'tk': data.get('tai_khoan') or {},
         'loc': [(k, t, dem.get(k, 0)) for k, t in LOC], 'loc_tt': tt,
@@ -96,6 +104,18 @@ def bd_cau_hinh(request, loai):
     for k in ('mo_dang_ky', 'cho_truc_tiep', 'cho_truc_tuyen'):
         data[k] = '1' if request.POST.get(k) else '0'
     _bao(request, call_api(request, 'PATCH', BD + f'cau-hinh/{loai}/', data=data))
+    return _ve(loai)
+
+
+@admin_required
+@require_POST
+def bd_cau_hoi(request, loai):
+    loai = _loai(loai)
+    ds = cq.json_tu_form(request.POST)
+    if ds is None:
+        messages.error(request, 'Danh sách câu hỏi không hợp lệ, vui lòng thử lại.')
+    else:
+        _bao(request, call_api(request, 'PATCH', BD + f'cau-hinh/{loai}/', data={'cau_hoi': ds}))
     return _ve(loai)
 
 
@@ -275,7 +295,8 @@ def sv_bd(request):
             data = {'loai': loai, 'hinh_thuc': request.POST.get('hinh_thuc', ''), 'sdt': request.POST.get('sdt', ''),
                     'ghi_chu': request.POST.get('ghi_chu', ''), 'ho_ten': sv.get('ho_ten', ''), 'lop': sv.get('lop') or '',
                     'khoa': sv.get('khoa_hoc') or '', 'email': sv.get('email_truong') or sv.get('email_ca_nhan') or '',
-                    'bao_luu_tu': request.POST.get('bao_luu_tu', '') if request.POST.get('da_nop_truoc') else ''}
+                    'bao_luu_tu': request.POST.get('bao_luu_tu', '') if request.POST.get('da_nop_truoc') else '',
+                    'tra_loi': cq.tra_loi_tu_form(request.POST)}
             _bao(request, _goi_sv('POST', f'bd/sv/{ma}/dang-ky/', json=data), ok=(201,))
         return redirect('students:bd')
     resp = _goi_sv('GET', f'bd/sv/{ma}/')

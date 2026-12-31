@@ -6,6 +6,7 @@
 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#taiKhoanModal"><i class="fa-solid fa-building-columns"></i> Tài khoản nhận lệ phí</button>
 {% if dot.id %}
 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#cauHinhModal"><i class="fa-solid fa-sliders"></i> Cấu hình đợt</button>
+<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#cauHoiModal"><i class="fa-solid fa-list-check"></i> Câu hỏi của đợt{% if cq_so %} <span class="badge text-bg-light border">{{ cq_so }}</span>{% endif %}</button>
 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#themModal"><i class="fa-solid fa-user-plus"></i> Nhập hộ</button>
 <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#saoKeModal"><i class="fa-solid fa-file-invoice-dollar"></i> Tải sao kê để đối chiếu</button>
 <div class="btn-group">
@@ -82,7 +83,7 @@
                 <tr>
                     <td><input type="checkbox" class="form-check-input dkt-chon" name="ids" value="{{ r.id }}" aria-label="Chọn {{ r.ho_ten }}"></td>
                     <td class="text-nowrap fw-semibold">{{ r.ma_dang_ky }}</td>
-                    <td style="min-width:190px"><strong>{{ r.ho_ten }}</strong><div class="small text-muted text-nowrap">MSSV {{ r.ma_sv }}</div><div class="small">{% if r.bao_luu %}Bảo lưu {{ r.phan_bao_luu_label }} · thi lại <b>{{ r.phan_du_thi }}</b><span class="d-block text-muted">{{ r.dot_bao_luu }}</span>{% else %}Thi đủ các phần{% endif %}</div>{% if r.ngay_sinh_text or r.sdt %}<div class="small text-muted text-nowrap">{% if r.ngay_sinh_text %}NS {{ r.ngay_sinh_text }}{% endif %}{% if r.ngay_sinh_text and r.sdt %} · {% endif %}{{ r.sdt }}</div>{% endif %}{% if r.ghi_chu %}<div class="small text-muted">SV ghi chú: {{ r.ghi_chu }}</div>{% endif %}</td>
+                    <td style="min-width:190px"><strong>{{ r.ho_ten }}</strong><div class="small text-muted text-nowrap">MSSV {{ r.ma_sv }}</div><div class="small">{% if r.bao_luu %}Bảo lưu {{ r.phan_bao_luu_label }} · thi lại <b>{{ r.phan_du_thi }}</b><span class="d-block text-muted">{{ r.dot_bao_luu }}</span>{% else %}Thi đủ các phần{% endif %}</div>{% if r.ngay_sinh_text or r.sdt %}<div class="small text-muted text-nowrap">{% if r.ngay_sinh_text %}NS {{ r.ngay_sinh_text }}{% endif %}{% if r.ngay_sinh_text and r.sdt %} · {% endif %}{{ r.sdt }}</div>{% endif %}{% if r.ghi_chu %}<div class="small text-muted">SV ghi chú: {{ r.ghi_chu }}</div>{% endif %}{% include 'students/_tra_loi.html' with tl=r.tra_loi %}</td>
                     <td class="small">{{ r.lop|default:"—" }}<div class="text-muted">{{ r.khoa }}</div></td>
                     <td class="small text-nowrap">{{ r.ngay_dang_ky_text }}{% if r.nguoi_tao %}<div class="text-muted">cán bộ nhập hộ</div>{% endif %}</td>
                     <td class="small">{% if r.trang_thai == 'DA_DANG_KY' %}<div class="text-nowrap">Phải nộp <b>{{ r.so_tien_phai_nop_text|default:"—" }}</b> · {{ r.ma_le_phi }}</div>{% else %}<div class="text-muted text-nowrap">{{ r.ma_le_phi }} · {{ r.so_tien_phai_nop_text }}</div>{% endif %}
@@ -108,6 +109,7 @@
     {% endif %}
 </div>
 
+{% if dot.id %}{% url 'dkt_cau_hoi' dot.id as cq_action %}{% include 'admin/_cau_hoi_modal.html' with cq_id='cauHoiModal' cq_tieu_de='Câu hỏi của đợt trên form đăng ký thi' cq_dot=dot.ten_dot %}{% endif %}
 {# ---------------------------------------------------------------- cấu hình đợt #}
 <div class="modal fade" id="cauHinhModal" tabindex="-1" aria-labelledby="cauHinhTitle" aria-hidden="true">
     <div class="modal-dialog modal-lg"><form method="post" action="{% url 'dkt_cau_hinh' dot.id %}" class="modal-content">{% csrf_token %}

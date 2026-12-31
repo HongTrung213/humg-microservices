@@ -99,6 +99,8 @@ class CauHinhChungNhan(models.Model):
     mo_dang_ky = models.BooleanField('Mở đăng ký trên Cổng', default=True)
     huong_dan = models.TextField('Hướng dẫn cho sinh viên', blank=True, default=HUONG_DAN_CHUNG_NHAN)
     link_uy_quyen = models.URLField('Đường dẫn mẫu giấy ủy quyền', max_length=500, blank=True, default='')
+    cau_hoi = models.JSONField('Câu hỏi bổ sung trên form đăng ký', default=list, blank=True,
+                               help_text='Câu hỏi riêng theo đợt (tháng) – xem certificates/cau_hoi.py')
     nguoi_cap_nhat = models.CharField(max_length=150, blank=True, default='')
     cap_nhat_luc = models.DateTimeField(auto_now=True)
 
@@ -140,6 +142,7 @@ class DangKyChungNhan(models.Model):
     ky = models.CharField('Tháng đăng ký (YYYY-MM)', max_length=7, db_index=True)
     can_cu = models.CharField('Căn cứ đạt CĐR khi đăng ký', max_length=300, blank=True, default='')
     ghi_chu = models.CharField('Ghi chú của sinh viên', max_length=255, blank=True, default='')
+    tra_loi = models.JSONField('Câu trả lời câu hỏi bổ sung', default=list, blank=True)
     trang_thai = models.CharField(max_length=12, choices=TrangThai.choices, default=TrangThai.CHO_XU_LY, db_index=True)
     ly_do = models.CharField('Ghi chú của cán bộ / lý do', max_length=255, blank=True, default='')
     nguoi_nhan_ho = models.CharField('Người nhận hộ (ủy quyền)', max_length=150, blank=True, default='')

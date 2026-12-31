@@ -34,4 +34,5 @@
         <p class="small mt-2 mb-0">Đã hoàn {{ r.so_tien_hoan_text }} ({{ r.ngay_hoan_text }}).</p>
     {% endif %}
     {% if r.ly_do and r.trang_thai != 'DA_DANG_KY' %}<p class="small text-muted mb-0 mt-1">Ghi chú: {{ r.ly_do }}</p>{% endif %}
+    {% include 'students/_tra_loi.html' with tl=r.tra_loi %}
 </div>

@@ -4,6 +4,10 @@ set -u
 cd "$(dirname "$0")/.."
 export DJANGO_TEST_SQLITE=1 SECRET_KEY=${SECRET_KEY:-test} MEDIA_ROOT=${MEDIA_ROOT:-/tmp/humg_test_media}
 loi=0
+# Module dùng chung được chép vào từng service: các bản phải giống hệt nhau
+for f in training-service/dangky/cau_hoi.py certificate-service/certificates/cau_hoi.py; do
+  cmp -s exam-service/exams/cau_hoi.py "$f" || { echo "LỖI: $f khác exam-service/exams/cau_hoi.py"; loi=1; }
+done
 for pair in api-gateway:users student-service:students training-service:training,dangky exam-service:exams certificate-service:certificates notification-service:notifications cms-service:cms report-service:reports; do
   s=${pair%%:*}; app=${pair#*:}
   echo "===== $s"
