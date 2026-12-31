@@ -340,3 +340,22 @@ class BoiDuongSinhVienTests(TestCase):
         self.client.login(username='nv3', password=PW)
         r = self.client.get('/dang-ky-lop-boi-duong/')
         self.assertEqual(r['Location'], '/admin/dang-ky-lop/')
+
+
+class LocBaoLuuCanBoTests(TestCase):
+    def setUp(self):
+        tao('nv1', 'staff')
+        self.client.login(username='nv1', password=PW)
+
+    def test_loc_bao_luu_tu_dot_truoc(self):
+        ds = {'cau_hinh': CH_TATC, 'dem': {'CHO_XEP': 3, 'BAO_LUU_TU': 2, 'BAO_LUU_CHO': 1}, 'rows': [], 'trang_thai': 'CHO_XEP',
+              'canh_bao': CB, 'tai_khoan': TK}
+        with mock.patch('gateway.boiduong_views.call_api', return_value=resp(200, ds)) as api:
+            r = self.client.get('/admin/lop-boi-duong-cdr/?loai=TATCPLUS&bao_luu=1')
+        self.assertEqual(api.call_args.kwargs['params']['bao_luu'], '1')
+        self.assertContains(r, '<option value="1" selected>Bảo lưu từ đợt trước (2)</option>', html=False)
+        self.assertContains(r, '1 chờ Trung tâm xác nhận')
+        with mock.patch('gateway.boiduong_views.call_api', return_value=resp(200, {'message': 'OK'})):
+            r = self.client.post('/admin/lop-boi-duong-cdr/trang-thai/', {'loai': 'TATCPLUS', 'ids': ['1'],
+                                                                         'trang_thai': 'DA_DOI_SOAT', '_bao_luu': '1'})
+        self.assertIn('bao_luu=1', r['Location'])

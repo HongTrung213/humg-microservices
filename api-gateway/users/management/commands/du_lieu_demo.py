@@ -481,9 +481,11 @@ class Command(BaseCommand):
         self._nhap(d, 'lich', self._luu_file(self.file_lich('Đợt II năm học 2026-2027', 'CNTT', rows_l),
                                               'da_nap_06_DS_thi_CDR_CNTT_Dot_II_2026-2027.xlsx'), 'DS_thi.xlsx')
         rows = []
+        self.kq_th_ii = {}                         # kết quả đợt này: dùng để chọn ca đăng ký bảo lưu ở đợt IV
         for s in ung:
             r = self._kq_cntt(s, 82 if s is anh else None, vang=(s is not anh and rnd.random() < 0.05))
             rows.append(r)
+            self.kq_th_ii[s['ma_sv']] = r
             if r['tong'] >= 50:
                 self.dat_th.add(s['ma_sv'])
         n = self._nhap(d, 'diem', self._luu_file(self.file_kq('HỘI ĐỒNG KIỂM TRA CHUẨN ĐẦU RA CÔNG NGHỆ THÔNG TIN NĂM HỌC 2026-2027',
@@ -1035,11 +1037,13 @@ class Command(BaseCommand):
                                  'Đợt IV, V, VI, VII năm học 2025-2026', 'Đợt I năm học 2026-2027',
                                  'Đợt II năm học 2026-2027'))                 # như Câu 5 của form
         # Câu hỏi riêng của đợt theo form cũ: "xin hoãn / vắng thi đợt trước" (tên đợt trước đổi theo từng đợt)
-        for d, truoc in ((dot_th, 'Đợt III năm học 2026-2027'), (dot_nn, 'Đợt II năm học 2026-2027')):
+        # Điểm tối thiểu của phần bảo lưu: đợt CNTT đặt 20/20 (dữ liệu demo, Trung tâm quyết định); đợt NN để trống ->
+        # danh sách chỉ hiện điểm để cán bộ xem
+        for d, truoc, ng in ((dot_th, 'Đợt III năm học 2026-2027', ('20', '20')), (dot_nn, 'Đợt II năm học 2026-2027', ('', ''))):
             self._req('PATCH', dkt + f"dot/{d['id']}/cau-hinh/", json={
                 'mo_dang_ky': '1', 'han_dang_ky': han, 'le_phi': '250000', 'le_phi_bao_luu': '150000',
                 'cac_dot_bao_luu': cac_dot_bl, 'huong_dan_nop_tien': hd,
-                'cau_hoi': cau_hoi_mau.mau('thi_cdr', truoc)})
+                'cau_hoi': cau_hoi_mau.mau('thi_cdr', truoc), 'nguong_bao_luu_1': ng[0], 'nguong_bao_luu_2': ng[1]})
         # Form đăng ký chứng nhận: cách nhận (câu "người nhận hộ" chỉ hiện khi nhờ nhận hộ)
         self._req('PATCH', CERT_SERVICE + 'chungnhan/cau-hinh/', json={'cau_hoi': cau_hoi_mau.mau('chung_nhan')})
 
@@ -1064,17 +1068,43 @@ class Command(BaseCommand):
                   and s['ma_sv'] not in nhan_vat and s is not sv_demo]
         rnd.shuffle(cho_th)
         rnd.shuffle(cho_nn)
+        # Ca bảo lưu để demo đối chiếu điểm đợt cũ (Đợt II 2026-2027 đã nhập điểm): một bạn Trắc nghiệm >= 25 (hợp lệ),
+        # một bạn khai Thực hành < 25 (dưới điểm tối thiểu); một bạn khai đợt chưa có trong phần mềm (chưa có điểm)
+        kq = getattr(self, 'kq_th_ii', {})
+        truot = [s for s in cho_th if kq.get(s['ma_sv']) and kq[s['ma_sv']]['tong'] < 50 and not kq[s['ma_sv']].get('ghi_chu')]
+        # thêm các bạn trượt đợt II còn lại (có thể đã có lịch đợt III) để chắc chắn có ca hợp lệ
+        truot += [s for s in cu if s not in truot and s is not sv_demo and s['ma_sv'] not in nhan_vat
+                  and kq.get(s['ma_sv']) and kq[s['ma_sv']]['tong'] < 50 and not kq[s['ma_sv']].get('ghi_chu')]
+        hop_le = next((s for s in truot if kq[s['ma_sv']]['d1'] >= 20), None)
+        duoi = next((s for s in truot if s is not hop_le and 0 < kq[s['ma_sv']]['d2'] < 20), None)
+        for i, s in ((1, hop_le), (6, duoi)):
+            if s is not None:
+                if s in cho_th:
+                    cho_th.remove(s)
+                cho_th.insert(i, s)
+        # Sinh viên tự đăng ký khi demo đã thi CĐR CNTT đợt II nhưng chưa đạt: Trắc nghiệm 28, Thực hành 14 -> khi chọn
+        # "Bảo lưu một phần" form hiện điểm cũ để chọn đúng đợt, đúng phần
+        dot_ii = self._tao_dot('DEMO-CNTT-II-2627', 'CDR_TH', 2, '2026-2027', '2026-11-14', '2026-11-15',
+                               'Chuẩn đầu ra Công nghệ thông tin')
+        r = dict(ma_sv=sv_demo['ma_sv'], ho=sv_demo['_ho'], ten=sv_demo['_ten'], d1=28, d2=14, tong=42, xl='Không đạt')
+        self._nhap(dot_ii, 'diem', self._luu_file(self.file_kq(
+            'HỘI ĐỒNG KIỂM TRA CHUẨN ĐẦU RA CÔNG NGHỆ THÔNG TIN NĂM HỌC 2026-2027',
+            'KẾT QUẢ KIỂM TRA CHUẨN ĐẦU RA CÔNG NGHỆ THÔNG TIN ĐỢT II NĂM HỌC 2026-2027 (BỔ SUNG)', 'CNTT', [r]),
+            'da_nap_07b_KQ_CDR_CNTT_Dot_II_2026-2027_bo_sung.xlsx'), 'KQ_CNTT.xlsx', 'cntt')
         tao = {'th': [], 'nn': []}
         ck = {}                                                   # id -> (nội dung CK, số tiền phải nộp)
-        # Vị trí (trong danh sách tạo được) đăng ký bảo lưu một phần: CNTT 1 đã nộp, 6 chờ nộp; Ngoại ngữ 4 chờ nộp
-        bao_luu = {'th': {1: 'TN', 6: 'TH'}, 'nn': {4: 'NOI'}}
+        # Vị trí (trong danh sách tạo được) đăng ký bảo lưu: CNTT 1 đã nộp, 6 và 10 chờ nộp; Ngoại ngữ 4 chờ nộp
+        bao_luu = {'th': {1: ('TN', 'Đợt II năm học 2026-2027' if hop_le else 'Đợt I năm học 2026-2027'),
+                          6: ('TH', 'Đợt II năm học 2026-2027' if duoi else 'Đợt I năm học 2026-2027'),
+                          10: ('TN', 'Đợt I năm học 2026-2027')},
+                   'nn': {4: ('NOI', 'Đợt I năm học 2026-2027')}}
 
         def them(dot, nhom, s):
-            phan = bao_luu[nhom].get(len(tao[nhom]))
+            phan, dot_bl = bao_luu[nhom].get(len(tao[nhom]), (None, ''))
             body = {'ma_sv': s['ma_sv'], 'ho_ten': s['ho_ten'], 'lop': s.get('lop') or '',
                     'khoa': f"K{s['_nam'] - 1955}", 'sinh_vien_id': s['id']}
             if phan:
-                body.update(hinh_thuc='BAO_LUU', phan_bao_luu=phan, dot_bao_luu='Đợt I năm học 2026-2027')
+                body.update(hinh_thuc='BAO_LUU', phan_bao_luu=phan, dot_bao_luu=dot_bl)
             try:
                 x = self.post(dkt + f"dot/{dot['id']}/them/", json_body=body)
             except Loi:
@@ -1156,7 +1186,7 @@ class Command(BaseCommand):
         self.luu_manifest()
         nn_dat = 'đã đạt CĐR Ngoại ngữ' if sv_demo['ma_sv'] in self.dat_nn else 'chưa đạt CĐR Ngoại ngữ'
         self.ok(f"{dot_th['ma_dot']}: {len(th)} đăng ký (6 đã nộp, 1 chờ hoàn); {dot_nn['ma_dot']}: {len(nn)} đăng ký "
-                f"(3 đã nộp). Lệ phí thi đủ 250.000 đồng, bảo lưu một phần 150.000 đồng (3 đăng ký), "
+                f"(3 đã nộp). Lệ phí thi đủ 250.000 đồng, bảo lưu một phần 150.000 đồng ({sum(len(v) for v in bao_luu.values())} đăng ký, đối chiếu điểm đợt cũ), "
                 f"hạn 17:00 26/02/2027. Sinh viên tự đăng ký khi demo: "
                 f"{sv_demo['ma_sv']} {sv_demo['ho_ten']} (khóa 67, chưa đạt CĐR Tin học, {nn_dat}). "
                 f"File sao kê mẫu: 1_SAO_KE_LE_PHI_THI_DEMO.xlsx ({len(dong)} giao dịch)")

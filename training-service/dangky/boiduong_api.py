@@ -74,6 +74,14 @@ def dang_ky_list(request):
             qs = qs.filter(dot__isnull=True)
     if p.get('hinh_thuc'):
         qs = qs.filter(hinh_thuc=p['hinh_thuc'])
+    # Bảo lưu từ đợt trước (khai trên form, không nộp học phí) / phải nộp học phí
+    bao_luu = DangKyBoiDuong.objects.filter(loai=loai).exclude(bao_luu_tu='')
+    dem['BAO_LUU_TU'] = bao_luu.exclude(trang_thai='HUY').count()
+    dem['BAO_LUU_CHO'] = bao_luu.filter(trang_thai='DA_DANG_KY').count()
+    if p.get('bao_luu') == '1':
+        qs = qs.exclude(bao_luu_tu='')
+    elif p.get('bao_luu') == '0':
+        qs = qs.filter(bao_luu_tu='')
     q = ' '.join((p.get('q') or '').split())[:100]
     if q:
         f = Q(ma_sv__icontains=q) | Q(ho_ten__icontains=q) | Q(lop__icontains=q) | Q(sdt__icontains=q)

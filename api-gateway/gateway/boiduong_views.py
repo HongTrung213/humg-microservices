@@ -57,7 +57,8 @@ def bd_dang_ky(request):
     g = request.GET
     loai = _loai(g.get('loai'))
     tt = g.get('trang_thai') if g.get('trang_thai') in dict(LOC) else 'CHO_XEP'
-    params = {'loai': loai, 'trang_thai': tt, 'hinh_thuc': g.get('hinh_thuc', ''), 'q': g.get('q', '')}
+    bl = g.get('bao_luu') if g.get('bao_luu') in ('0', '1') else ''
+    params = {'loai': loai, 'trang_thai': tt, 'hinh_thuc': g.get('hinh_thuc', ''), 'q': g.get('q', ''), 'bao_luu': bl}
     r2 = call_api(request, 'GET', BD + 'cau-hinh/')          # cấu hình các loại lớp khác: để chép câu hỏi
     ds_cfg = _json(r2, []) if r2 is not None and r2.status_code == 200 else []
     cfg_khac = {c.get('loai'): c for c in ds_cfg if isinstance(c, dict)} if isinstance(ds_cfg, list) else {}
@@ -75,7 +76,7 @@ def bd_dang_ky(request):
     trang = Paginator(data.get('rows') or [], size).get_page(g.get('page'))
     trang.links = list(trang.paginator.get_elided_page_range(trang.number, on_each_side=1, on_ends=1))
     giu = {k: v for k, v in (('loai', loai), ('trang_thai', tt), ('hinh_thuc', g.get('hinh_thuc', '')),
-                             ('q', g.get('q', '')), ('size', g.get('size', ''))) if v}
+                             ('bao_luu', bl), ('q', g.get('q', '')), ('size', g.get('size', ''))) if v}
     ch = data.get('cau_hinh') or {}
     cb = data.get('canh_bao') or {}
     for h in cb.get('hinh_thuc') or []:
@@ -87,9 +88,9 @@ def bd_dang_ky(request):
                                    for c in [cfg_khac.get(k) or {}] if k != loai])
     return render(request, 'admin/boiduong/dang_ky.html', {**cau_hoi,
         'loai': loai, 'loai_label': LOAI[loai], 'cac_loai': LOAI.items(), 'ch': ch, 'cb': cb,
-        'tk': data.get('tai_khoan') or {},
+        'tk': data.get('tai_khoan') or {}, 'dem': dem,
         'loc': [(k, t, dem.get(k, 0)) for k, t in LOC], 'loc_tt': tt,
-        'loc_ht': g.get('hinh_thuc', ''), 'loc_q': g.get('q', ''), 'trang': trang, 'size': size, 'co_trang': CO_TRANG,
+        'loc_ht': g.get('hinh_thuc', ''), 'loc_bl': bl, 'loc_q': g.get('q', ''), 'trang': trang, 'size': size, 'co_trang': CO_TRANG,
         'giu_qs': '&'.join(f'{k}={v}' for k, v in giu.items()), 'tong': len(data.get('rows') or []),
         'cho_phan_lop': sum(h.get('da_doi_soat', 0) for h in cb.get('hinh_thuc') or []),
     })
@@ -240,7 +241,7 @@ def bd_trang_thai(request):
         _bao(request, call_api(request, 'POST', BD + 'dang-ky/trang-thai/', data={
             'ids': [int(x) for x in ids], 'trang_thai': request.POST.get('trang_thai', ''),
             'ly_do': request.POST.get('ly_do', '')}))
-    tro_ve = {k: request.POST.get('_' + k, '') for k in ('trang_thai', 'hinh_thuc', 'q', 'size', 'page')}
+    tro_ve = {k: request.POST.get('_' + k, '') for k in ('trang_thai', 'hinh_thuc', 'bao_luu', 'q', 'size', 'page')}
     return _ve(loai, **tro_ve)
 
 

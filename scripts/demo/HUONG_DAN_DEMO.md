@@ -144,6 +144,26 @@ dùng được một lần: muốn chạy lại thì nạp lại dữ liệu dem
 Đổi hình thức học (trực tiếp ↔ trực tuyến) chỉ có ở đợt phân hình thức (TKB có cột Hình thức học, hoặc đợt phân lớp
 bồi dưỡng CĐR); đợt TATC của bản demo là đợt cũ nên sinh viên chỉ có lựa chọn bảo lưu.
 
+## 4c. Bảo lưu: lọc, đối chiếu điểm đợt cũ, điểm tối thiểu
+
+**Thi bảo lưu một phần** (form Đăng ký thi CĐR). Sinh viên đăng ký vào đợt thi đang mở và khai đợt cũ + phần được bảo lưu.
+Phần mềm tự đối chiếu với điểm từng phần đã nhập (Trắc nghiệm / Thực hành; Nghe + Đọc + Viết / Nói).
+
+1. `demo_canbo` → **Đăng ký dự thi CĐR** → đợt CNTT IV → ô lọc **Bảo lưu một phần** (hoặc bấm "… cần kiểm tra điểm đợt cũ").
+   Ba ca demo: **Hợp lệ** (Trắc nghiệm 23, tối thiểu 20), **Phần bảo lưu dưới điểm tối thiểu** (Thực hành 14),
+   **Chưa có điểm đợt đó** (khai Đợt I năm học 2026-2027 – đợt chưa có trong phần mềm, cán bộ kiểm tra hồ sơ lưu).
+2. **Cấu hình đợt** → "Điểm tối thiểu để bảo lưu Phần 1 / Phần 2" (demo đặt 20/20 – **số thật do Trung tâm quyết định**).
+   Bỏ trống thì danh sách chỉ hiện điểm phần bảo lưu để cán bộ xem.
+3. Đợt NN III: ca bảo lưu khai Đợt I năm học 2026-2027 báo "chưa nhập điểm". Nhập file `0_NHAP_TRUC_TIEP_KQ_CDR_NN_Dot_I_2026-2027.xlsx`
+   vào đợt NN I rồi mở lại: kết quả đối chiếu tự cập nhật.
+4. File **Xuất danh sách** (đối soát) có thêm cột Phần bảo lưu, Đợt bảo lưu, Đối chiếu bảo lưu; file dự thi có cột Đối chiếu bảo lưu.
+5. Sinh viên `2294010066` (đã thi CNTT đợt II, chưa đạt): chọn **Bảo lưu một phần** → form hiện "Kết quả của bạn trong
+   24 tháng: Trắc nghiệm 28 · Thực hành 14" để chọn đúng đợt, đúng phần. Sinh viên không thấy kết quả đối chiếu.
+
+**Bảo lưu học phí lớp** (TATCPlus, lớp bồi dưỡng): trang **Đăng ký lớp bồi dưỡng** → ô lọc **Bảo lưu từ đợt trước**;
+dòng tóm tắt báo số đăng ký chờ Trung tâm xác nhận. Danh sách đã nộp ở Đợt 3, 4 năm 2026 nằm ngoài phần mềm (MS Forms cũ)
+nên cán bộ đối chiếu rồi bấm **Đánh dấu Đã đối soát**.
+
 ## 4d. Câu hỏi của đợt trên form đăng ký (thay câu hỏi riêng của MS Forms / Google Forms)
 
 Mỗi form đăng ký (thi CĐR, lớp bồi dưỡng / TATCPlus, chứng nhận) có mục cố định (lấy hồ sơ, SĐT, hình thức, bảo lưu…)

@@ -377,3 +377,25 @@ class CauHoiTheoDotTests(TestCase):
                            format='json')
         self.assertEqual(r.status_code, 400)
         self.assertIn('ít nhất 2 lựa chọn', r.json()['detail'])
+
+
+class LocBaoLuuTests(TestCase):
+    """Lọc đăng ký bảo lưu từ đợt trước (không nộp học phí) trên danh sách lớp."""
+
+    def setUp(self):
+        self.api = APIClient()
+        self.api.credentials(HTTP_AUTHORIZATION=bearer('staff', 'nv.trung'))
+        self.api.patch(BAI + 'cau-hinh/TATCPLUS/', {'mo_dang_ky': '1', 'hoc_phi': '1635300',
+                                                    'cac_dot_bao_luu': 'Đợt 3 năm 2026'}, format='json')
+        for ma, bl in (('2621010001', 'Đợt 3 năm 2026'), ('2621010002', ''), ('2621010003', '')):
+            r = self.api.post(BAI + 'dang-ky/them/', {'loai': 'TATCPLUS', 'ma_sv': ma, 'ho_ten': 'A', 'hinh_thuc': 'OFFLINE',
+                                                      'bao_luu_tu': bl}, format='json')
+            self.assertEqual(r.status_code, 201, r.content)
+
+    def test_loc_va_dem(self):
+        url = BAI + 'dang-ky/'
+        d = self.api.get(url, {'loai': 'TATCPLUS'}).json()
+        self.assertEqual((d['dem']['BAO_LUU_TU'], d['dem']['BAO_LUU_CHO']), (1, 1))
+        self.assertEqual([x['ma_sv'] for x in self.api.get(url, {'loai': 'TATCPLUS', 'bao_luu': '1'}).json()['rows']],
+                         ['2621010001'])
+        self.assertEqual(len(self.api.get(url, {'loai': 'TATCPLUS', 'bao_luu': '0'}).json()['rows']), 2)

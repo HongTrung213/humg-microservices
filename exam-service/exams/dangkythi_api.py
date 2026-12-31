@@ -239,7 +239,8 @@ def bao_co(request):
 @api_view(['GET'])
 @permission_classes([ChiDichVu])
 def sv_tong_quan(request, ma_sv):
-    return Response(dk.sv_tong_quan(ma_sv))
+    sv_id = str(request.query_params.get('sinh_vien_id') or '')
+    return Response(dk.sv_tong_quan(ma_sv, int(sv_id) if sv_id.isdigit() else None))
 
 
 @api_view(['POST'])

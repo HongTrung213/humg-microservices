@@ -57,13 +57,16 @@
                 {% for k, t, n in loc %}<input type="radio" class="btn-check" name="trang_thai" id="tt-{{ k }}" value="{{ k }}" {% if loc_tt == k %}checked{% endif %} onchange="this.form.submit()"><label class="btn btn-outline-primary" for="tt-{{ k }}">{{ t }} <span class="dk-tab-n">{{ n }}</span></label>{% endfor %}
             </div>
             <select name="hinh_thuc" class="form-select form-select-sm" aria-label="Hình thức học" onchange="this.form.submit()"><option value="">Mọi hình thức</option><option value="OFFLINE" {% if loc_ht == 'OFFLINE' %}selected{% endif %}>Trực tiếp</option><option value="ONLINE" {% if loc_ht == 'ONLINE' %}selected{% endif %}>Trực tuyến</option></select>
+            <select name="bao_luu" class="form-select form-select-sm" aria-label="Lọc học phí" onchange="this.form.submit()"><option value="">Mọi trường hợp học phí</option><option value="0" {% if loc_bl == '0' %}selected{% endif %}>Phải nộp học phí</option><option value="1" {% if loc_bl == '1' %}selected{% endif %}>Bảo lưu từ đợt trước{% if dem.BAO_LUU_TU %} ({{ dem.BAO_LUU_TU }}){% endif %}</option></select>
             <input type="search" name="q" value="{{ loc_q }}" class="form-control form-control-sm" placeholder="Tìm mã đăng ký, MSSV, tên, lớp, SĐT" aria-label="Tìm đăng ký">
             <select name="size" class="form-select form-select-sm dk-size" aria-label="Số dòng mỗi trang" onchange="this.form.submit()">{% for n in co_trang %}<option value="{{ n }}" {% if size == n %}selected{% endif %}>{{ n }} dòng</option>{% endfor %}</select>
             <button class="btn btn-outline-primary btn-sm">Tìm kiếm</button>
         </form>
+        {% if dem.BAO_LUU_TU %}<div class="small mt-2">Bảo lưu từ đợt trước (không nộp học phí): <b>{{ dem.BAO_LUU_TU }}</b> đăng ký{% if dem.BAO_LUU_CHO %} · <a href="?loai={{ loai }}&amp;trang_thai=DA_DANG_KY&amp;bao_luu=1" class="text-warning-emphasis fw-semibold">{{ dem.BAO_LUU_CHO }} chờ Trung tâm xác nhận</a>{% endif %}
+            <span class="text-muted">– đối chiếu với danh sách đã nộp ở đợt đó rồi bấm <b>Đánh dấu Đã đối soát</b>.</span></div>{% endif %}
     </div>
     <form method="post" action="{% url 'bd_trang_thai' %}" id="bangForm">{% csrf_token %}
-        <input type="hidden" name="loai" value="{{ loai }}"><input type="hidden" name="_trang_thai" value="{{ loc_tt }}"><input type="hidden" name="_hinh_thuc" value="{{ loc_ht }}"><input type="hidden" name="_q" value="{{ loc_q }}"><input type="hidden" name="_size" value="{{ size }}"><input type="hidden" name="_page" value="{{ trang.number }}">
+        <input type="hidden" name="loai" value="{{ loai }}"><input type="hidden" name="_trang_thai" value="{{ loc_tt }}"><input type="hidden" name="_hinh_thuc" value="{{ loc_ht }}"><input type="hidden" name="_bao_luu" value="{{ loc_bl }}"><input type="hidden" name="_q" value="{{ loc_q }}"><input type="hidden" name="_size" value="{{ size }}"><input type="hidden" name="_page" value="{{ trang.number }}">
         <input type="hidden" name="trang_thai" id="ttMoi"><input type="hidden" name="ly_do" id="lyDo">
         <div class="bd-bulk d-flex flex-wrap gap-2 align-items-center px-3 py-2 border-bottom">
             <span class="small text-muted"><b id="soChon">0</b> đã chọn</span>

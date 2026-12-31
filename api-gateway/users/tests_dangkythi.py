@@ -160,7 +160,7 @@ class DangKyThiCanBoTests(TestCase):
         with mock.patch('gateway.dangkythi_views.call_api', side_effect=self.fake()) as api:
             r = self.client.get('/admin/dang-ky-thi/')
         self.assertTrue(api.call_args_list[1].args[2].endswith('dangkythi/dot/9/'))
-        self.assertEqual(api.call_args_list[1].kwargs['params'], {'trang_thai': 'DA_DANG_KY', 'q': ''})
+        self.assertEqual(api.call_args_list[1].kwargs['params'], {'trang_thai': 'DA_DANG_KY', 'q': '', 'hinh_thuc': ''})
         self.assertContains(r, 'DT00012')
         self.assertContains(r, '2 đăng ký đang <b>chờ hoàn lệ phí</b>')
         self.assertContains(r, 'Tải sao kê để đối chiếu')
@@ -265,3 +265,65 @@ class DangKyThiCanBoTests(TestCase):
         self.assertContains(r, '1 đợt đang mở, 7 đã nộp')
         self.assertContains(r, '<span class="hd-todo-n is-red">1</span>', html=True)
         self.assertContains(r, 'Yêu cầu hoàn lệ phí thi')
+
+
+class BaoLuuCanBoTests(TestCase):
+    """Lọc "Bảo lưu", tóm tắt số cần kiểm tra, nhãn đối chiếu điểm đợt cũ, điểm tối thiểu ở cấu hình đợt."""
+
+    def setUp(self):
+        tao('nv1', 'staff')
+        self.client.login(username='nv1', password=PW)
+
+    def test_loc_va_nhan_doi_chieu(self):
+        goc = DangKyThiCanBoTests.fake(None)
+        dc = {'ma': 'DUOI_NGUONG', 'nhan': 'Phần bảo lưu dưới điểm tối thiểu', 'tone': 'danger',
+              'chi_tiet': 'Đợt II năm học 2026-2027: Trắc nghiệm 20, dưới tối thiểu 25.', 'can_kiem_tra': True}
+
+        def fake(request, method, url, data=None, files=None, params=None):
+            r = goc(request, method, url, data, files, params)
+            if url.endswith('dangkythi/dot/9/'):
+                j = r.json()
+                j['dot'].update(nhan_bao_luu=True, nguong_bao_luu_1=25, nguong_bao_luu_2=None,
+                                phan_bao_luu=[{'ma': 'TN', 'ten': 'Phần 1: Trắc nghiệm', 'thi': 'Phần 2: Thực hành'},
+                                              {'ma': 'TH', 'ten': 'Phần 2: Thực hành', 'thi': 'Phần 1: Trắc nghiệm'}])
+                j['bao_luu'] = {'tong': 3, 'can_kiem_tra': 1}
+                j['rows'][0].update(bao_luu=True, hinh_thuc='BAO_LUU', phan_bao_luu_label='Phần 1: Trắc nghiệm',
+                                    phan_du_thi='Phần 2: Thực hành', dot_bao_luu='Đợt II năm học 2026-2027', doi_chieu=dc)
+            return r
+        with mock.patch('gateway.dangkythi_views.call_api', side_effect=fake) as api:
+            r = self.client.get('/admin/dang-ky-thi/?dot=9&hinh_thuc=CAN_KIEM_TRA&trang_thai=ALL')
+        self.assertEqual(api.call_args_list[-1].kwargs['params']['hinh_thuc'], 'CAN_KIEM_TRA')
+        self.assertContains(r, '<option value="CAN_KIEM_TRA" selected>Bảo lưu cần kiểm tra</option>', html=False)
+        self.assertContains(r, '1 cần kiểm tra điểm đợt cũ')
+        self.assertContains(r, '<span class="badge-status badge-danger">Phần bảo lưu dưới điểm tối thiểu</span>', html=False)
+        self.assertContains(r, 'name="nguong_bao_luu_1" class="form-control" inputmode="decimal" value="25"', html=False)
+        self.assertContains(r, 'Điểm tối thiểu để bảo lưu Phần 2: Thực hành')
+        with mock.patch('gateway.dangkythi_views.call_api', return_value=resp(200, {'message': 'OK'})) as api:
+            self.client.post('/admin/dang-ky-thi/9/cau-hinh/', {'nguong_bao_luu_1': '25', 'nguong_bao_luu_2': ''})
+        self.assertEqual((api.call_args.kwargs['data']['nguong_bao_luu_1'], api.call_args.kwargs['data']['nguong_bao_luu_2']),
+                         ('25', ''))
+
+
+class BaoLuuSinhVienTests(TestCase):
+    def setUp(self):
+        tao('2591050001', 'student')
+        self.client.login(username='2591050001', password=PW)
+
+    def test_goi_y_ket_qua_cu_tren_form(self):
+        kq = [{'ten_dot': 'Đợt II năm học 2026-2027', 'ngay_thi': '14/11/2026', 'tong': '42', 'dat': False, 'vang': False,
+               'phan': [{'ten': 'Phần 1: Trắc nghiệm', 'diem': '30'}, {'ten': 'Phần 2: Thực hành', 'diem': '12'}]}]
+        tq = resp(200, {'dot_mo': [dict(DOT, ket_qua_cu=kq)], 'dang_ky': [], 'tai_khoan': TK})
+        with mock.patch('gateway.boiduong_views._cached_get_json',
+                        side_effect=DangKyThiSinhVienTests._cached(None)), \
+                mock.patch('gateway.dangkythi_views.requests.get', return_value=tq) as g:
+            r = self.client.get('/dang-ky-thi-cdr/')
+        self.assertEqual(g.call_args.kwargs['params'], {'sinh_vien_id': 5})
+        self.assertContains(r, 'Kết quả của bạn trong 24 tháng')
+        self.assertContains(r, 'Đợt II năm học 2026-2027 (14/11/2026): Phần 1: Trắc nghiệm <b>30</b> · Phần 2: Thực hành <b>12</b> – tổng 42',
+                            html=False)
+        tq = resp(200, {'dot_mo': [dict(DOT, ket_qua_cu=[])], 'dang_ky': [], 'tai_khoan': TK})
+        with mock.patch('gateway.boiduong_views._cached_get_json',
+                        side_effect=DangKyThiSinhVienTests._cached(None)), \
+                mock.patch('gateway.dangkythi_views.requests.get', return_value=tq):
+            r = self.client.get('/dang-ky-thi-cdr/')
+        self.assertContains(r, 'Phần mềm chưa có điểm của bạn trong 24 tháng gần đây')

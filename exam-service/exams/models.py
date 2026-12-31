@@ -96,6 +96,10 @@ class DotThi(models.Model):
                                          help_text='Bỏ trống: lấy theo hạn đăng ký')
     cau_hoi = models.JSONField('Câu hỏi bổ sung của đợt', default=list, blank=True,
                                help_text='Câu hỏi riêng từng đợt trên form đăng ký (xem exams/cau_hoi.py)')
+    nguong_bao_luu_1 = models.FloatField('Điểm tối thiểu của Phần 1 được bảo lưu', null=True, blank=True,
+                                         help_text='Trắc nghiệm (CNTT) / Nghe + Đọc + Viết (NN). Bỏ trống: chỉ hiện điểm')
+    nguong_bao_luu_2 = models.FloatField('Điểm tối thiểu của Phần 2 được bảo lưu', null=True, blank=True,
+                                         help_text='Thực hành (CNTT) / Nói (NN). Bỏ trống: chỉ hiện điểm')
 
     class Meta:
         ordering = ['-ngay_bat_dau', '-id']

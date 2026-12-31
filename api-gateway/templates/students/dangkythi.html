@@ -40,6 +40,10 @@
                             {% for p in x.d.phan_bao_luu %}<div class="form-check"><input class="form-check-input" type="radio" name="phan_bao_luu" value="{{ p.ma }}" id="pbl-{{ x.d.id }}-{{ p.ma }}" disabled>
                                 <label class="form-check-label" for="pbl-{{ x.d.id }}-{{ p.ma }}">{{ p.ten }}<small class="d-block text-muted">Thi lại {{ p.thi }}</small></label></div>{% endfor %}
                         </fieldset>
+                        <div class="col-12 small">{% if x.d.ket_qua_cu %}<div class="fw-semibold mb-1">Kết quả của bạn trong 24 tháng (để chọn đúng đợt và phần):</div>
+                            <ul class="mb-0 ps-3">{% for k in x.d.ket_qua_cu %}<li>{{ k.ten_dot }} ({{ k.ngay_thi }}): {% if k.vang %}vắng thi / không có kết quả{% else %}{% for p in k.phan %}{{ p.ten }} <b>{{ p.diem }}</b>{% if not forloop.last %} · {% endif %}{% endfor %} – tổng {{ k.tong }}{% if k.dat %} (đã đạt){% endif %}{% endif %}</li>{% endfor %}</ul>
+                            {% else %}<span class="text-muted">Phần mềm chưa có điểm của bạn trong 24 tháng gần đây. Bạn vẫn đăng ký được; Trung tâm sẽ kiểm tra kết quả trên hồ sơ lưu.</span>{% endif %}
+                            <div class="text-muted mt-1">Trung tâm đối chiếu đợt và phần bạn khai với kết quả đã công bố trước khi xếp lịch thi.</div></div>
                     </div></div>
                     {% endif %}
                     <div class="col-sm-6"><label class="form-label" for="sdt-{{ x.d.id }}">Số điện thoại</label><input id="sdt-{{ x.d.id }}" name="sdt" type="tel" class="form-control" value="{{ sdt }}" required autocomplete="tel"></div>

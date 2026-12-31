@@ -31,6 +31,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from . import cau_hoi as ch_
+from . import doi_chieu_bao_luu as dc_
 from .models import CauHinhLePhi, DangKyThi as DK, DotThi, GiaoDichLePhi
 
 TT = DK.TrangThai
@@ -276,7 +277,8 @@ def dot_dict(dot, dem=None, bao_luu=False):
          'phan_bao_luu': [{'ma': m, 'ten': t, 'thi': th} for m, t, th in PHAN_BAO_LUU.get(dot.loai, ())],
          'huong_dan_nop_tien': dot.huong_dan_nop_tien or HUONG_DAN_MAC_DINH,
          'han_hoan_tien': timezone.localtime(dot.han_hoan_tien).strftime('%Y-%m-%dT%H:%M') if dot.han_hoan_tien else '',
-         'han_hoan_text': _gio(han_hoan(dot)), 'cau_hoi': dot.cau_hoi or []}
+         'han_hoan_text': _gio(han_hoan(dot)), 'cau_hoi': dot.cau_hoi or [],
+         'nguong_bao_luu_1': dot.nguong_bao_luu_1, 'nguong_bao_luu_2': dot.nguong_bao_luu_2}
     if bao_luu:
         d['cac_dot_bao_luu'] = cac_dot_bao_luu(dot)
     if dem is not None:
@@ -290,7 +292,10 @@ def _dem(dot):
     return d
 
 
-def dang_ky_dict(dk, kem_dot=False, mau=None):
+_TU_TINH = object()
+
+
+def dang_ky_dict(dk, kem_dot=False, mau=None, doi_chieu=_TU_TINH):
     d = {'id': dk.id, 'ma_dang_ky': dk.ma_dang_ky, 'dot_id': dk.dot_id, 'sinh_vien_id': dk.sinh_vien_id,
          'ma_sv': dk.ma_sv, 'ho_ten': dk.ho_ten, 'ngay_sinh': dk.ngay_sinh.isoformat() if dk.ngay_sinh else None,
          'ngay_sinh_text': _ngay(dk.ngay_sinh), 'lop': dk.lop, 'khoa': dk.khoa, 'sdt': dk.sdt, 'email': dk.email,
@@ -307,6 +312,8 @@ def dang_ky_dict(dk, kem_dot=False, mau=None):
          'phan_bao_luu_label': (_phan(dk.dot.loai, dk.phan_bao_luu) or ('', ''))[1], 'phan_du_thi': phan_du_thi(dk),
          'ma_le_phi': ma_le_phi(dk), 'so_tien_phai_nop': phai_nop(dk), 'so_tien_phai_nop_text': _tien(phai_nop(dk)),
          'tra_loi': [{'nhan': t.get('nhan', ''), 'gia_tri': ch_.chu(t)} for t in dk.tra_loi or []]}
+    if dk.hinh_thuc == HF.BAO_LUU and doi_chieu is not None:     # đối chiếu điểm phần bảo lưu (chỉ cán bộ xem)
+        d['doi_chieu'] = dc_.doi_chieu_nhieu([dk]).get(dk.id) if doi_chieu is _TU_TINH else doi_chieu
     if kem_dot:
         now = timezone.now()
         d['dot'] = dot_dict(dk.dot)
@@ -365,8 +372,18 @@ def cap_nhat_cau_hinh(dot_id, data):
         dot.huong_dan_nop_tien = str(data.get('huong_dan_nop_tien') or '').strip()[:4000]
     if 'cau_hoi' in data:
         dot.cau_hoi = chuan_hoa_cau_hoi(data.get('cau_hoi'))
+    for k in ('nguong_bao_luu_1', 'nguong_bao_luu_2'):
+        if k in data:
+            v = str(data.get(k) or '').strip().replace(',', '.')
+            try:
+                so = float(v) if v else None
+            except ValueError:
+                raise DangKyThiError('Điểm tối thiểu của phần bảo lưu phải là số.')
+            if so is not None and not 0 <= so <= 1000:
+                raise DangKyThiError('Điểm tối thiểu của phần bảo lưu không hợp lệ.')
+            setattr(dot, k, so)
     dot.save(update_fields=['mo_dang_ky', 'han_dang_ky', 'han_hoan_tien', 'le_phi', 'le_phi_bao_luu', 'cac_dot_bao_luu',
-                            'huong_dan_nop_tien', 'cau_hoi'])
+                            'huong_dan_nop_tien', 'cau_hoi', 'nguong_bao_luu_1', 'nguong_bao_luu_2'])
     return dot
 
 
@@ -506,17 +523,25 @@ def sinh_vien_huy(ma_sv, dk_id):
     raise DangKyThiError(f'{dk.ma_dang_ky} đang ở trạng thái "{dk.get_trang_thai_display()}", không hủy được.')
 
 
-def sv_tong_quan(ma_sv):
+def sv_tong_quan(ma_sv, sinh_vien_id=None):
     mo = [d for d in DotThi.objects.filter(loai__in=LOAI_DK, mo_dang_ky=True).order_by('ngay_bat_dau', 'id')
           if dang_mo(d)]
-    regs = DK.objects.filter(ma_sv=ma_sv).select_related('dot').order_by('-ngay_dang_ky', '-id')[:30]
+    regs = list(DK.objects.filter(ma_sv=ma_sv).select_related('dot').order_by('-ngay_dang_ky', '-id')[:30])
     tk = CauHinhLePhi.lay()
     ds = []
     for x in regs:
-        d = dang_ky_dict(x, kem_dot=True, mau=tk.mau_noi_dung)
+        d = dang_ky_dict(x, kem_dot=True, mau=tk.mau_noi_dung, doi_chieu=None)
         d['qr'] = qr_cho(x, tk)
         ds.append(d)
-    return {'dot_mo': [dot_dict(d, bao_luu=True) for d in mo], 'dang_ky': ds, 'tai_khoan': tai_khoan_dict(tk)}
+    if not sinh_vien_id:
+        sinh_vien_id = next((x.sinh_vien_id for x in regs if x.sinh_vien_id), None)
+    dot_mo = []
+    for d in mo:
+        x = dot_dict(d, bao_luu=True)
+        if d.le_phi_bao_luu:            # gợi ý trên form: kết quả của chính sinh viên trong 24 tháng (cùng môn)
+            x['ket_qua_cu'] = dc_.ket_qua_cu(sinh_vien_id, d, PHAN_BAO_LUU.get(d.loai, ()))
+        dot_mo.append(x)
+    return {'dot_mo': dot_mo, 'dang_ky': ds, 'tai_khoan': tai_khoan_dict(tk)}
 
 
 # ------------------------------------------------------------------ danh sách, đổi trạng thái
@@ -532,16 +557,32 @@ def loc(dot, params):
     tt = params.get('trang_thai') or ''
     if tt in TEN_TT:
         qs = qs.filter(trang_thai=tt)
+    ht = params.get('hinh_thuc') or ''
+    if ht == HF.TOAN_PHAN:
+        qs = qs.filter(hinh_thuc=HF.TOAN_PHAN)
+    elif ht in (HF.BAO_LUU, 'CAN_KIEM_TRA'):
+        qs = qs.filter(hinh_thuc=HF.BAO_LUU)
+        if ht == 'CAN_KIEM_TRA':                 # bảo lưu chưa khớp điểm đợt cũ (đối chiếu trong phần mềm)
+            dc = dc_.doi_chieu_nhieu(list(qs.select_related('dot')))
+            qs = qs.filter(id__in=[i for i, x in dc.items() if x['can_kiem_tra']])
     return qs
+
+
+def tong_bao_luu(dot):
+    """Số đăng ký bảo lưu còn hiệu lực của đợt và số cần cán bộ kiểm tra (đối chiếu điểm chưa hợp lệ)."""
+    ds = list(DK.objects.filter(dot=dot, hinh_thuc=HF.BAO_LUU).exclude(trang_thai=TT.HUY).select_related('dot'))
+    dc = dc_.doi_chieu_nhieu(ds)
+    return {'tong': len(ds), 'can_kiem_tra': sum(1 for x in dc.values() if x['can_kiem_tra'])}
 
 
 def danh_sach(dot_id, params):
     dot = lay_dot(dot_id)
     qs = loc(dot, params)
     mau = _mau()
-    return {'dot': dot_dict(dot, _dem(dot), bao_luu=True), 'tong': qs.count(),
-            'rows': [dang_ky_dict(x, mau=mau)
-                     for x in qs.select_related('dot').order_by('trang_thai', 'lop', 'ma_sv')[:5000]]}
+    rows = list(qs.select_related('dot').order_by('trang_thai', 'lop', 'ma_sv')[:5000])
+    dc = dc_.doi_chieu_nhieu(rows)
+    return {'dot': dot_dict(dot, _dem(dot), bao_luu=True), 'tong': qs.count(), 'bao_luu': tong_bao_luu(dot),
+            'rows': [dang_ky_dict(x, mau=mau, doi_chieu=dc.get(x.id)) for x in rows]}
 
 
 def doi_trang_thai(qs, trang_thai, nguoi, ly_do='', so_tien_hoan=None):
@@ -860,7 +901,16 @@ def _xuat(wb):
 
 COT_DS = ['STT', 'Mã đăng ký', 'MSSV', 'Họ và tên', 'Ngày sinh', 'Lớp', 'Khóa', 'SĐT', 'Email', 'Ngày đăng ký',
           'Hình thức', 'Mã lệ phí', 'Phải nộp', 'Nội dung chuyển khoản', 'Trạng thái', 'Đã đối soát',
-          'Ghi chú của sinh viên', 'Ghi chú của cán bộ']
+          'Ghi chú của sinh viên', 'Ghi chú của cán bộ', 'Phần bảo lưu', 'Đợt bảo lưu', 'Đối chiếu bảo lưu']
+
+
+def _cot_bao_luu(dk, dc):
+    """Ba cột bảo lưu của file xuất: phần, đợt, kết quả đối chiếu điểm đợt cũ."""
+    if dk.hinh_thuc != HF.BAO_LUU:
+        return ['', '', '']
+    x = dc.get(dk.id) or {}
+    return [(_phan(dk.dot.loai, dk.phan_bao_luu) or ('', dk.phan_bao_luu))[1], dk.dot_bao_luu,
+            f"{x.get('nhan', '')}: {x.get('chi_tiet', '')}" if x else '']
 
 
 def xuat_doi_soat(dot_id):
@@ -873,6 +923,7 @@ def xuat_doi_soat(dot_id):
         'trang_thai', 'lop', 'ma_sv')
     mau = _mau()
     qs = list(qs)
+    dc = dc_.doi_chieu_nhieu(qs)
     them_cot, lay = ch_.cot_xuat(dot.cau_hoi, [dk.tra_loi for dk in qs])
     _them_cot(ws, len(COT_DS), them_cot)
     for i, dk in enumerate(qs, 1):
@@ -880,7 +931,7 @@ def xuat_doi_soat(dot_id):
         ws.append([i, dk.ma_dang_ky, dk.ma_sv, dk.ho_ten, _ngay(dk.ngay_sinh), dk.lop, dk.khoa, dk.sdt, dk.email,
                    _gio(dk.ngay_dang_ky), ht, ma_le_phi(dk), phai_nop(dk), noi_dung_ck(dk, mau),
                    dk.get_trang_thai_display(), 'x' if dk.trang_thai == TT.DA_DOI_SOAT else '', dk.ghi_chu, dk.ly_do]
-                  + lay(dk.tra_loi))
+                  + _cot_bao_luu(dk, dc) + lay(dk.tra_loi))
     for row in ws.iter_rows(min_row=2):
         for c in (row[2], row[7]):
             c.number_format = '@'
@@ -908,15 +959,16 @@ def xuat_du_thi(dot_id):
     ws = wb.active
     ws.title = 'Danh sách dự thi'
     cot = ['STT', 'MSSV', 'Họ và tên', 'Ngày sinh', 'Lớp', 'Khóa', 'SĐT', 'Email', 'Mã đăng ký', 'Hình thức',
-           'Phần dự thi', 'Đợt bảo lưu', 'Ghi chú']
-    _bang(ws, cot, (6, 13, 26, 12, 14, 7, 13, 28, 12, 14, 26, 28, 26))
+           'Phần dự thi', 'Đợt bảo lưu', 'Ghi chú', 'Đối chiếu bảo lưu']
+    _bang(ws, cot, (6, 13, 26, 12, 14, 7, 13, 28, 12, 14, 26, 28, 26, 40))
     qs = list(DK.objects.filter(dot=dot, trang_thai=TT.DA_DOI_SOAT).select_related('dot').order_by('lop', 'ma_sv'))
+    dc = dc_.doi_chieu_nhieu(qs)
     them_cot, lay = ch_.cot_xuat(dot.cau_hoi, [dk.tra_loi for dk in qs])
     _them_cot(ws, len(cot), them_cot)
     for i, dk in enumerate(qs, 1):
         ws.append([i, dk.ma_sv, dk.ho_ten, _ngay(dk.ngay_sinh), dk.lop, dk.khoa, dk.sdt, dk.email, dk.ma_dang_ky,
                    'Thi đủ' if dk.hinh_thuc == HF.TOAN_PHAN else 'Bảo lưu', phan_du_thi(dk), dk.dot_bao_luu,
-                   dk.ghi_chu] + lay(dk.tra_loi))
+                   dk.ghi_chu, _cot_bao_luu(dk, dc)[2]] + lay(dk.tra_loi))
     for row in ws.iter_rows(min_row=2):
         for c in (row[1], row[6]):
             c.number_format = '@'

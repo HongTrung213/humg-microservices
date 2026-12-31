@@ -33,6 +33,8 @@ from .views import EXAM_SERVICE, STUDENT_SERVICE, _cache, _svc_headers, call_api
 DKT = EXAM_SERVICE + 'dangkythi/'
 LOC = [('DA_DANG_KY', 'Chờ nộp lệ phí'), ('DA_DOI_SOAT', 'Đã nộp lệ phí'), ('CHO_HOAN_TIEN', 'Chờ hoàn lệ phí'),
        ('DA_HOAN_TIEN', 'Đã hoàn lệ phí'), ('HUY', 'Đã hủy'), ('ALL', 'Tất cả')]
+LOC_HT = [('', 'Mọi hình thức'), ('TOAN_PHAN', 'Thi đủ các phần'), ('BAO_LUU', 'Bảo lưu một phần'),
+          ('CAN_KIEM_TRA', 'Bảo lưu cần kiểm tra')]
 TONE = {'DA_DANG_KY': 'warning', 'DA_DOI_SOAT': 'success', 'CHO_HOAN_TIEN': 'info', 'DA_HOAN_TIEN': 'primary',
         'HUY': 'secondary'}
 CO_TRANG = (25, 50, 100, 200)
@@ -105,7 +107,7 @@ def sv_dkt(request):
         return redirect('dkt_dang_ky' if vai_tro(request.user) in ('admin', 'staff') else 'students:home')
     ma = _ma_sv(request)
     sv, cdr = _ho_so(request, ma)
-    resp = _goi_sv('GET', f'sv/{ma}/')
+    resp = _goi_sv('GET', f'sv/{ma}/', params={'sinh_vien_id': (sv or {}).get('id') or ''})
     data = (_json(resp, {}) or {}) if resp is not None and resp.status_code == 200 else {}
     if request.method == 'POST':
         did = request.POST.get('dot_id', '')
@@ -170,9 +172,11 @@ def dkt_dang_ky(request):
         dot_id = str(next((d['id'] for d in dots if d.get('mo_dang_ky')), dots[0]['id'] if dots else ''))
     tt = g.get('trang_thai') if g.get('trang_thai') in dict(LOC) else 'DA_DANG_KY'
     q = ' '.join(g.get('q', '').split())[:100]
+    ht = g.get('hinh_thuc') if g.get('hinh_thuc') in dict(LOC_HT) else ''
     data = {}
     if dot_id:
-        resp = call_api(request, 'GET', DKT + f'dot/{dot_id}/', params={'trang_thai': '' if tt == 'ALL' else tt, 'q': q})
+        resp = call_api(request, 'GET', DKT + f'dot/{dot_id}/',
+                        params={'trang_thai': '' if tt == 'ALL' else tt, 'q': q, 'hinh_thuc': ht})
         if resp is not None and resp.status_code == 200:
             data = _json(resp, {}) or {}
         else:
@@ -185,7 +189,8 @@ def dkt_dang_ky(request):
     trang.links = list(trang.paginator.get_elided_page_range(trang.number, on_each_side=1, on_ends=1))
     dot = data.get('dot') or {}
     dem = dot.get('dem') or {}
-    giu = {k: v for k, v in (('dot', dot_id), ('trang_thai', tt), ('q', q), ('size', g.get('size', ''))) if v}
+    giu = {k: v for k, v in (('dot', dot_id), ('trang_thai', tt), ('q', q), ('hinh_thuc', ht),
+                             ('size', g.get('size', ''))) if v}
     # Câu hỏi của đợt: mẫu theo form cũ điền sẵn tên đợt trước cùng môn; chép được từ đợt khác
     truoc = ''
     if dot:
@@ -199,6 +204,7 @@ def dkt_dang_ky(request):
     return render(request, 'admin/dangkythi/dang_ky.html', {**cau_hoi,
         'dots': dots, 'dot': dot, 'dot_id': dot_id, 'tk': tong.get('tai_khoan') or {}, 'cho_hoan': tong.get('cho_hoan', 0),
         'tabs': [(k, t, dem.get(k, 0) if k != 'ALL' else dem.get('ALL', 0)) for k, t in LOC], 'loc_tt': tt, 'loc_q': q,
+        'loc_ht': ht, 'loc_ht_ds': LOC_HT, 'bao_luu': data.get('bao_luu') or {},
         'trang': trang, 'size': size, 'co_trang': CO_TRANG, 'tong': data.get('tong', len(rows)), 'giu_qs': urlencode(giu)})
 
 
@@ -209,7 +215,8 @@ def dkt_cau_hinh(request, dot_id):
     data = {'mo_dang_ky': '1' if p.get('mo_dang_ky') else '0', 'han_dang_ky': p.get('han_dang_ky', ''),
             'han_hoan_tien': p.get('han_hoan_tien', ''), 'le_phi': p.get('le_phi', ''),
             'le_phi_bao_luu': p.get('le_phi_bao_luu', ''), 'cac_dot_bao_luu': p.get('cac_dot_bao_luu', ''),
-            'huong_dan_nop_tien': p.get('huong_dan_nop_tien', '')}
+            'huong_dan_nop_tien': p.get('huong_dan_nop_tien', ''),
+            'nguong_bao_luu_1': p.get('nguong_bao_luu_1', ''), 'nguong_bao_luu_2': p.get('nguong_bao_luu_2', '')}
     _bao(request, call_api(request, 'PATCH', DKT + f'dot/{int(dot_id)}/cau-hinh/', data=data))
     return _ve(dot_id)
 
@@ -241,7 +248,7 @@ def dkt_hinh_thuc(request, dk_id):
     """Sửa hình thức dự thi khi sinh viên chọn nhầm (chưa nộp lệ phí) – số tiền và mã QR đổi theo."""
     p = request.POST
     _bao(request, call_api(request, 'PATCH', DKT + f'dang-ky/{int(dk_id)}/hinh-thuc/', data=_hinh_thuc_gui(p)))
-    return _ve(p.get('_dot', ''), trang_thai=p.get('_trang_thai', ''), q=p.get('_q', ''))
+    return _ve(p.get('_dot', ''), trang_thai=p.get('_trang_thai', ''), q=p.get('_q', ''), hinh_thuc=p.get('_hinh_thuc', ''))
 
 
 @admin_required
@@ -284,10 +291,11 @@ def dkt_trang_thai(request):
         ids = [x for x in p.getlist('ids') if x.isdigit()]
         if not ids:
             messages.warning(request, 'Chọn ít nhất một đăng ký.')
-            return _ve(dot_id, trang_thai=loc_tt, q=q)
+            return _ve(dot_id, trang_thai=loc_tt, q=q, hinh_thuc=p.get('_hinh_thuc', ''))
         data['ids'] = ','.join(ids)
     _bao(request, call_api(request, 'POST', DKT + 'trang-thai/', data=data))
-    return _ve(dot_id, trang_thai=loc_tt, q=q, size=p.get('_size', ''), page=p.get('_page', ''))
+    return _ve(dot_id, trang_thai=loc_tt, q=q, hinh_thuc=p.get('_hinh_thuc', ''), size=p.get('_size', ''),
+               page=p.get('_page', ''))
 
 
 @admin_required
