@@ -1,11 +1,15 @@
-"""Nghiệp vụ đăng ký lớp bồi dưỡng chuẩn đầu ra (CĐR Tin học, CĐR Ngoại ngữ).
+"""Nghiệp vụ đăng ký lớp bồi dưỡng chuẩn đầu ra (CĐR Tin học, CĐR Ngoại ngữ) và lớp TATCPlus (sinh viên chưa đủ
+điều kiện học tiếng Anh chính khóa). Học phí cả 3 loại nộp vào tài khoản của Trung tâm.
 
 Luồng đã chốt với Trung tâm (12/2026):
 1. Cấu hình theo loại lớp: mở / đóng đăng ký, học phí và hướng dẫn nộp tiền, sĩ số tối thiểu để mở lớp, sĩ số tối đa.
 2. Sinh viên đăng ký trên Cổng, chọn hình thức học -> Đã đăng ký.
 3. Số sinh viên chờ xếp lớp (chưa có lớp) của một hình thức đạt sĩ số tối thiểu -> cán bộ thấy cảnh báo khi đăng nhập.
-4. Cán bộ tải danh sách chưa có lớp (gồm bảo lưu), đối soát học phí NGOÀI phần mềm, tải lại file đã đánh dấu cột
-   "Đã đối soát" -> xem trước -> xác nhận -> Đã đối soát. Bổ sung thủ công: tích từng sinh viên.
+4. Sinh viên quét mã VietQR (tài khoản Trung tâm, đúng học phí, nội dung theo cú pháp của từng loại lớp, vd TATCPlus:
+   "MSSV HoTen SĐT TATCPlus Khóa"). Cán bộ tải file sao kê -> phần mềm khớp theo mã đăng ký hoặc MSSV + chữ cố định
+   của cú pháp / đúng học phí -> xem trước -> xác nhận -> Đã đối soát. Vẫn dùng được cách cũ: tải danh sách, đánh dấu
+   cột "Đã đối soát" rồi tải lại; hoặc tích từng sinh viên. Sinh viên hoãn học đợt trước (đã nộp) chọn "bảo lưu từ đợt"
+   khi đăng ký: không có mã QR, cán bộ kiểm tra rồi xác nhận Đã đối soát.
 5. Cán bộ tạo đợt phân lớp (đợt chọn nhóm V15) từ danh sách đã đối soát (gồm bảo lưu); sinh viên tự chọn nhóm,
    cán bộ xếp người chưa chọn. Kết thúc phân lớp: có nhóm -> Đã xếp lớp; chưa có nhóm -> Bảo lưu học phí.
 """
@@ -21,13 +25,27 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from .models import LOAI_CDR, CampaignStudent, Campaign, CauHinhLopBoiDuong, ClassGroup, DangKyBoiDuong, Registration
+from . import thanh_toan as tt_
+from .models import (LOAI_BD, CampaignStudent, Campaign, CauHinhLopBoiDuong, ClassGroup, DangKyBoiDuong, GiaoDichHocPhi,
+                     Registration, TaiKhoanHocPhi)
 from .modes import LearningMode, phone_for
 
 TT = DangKyBoiDuong.TrangThai
-TEN_LOAI = dict(LOAI_CDR)
+TEN_LOAI = dict(LOAI_BD)
 TEN_HINH_THUC = dict(LearningMode.choices)
-TEN_MON_MAC_DINH = {'CDR_TH': 'Bồi dưỡng chuẩn đầu ra Tin học', 'CDR_NN': 'Bồi dưỡng chuẩn đầu ra Ngoại ngữ'}
+TEN_MON_MAC_DINH = {'CDR_TH': 'Bồi dưỡng và ôn luyện CĐR CNTT (CNTTplus01)',
+                    'CDR_NN': 'Bồi dưỡng và ôn luyện CĐR Ngoại ngữ (cdrTA02)',
+                    'TATCPLUS': 'Tiếng Anh tăng cường TATCPlus'}
+# Cú pháp nội dung chuyển khoản mặc định, theo 2 form Trung tâm đang dùng (tài khoản Trung tâm 2153088587 BIDV):
+# - Lớp ôn luyện CĐR: "masinhvien.hovaten.sodienthoai.cdrTA02" (CĐR NN) / "....CNTTplus01" (CĐR CNTT), họ tên có dấu cách.
+# - TATCPlus: "(MSSV) (Họ và tên) (Số điện thoại) (TATCPlus) (KHÓA)", vd "2621010001 NguyenVanA 0907654321 TATCPlus K71".
+MAU_MAC_DINH = {'CDR_TH': '{MSSV}.{HOTEN}.{SDT}.CNTTplus01', 'CDR_NN': '{MSSV}.{HOTEN}.{SDT}.cdrTA02',
+                'TATCPLUS': '{MSSV} {HOTENLIEN} {SDT} TATCPlus {KHOA}'}
+TU_MAU = {'MSSV': 'MSSV', 'HOTENLIEN': 'họ tên không dấu, viết liền (NguyenVanA)',
+          'HOTEN': 'họ tên không dấu, có dấu cách', 'SDT': 'số điện thoại', 'KHOA': 'khóa (K71)',
+          'MADK': 'mã đăng ký (TA00012)'}
+TIEN_TO = DangKyBoiDuong.TIEN_TO
+LOAI_THEO_TIEN_TO = {v: k for k, v in TIEN_TO.items()}
 
 
 class BoiDuongError(Exception):
@@ -43,7 +61,7 @@ def cau_hinh(loai):
 
 
 def tat_ca_cau_hinh():
-    return [cau_hinh(loai) for loai, _ in LOAI_CDR]
+    return [cau_hinh(loai) for loai, _ in LOAI_BD]
 
 
 def cau_hinh_dict(ch):
@@ -53,7 +71,80 @@ def cau_hinh_dict(ch):
             'si_so_toi_da': ch.si_so_toi_da, 'ten_mon': ch.ten_mon or TEN_MON_MAC_DINH[ch.loai],
             'cho_truc_tiep': ch.cho_truc_tiep, 'cho_truc_tuyen': ch.cho_truc_tuyen,
             'hinh_thuc': [{'value': m, 'label': TEN_HINH_THUC[m]} for m in ch.hinh_thuc],
+            'mau_noi_dung': mau(ch), 'mau_mac_dinh': MAU_MAC_DINH[ch.loai],
+            'mau_vi_du': tt_.dien_mau(mau(ch), _gia_tri('2621010001', 'Nguyễn Văn A', '0907654321', 'K71',
+                                                        f'{TIEN_TO[ch.loai]}00012')),
+            'tu_mau': [{'ma': '{' + k + '}', 'ten': v} for k, v in TU_MAU.items()],
+            'cac_dot_bao_luu': cac_dot_bao_luu(ch), 'cac_dot_bao_luu_text': ch.cac_dot_bao_luu,
             'updated_by': ch.updated_by, 'updated_at': ch.updated_at.isoformat() if ch.updated_at else None}
+
+
+def mau(ch):
+    return ch.mau_noi_dung or MAU_MAC_DINH[ch.loai]
+
+
+def cac_dot_bao_luu(ch):
+    return list(dict.fromkeys(' '.join(x.split())[:120] for x in (ch.cac_dot_bao_luu or '').splitlines() if x.strip()))
+
+
+# ------------------------------------------------------------------ tài khoản Trung tâm, mã QR học phí
+def tai_khoan_dict(tk=None):
+    tk = tk or TaiKhoanHocPhi.lay()
+    return {'ngan_hang_bin': tk.ngan_hang_bin, 'ngan_hang': tt_.NGAN_HANG.get(tk.ngan_hang_bin, tk.ngan_hang_bin),
+            'so_tai_khoan': tk.so_tai_khoan, 'ten_tai_khoan': tk.ten_tai_khoan,
+            'du': bool(tk.ngan_hang_bin and tk.so_tai_khoan), 'nguoi_cap_nhat': tk.nguoi_cap_nhat,
+            'cac_ngan_hang': [{'bin': k, 'ten': v} for k, v in tt_.NGAN_HANG.items()]}
+
+
+def cap_nhat_tai_khoan(data, nguoi=''):
+    tk = TaiKhoanHocPhi.lay()
+    bin_nh = re.sub(r'\D', '', str(data.get('ngan_hang_bin') or ''))
+    so_tk = re.sub(r'[^0-9A-Za-z]', '', str(data.get('so_tai_khoan') or ''))
+    if bin_nh and bin_nh not in tt_.NGAN_HANG:
+        raise BoiDuongError('Chọn ngân hàng trong danh sách.')
+    if so_tk and not (4 <= len(so_tk) <= 19):
+        raise BoiDuongError('Số tài khoản không hợp lệ.')
+    tk.ngan_hang_bin, tk.so_tai_khoan = bin_nh, so_tk
+    tk.ten_tai_khoan = tt_.chuoi(data.get('ten_tai_khoan'), 120).upper()
+    tk.nguoi_cap_nhat = nguoi or tk.nguoi_cap_nhat
+    tk.save()
+    return tk
+
+
+def _khoa(v):
+    """Khóa ghi trong nội dung chuyển khoản: "71" / "K71" / "Khóa 71" -> "K71"."""
+    so = re.findall(r'\d{2,3}', str(v or ''))
+    return f'K{so[0]}' if so else tt_.ascii_ten(v).replace(' ', '')[:10]
+
+
+def _gia_tri(ma_sv, ho_ten, sdt, khoa, ma_dk):
+    ten = tt_.ascii_ten(ho_ten)
+    return {'MSSV': ma_sv, 'HOTEN': ten, 'HOTENLIEN': ten.replace(' ', ''), 'SDT': re.sub(r'\D', '', sdt or ''),
+            'KHOA': _khoa(khoa), 'MADK': ma_dk}
+
+
+def _cfg(cfg=None):
+    return cfg if cfg is not None else {ch.loai: ch for ch in tat_ca_cau_hinh()}
+
+
+def phai_nop(dk, cfg=None):
+    """Học phí đăng ký này phải nộp: 0 nếu sinh viên bảo lưu từ đợt trước (đã nộp)."""
+    if dk.bao_luu_tu:
+        return 0
+    return _cfg(cfg)[dk.loai].hoc_phi
+
+
+def noi_dung_ck(dk, cfg=None):
+    return tt_.dien_mau(mau(_cfg(cfg)[dk.loai]), _gia_tri(dk.ma_sv, dk.ho_ten, dk.sdt, dk.khoa, dk.ma_dang_ky))
+
+
+def qr_cho(dk, tk=None, cfg=None):
+    """Mã VietQR cho đăng ký đang chờ nộp học phí ('' nếu chưa nhập tài khoản / học phí, hoặc không phải nộp)."""
+    tk = tk or TaiKhoanHocPhi.lay()
+    tien = phai_nop(dk, cfg)
+    if dk.trang_thai != TT.DA_DANG_KY or dk.dot_id or not (tk.ngan_hang_bin and tk.so_tai_khoan and tien):
+        return ''
+    return tt_.vietqr(tk.ngan_hang_bin, tk.so_tai_khoan, tien, noi_dung_ck(dk, cfg))
 
 
 def cap_nhat_cau_hinh(loai, data, nguoi=''):
@@ -87,13 +178,23 @@ def cap_nhat_cau_hinh(loai, data, nguoi=''):
         ch.huong_dan_nop_tien = (data.get('huong_dan_nop_tien') or '').strip()[:4000]
     if 'ten_mon' in data:
         ch.ten_mon = (data.get('ten_mon') or '').strip()[:255]
+    if 'mau_noi_dung' in data:
+        try:
+            ch.mau_noi_dung = tt_.kiem_mau(data.get('mau_noi_dung'), TU_MAU, MAU_MAC_DINH[ch.loai])
+        except tt_.ThanhToanError as exc:
+            raise BoiDuongError(str(exc))
+    if 'cac_dot_bao_luu' in data:
+        dong = [' '.join(x.split())[:120] for x in str(data.get('cac_dot_bao_luu') or '').splitlines() if x.strip()]
+        ch.cac_dot_bao_luu = '\n'.join(dict.fromkeys(dong[:20]))
     ch.updated_by = nguoi
     ch.save()
     return ch
 
 
 # ------------------------------------------------------------------ dữ liệu
-def dang_ky_dict(dk):
+def dang_ky_dict(dk, cfg=None):
+    cfg = _cfg(cfg)
+    tien = phai_nop(dk, cfg)
     d = {'id': dk.id, 'ma_dang_ky': dk.ma_dang_ky, 'loai': dk.loai, 'loai_label': dk.get_loai_display(),
          'ma_sv': dk.ma_sv, 'ho_ten': dk.ho_ten, 'lop': dk.lop, 'khoa': dk.khoa, 'sdt': dk.sdt, 'email': dk.email,
          'hinh_thuc': dk.hinh_thuc, 'hinh_thuc_label': TEN_HINH_THUC.get(dk.hinh_thuc, ''), 'ghi_chu': dk.ghi_chu,
@@ -102,7 +203,9 @@ def dang_ky_dict(dk):
          'ngay_doi_soat': dk.ngay_doi_soat.isoformat() if dk.ngay_doi_soat else None,
          'nguoi_doi_soat': dk.nguoi_doi_soat, 'ly_do': dk.ly_do, 'dot_id': dk.dot_id,
          'dot_ten': dk.dot.name if dk.dot_id else '', 'dot_status': dk.dot.status if dk.dot_id else '',
-         'nhom': None}
+         'nhom': None, 'bao_luu_tu': dk.bao_luu_tu, 'phai_nop': tien, 'phai_nop_text': tt_.tien(tien),
+         'noi_dung_ck': noi_dung_ck(dk, cfg), 'so_tien_da_nop': dk.so_tien_da_nop,
+         'so_tien_da_nop_text': tt_.tien(dk.so_tien_da_nop), 'ma_giao_dich': dk.ma_giao_dich}
     if dk.dot_id:
         hs = CampaignStudent.objects.filter(campaign_id=dk.dot_id, dang_ky=dk).select_related('registration__group').first()
         reg = getattr(hs, 'registration', None) if hs else None
@@ -162,11 +265,16 @@ def _tao_dang_ky(ma_sv, data, can_bo=False):
     ho_ten = ' '.join((data.get('ho_ten') or '').split())
     if not ho_ten:
         raise BoiDuongError('Thiếu họ tên.')
+    bao_luu_tu = ' '.join(str(data.get('bao_luu_tu') or '').split())[:120]
+    if bao_luu_tu and not can_bo:
+        ds = cac_dot_bao_luu(ch)
+        if bao_luu_tu not in ds:
+            raise BoiDuongError('Đợt bảo lưu không có trong danh sách Trung tâm đã thông báo.')
     try:
         dk = DangKyBoiDuong.objects.create(
             loai=loai, ma_sv=ma_sv, ho_ten=ho_ten[:255], lop=(data.get('lop') or '')[:100],
             khoa=(data.get('khoa') or '')[:50], sdt=sdt, email=(data.get('email') or '')[:254],
-            hinh_thuc=hinh_thuc, ghi_chu=(data.get('ghi_chu') or '').strip()[:255])
+            hinh_thuc=hinh_thuc, ghi_chu=(data.get('ghi_chu') or '').strip()[:255], bao_luu_tu=bao_luu_tu)
     except IntegrityError:
         raise BoiDuongError(f'{ai} đã có đăng ký lớp bồi dưỡng {ch.get_loai_display()} đang chờ xếp lớp.')
     return dk
@@ -240,11 +348,13 @@ def doi_trang_thai(ids, trang_thai, nguoi='', ly_do=''):
 
 # ------------------------------------------------------------------ xuất / nhập file đối soát
 COT = ['STT', 'Mã đăng ký', 'MSSV', 'Họ và tên', 'Lớp', 'Khóa', 'SĐT', 'Email', 'Hình thức học',
-       'Ngày đăng ký', 'Trạng thái', 'Đã đối soát', 'Ghi chú của sinh viên', 'Ghi chú của cán bộ']
+       'Ngày đăng ký', 'Trạng thái', 'Đã đối soát', 'Ghi chú của sinh viên', 'Ghi chú của cán bộ', 'Phải nộp',
+       'Nội dung chuyển khoản', 'Bảo lưu từ đợt']
 
 
 def xuat_cho_xep(loai):
     ch = cau_hinh(loai)
+    cfg = _cfg()
     wb = Workbook()
     ws = wb.active
     ws.title = 'Danh sách chờ xếp lớp'
@@ -256,17 +366,19 @@ def xuat_cho_xep(loai):
         ws.append([i, dk.ma_dang_ky, dk.ma_sv, dk.ho_ten, dk.lop, dk.khoa, dk.sdt, dk.email,
                    TEN_HINH_THUC.get(dk.hinh_thuc, ''), timezone.localtime(dk.ngay_dang_ky).strftime('%d/%m/%Y %H:%M'),
                    dk.get_trang_thai_display(), 'x' if dk.trang_thai in DangKyBoiDuong.DA_NOP else '',
-                   dk.ghi_chu, dk.ly_do])
-    for col, w in zip(range(1, len(COT) + 1), (6, 12, 13, 26, 14, 8, 13, 28, 13, 17, 16, 12, 28, 24)):
+                   dk.ghi_chu, dk.ly_do, phai_nop(dk, cfg), noi_dung_ck(dk, cfg), dk.bao_luu_tu])
+    for col, w in zip(range(1, len(COT) + 1), (6, 12, 13, 26, 14, 8, 13, 28, 13, 17, 16, 12, 28, 24, 12, 44, 28)):
         ws.column_dimensions[get_column_letter(col)].width = w
     for row in ws.iter_rows(min_row=2):
         for c in (row[2], row[6]):
             c.number_format = '@'
+        row[14].number_format = '#,##0'
     ws.freeze_panes = 'C2'
     hd = wb.create_sheet('Hướng dẫn')
     for line in (f'Danh sách chờ xếp lớp bồi dưỡng {ch.get_loai_display()} – xuất lúc '
                  f'{timezone.localtime():%H:%M %d/%m/%Y}',
-                 '1. Đối chiếu từng dòng với sao kê ngân hàng (nội dung chuyển khoản: mã đăng ký + MSSV).',
+                 f'1. Đối chiếu từng dòng với sao kê ngân hàng (cột "Nội dung chuyển khoản"; cú pháp: {mau(ch)}). '
+                 'Nhanh hơn: tải thẳng file sao kê lên mục "Tải sao kê để đối chiếu".',
                  '2. Sinh viên đã nộp đủ học phí: ghi x vào cột "Đã đối soát". Dòng đã có x là đã đối soát từ trước.',
                  '3. Không sửa cột Mã đăng ký, MSSV. Có thể xóa bớt dòng.',
                  '4. Lưu file rồi tải lên trang Đăng ký lớp bồi dưỡng > Tải lên file đã đối soát.'):
@@ -303,7 +415,7 @@ def xem_truoc_doi_soat(loai, f):
             break
     if header is None:
         raise BoiDuongError('File thiếu cột "Mã đăng ký" / "MSSV" và "Đã đối soát". Hãy dùng file tải từ phần mềm.')
-    tien_to = 'TH' if loai == 'CDR_TH' else 'NN'
+    tien_to = TIEN_TO.get(loai, 'BD')
     items, ids, dem = [], [], {'se_doi_soat': 0, 'da_doi_soat': 0, 'khong_hop_le': 0, 'khong_tim_thay': 0}
     bo_trong = 0
     for n, r in enumerate(rows[header + 1:], header + 2):
@@ -338,6 +450,130 @@ def xem_truoc_doi_soat(loai, f):
                       'ket_qua': kq, 'id': dk.id if dk else None})
     ids = list(dict.fromkeys(ids))
     return {'items': items, 'dem': dem, 'ids': ids, 'bo_trong': bo_trong}
+
+
+# ------------------------------------------------------------------ đối soát bằng file sao kê tài khoản Trung tâm
+def _cho_nop():
+    return DangKyBoiDuong.objects.filter(trang_thai=TT.DA_DANG_KY, dot__isnull=True)
+
+
+def tim_dang_ky(noi_dung, so_tien=None, cfg=None):
+    """Tìm đăng ký theo nội dung chuyển khoản. Trả DangKyBoiDuong hoặc None.
+    1. Có mã đăng ký (TH / NN / TA + 5 số). Ngân hàng có thể bỏ dấu cách: khi đó chỉ nhận nếu nội dung có cả MSSV.
+    2. Không có mã: MSSV của đăng ký đang chờ nộp, và nội dung có chữ cố định của cú pháp (vd "TATCPlus") hoặc số tiền
+       đúng bằng học phí – tài khoản Trung tâm còn nhận nhiều khoản khác nên không khớp chỉ bằng MSSV.
+    3. Không có đăng ký chờ nộp: MSSV + chữ cố định của đăng ký đã đối soát / bảo lưu (chuyển lần hai)."""
+    cfg = _cfg(cfg)
+    txt = tt_.khong_dau(noi_dung).upper()
+    gon = re.sub(r'[^A-Z0-9]', '', txt)
+    for m in re.finditer(r'(?<![A-Z0-9])(TH|NN|TA)\s?(\d{5})(?!\d)', txt):
+        dk = DangKyBoiDuong.objects.filter(pk=int(m.group(2)), loai=LOAI_THEO_TIEN_TO[m.group(1)]).first()
+        if dk:
+            return dk
+    for m in re.finditer(r'(TH|NN|TA)(\d{5})', gon):
+        dk = DangKyBoiDuong.objects.filter(pk=int(m.group(2)), loai=LOAI_THEO_TIEN_TO[m.group(1)]).first()
+        if dk and dk.ma_sv in gon:
+            return dk
+    cac_so = {x for x in re.split(r'\D+', txt) if len(x) >= 8}
+    if not cac_so:
+        return None
+    ung = []
+    for dk in _cho_nop().filter(ma_sv__in=cac_so):
+        co_chu = any(w in gon for w in tt_.tu_co_dinh(mau(cfg[dk.loai])))
+        dung_tien = bool(so_tien) and so_tien == phai_nop(dk, cfg)
+        if co_chu or dung_tien:
+            ung.append((co_chu and dung_tien, co_chu, dk))
+    for i in (0, 1):
+        tot = [x for x in ung if x[i]]
+        if tot:
+            ung = tot
+            break
+    if ung:
+        return ung[0][2] if len(ung) == 1 else None
+    # 3. Không còn đăng ký chờ nộp: có thể là chuyển lần hai cho đăng ký đã đối soát / bảo lưu -> báo "Đã nộp" để cán bộ hoàn
+    da_nop = [dk for dk in DangKyBoiDuong.objects.filter(ma_sv__in=cac_so, trang_thai__in=DangKyBoiDuong.DA_NOP)
+              if any(w in gon for w in tt_.tu_co_dinh(mau(cfg[dk.loai])))]
+    return da_nop[0] if len(da_nop) == 1 else None
+
+
+def phan_loai(gd, cfg=None):
+    """gd: {ma_giao_dich, so_tien, noi_dung, thoi_gian}. Trả (ket_qua, dang_ky)."""
+    if GiaoDichHocPhi.objects.filter(ma_giao_dich=gd['ma_giao_dich']).exists():
+        return 'TRUNG', None
+    dk = tim_dang_ky(gd['noi_dung'], gd['so_tien'], cfg)
+    if dk is None:
+        return 'KHONG_KHOP', None
+    if dk.trang_thai != TT.DA_DANG_KY or dk.dot_id:
+        return 'DA_NOP', dk
+    tien = phai_nop(dk, cfg)
+    if tien and gd['so_tien'] < tien:
+        return 'THIEU_TIEN', dk
+    return 'KHOP', dk
+
+
+@transaction.atomic
+def ghi_nhan(gd, nguoi='', cfg=None):
+    """Áp dụng một giao dịch: KHOP -> Đã đối soát. Lưu giao dịch có liên quan (không lưu giao dịch không khớp)."""
+    kq, dk = phan_loai(gd, cfg)
+    if kq in ('TRUNG', 'KHONG_KHOP'):
+        return kq, dk
+    if kq == 'KHOP':
+        dk = DangKyBoiDuong.objects.select_for_update().get(pk=dk.pk)
+        if dk.trang_thai != TT.DA_DANG_KY or dk.dot_id:
+            kq = 'DA_NOP'
+        else:
+            dk.trang_thai, dk.so_tien_da_nop, dk.ma_giao_dich = TT.DA_DOI_SOAT, gd['so_tien'], gd['ma_giao_dich']
+            dk.ngay_doi_soat = timezone.now()
+            dk.nguoi_doi_soat = f'{nguoi} (sao kê)' if nguoi else 'Sao kê'
+            dk.save()
+    GiaoDichHocPhi.objects.create(ma_giao_dich=gd['ma_giao_dich'], so_tien=gd['so_tien'],
+                                  noi_dung=tt_.chuoi(gd['noi_dung'], 300), thoi_gian=tt_.chuoi(gd.get('thoi_gian'), 40),
+                                  ket_qua=kq, dang_ky=dk, nguoi_xu_ly=tt_.chuoi(nguoi, 150))
+    return kq, dk
+
+
+def xem_truoc_sao_ke(f):
+    try:
+        gds, mo_ta = tt_.doc_sao_ke(f)
+    except tt_.ThanhToanError as exc:
+        raise BoiDuongError(str(exc))
+    cfg = _cfg()
+    dem = {'KHOP': 0, 'THIEU_TIEN': 0, 'DA_NOP': 0, 'TRUNG': 0, 'KHONG_KHOP': 0}
+    items, giu, da_thay = [], [], set()
+    cho_nop = set(_cho_nop().values_list('ma_sv', flat=True))
+    for gd in gds:
+        kq, dk = ('TRUNG', None) if gd['ma_giao_dich'] in da_thay else phan_loai(gd, cfg)
+        da_thay.add(gd['ma_giao_dich'])
+        dem[kq] += 1
+        txt = tt_.khong_dau(gd['noi_dung']).upper()
+        lien_quan = (dk is not None or re.search(r'(TH|NN|TA)\s?\d{5}', txt)
+                     or bool(cho_nop & set(re.split(r'\D+', txt))))            # có MSSV đang chờ -> cán bộ xem
+        if kq in ('KHOP', 'THIEU_TIEN', 'DA_NOP') or (kq == 'KHONG_KHOP' and lien_quan):
+            items.append({'ma_giao_dich': gd['ma_giao_dich'], 'so_tien_text': tt_.tien(gd['so_tien']),
+                          'noi_dung': gd['noi_dung'][:120], 'thoi_gian': gd['thoi_gian'], 'ket_qua': kq,
+                          'ma_dang_ky': dk.ma_dang_ky if dk else '', 'ho_ten': dk.ho_ten if dk else '',
+                          'ma_sv': dk.ma_sv if dk else '', 'loai_label': dk.get_loai_display() if dk else '',
+                          'phai_nop_text': tt_.tien(phai_nop(dk, cfg)) if dk else ''})
+        if kq in ('KHOP', 'THIEU_TIEN', 'DA_NOP'):
+            giu.append(gd)
+    # Giao dịch không liên quan (lệ phí, khoản thu khác vào tài khoản Trung tâm) chỉ đếm, không hiện và không lưu
+    return {'dem': dem, 'items': items, 'tong': len(gds), 'giao_dich': giu, 'cot': mo_ta}
+
+
+def xac_nhan_sao_ke(gds, nguoi=''):
+    cfg = _cfg()
+    dem = {'KHOP': 0, 'THIEU_TIEN': 0, 'DA_NOP': 0, 'TRUNG': 0, 'KHONG_KHOP': 0}
+    for gd in (gds or [])[:5000]:
+        try:
+            g = {'ma_giao_dich': tt_.chuoi(gd.get('ma_giao_dich'), 60), 'so_tien': tt_.so_tien(gd.get('so_tien')),
+                 'noi_dung': str(gd.get('noi_dung') or '')[:300], 'thoi_gian': tt_.chuoi(gd.get('thoi_gian'), 40)}
+        except AttributeError:
+            continue
+        if not g['ma_giao_dich'] or g['so_tien'] <= 0:
+            continue
+        kq, _ = ghi_nhan(g, nguoi, cfg)
+        dem[kq] += 1
+    return dem
 
 
 # ------------------------------------------------------------------ phân lớp

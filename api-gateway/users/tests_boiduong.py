@@ -30,7 +30,15 @@ CHI_TIET_V15 = {'campaign': DOT_CDR, 'editable': True, 'is_open': False, 'groups
 CH = {'loai': 'CDR_TH', 'loai_label': 'CĐR Tin học', 'mo_dang_ky': True, 'hoc_phi': 1500000, 'hoc_phi_text': '1.500.000 đồng',
       'huong_dan_nop_tien': 'Chuyển khoản theo hướng dẫn của Trung tâm.', 'si_so_toi_thieu': 2, 'si_so_toi_da': 40,
       'ten_mon': 'Lớp bồi dưỡng CĐR Tin học', 'cho_truc_tiep': True, 'cho_truc_tuyen': True,
-      'hinh_thuc': [{'value': 'OFFLINE', 'label': 'Trực tiếp'}, {'value': 'ONLINE', 'label': 'Trực tuyến'}]}
+      'hinh_thuc': [{'value': 'OFFLINE', 'label': 'Trực tiếp'}, {'value': 'ONLINE', 'label': 'Trực tuyến'}],
+      'mau_noi_dung': '{MSSV}.{HOTEN}.{SDT}.CNTTplus01', 'mau_vi_du': '2621010001.Nguyen Van A.0907654321.CNTTplus01',
+      'tu_mau': [{'ma': '{MSSV}', 'ten': 'MSSV'}], 'cac_dot_bao_luu': [], 'cac_dot_bao_luu_text': ''}
+CH_TATC = dict(CH, loai='TATCPLUS', loai_label='TATCPlus', ten_mon='Tiếng Anh tăng cường TATCPlus', hoc_phi=1635300,
+               hoc_phi_text='1.635.300 đồng', mau_noi_dung='{MSSV} {HOTENLIEN} {SDT} TATCPlus {KHOA}',
+               mau_vi_du='2621010001 NguyenVanA 0907654321 TATCPlus K71',
+               cac_dot_bao_luu=['Đợt 3 năm 2026 (Tháng 9, 10 năm 2026)', 'Đợt 4 năm 2026 (Tháng 10, 11 năm 2026)'])
+TK = {'ngan_hang_bin': '970418', 'ngan_hang': 'BIDV', 'so_tai_khoan': '1234567891', 'ten_tai_khoan': 'TRUNG TAM (DEMO)',
+      'du': True, 'nguoi_cap_nhat': '', 'cac_ngan_hang': [{'bin': '970418', 'ten': 'BIDV'}]}
 CB = {'loai': 'CDR_TH', 'loai_label': 'CĐR Tin học', 'si_so_toi_thieu': 2, 'tong': 3, 'da_doi_soat': 1, 'chua_doi_soat': 2,
       'du': True, 'mo_dang_ky': True,
       'hinh_thuc': [{'value': 'OFFLINE', 'label': 'Trực tiếp', 'tong': 3, 'da_doi_soat': 1, 'du': True}]}
@@ -38,7 +46,11 @@ DK = {'id': 3, 'ma_dang_ky': 'TH00003', 'loai': 'CDR_TH', 'loai_label': 'CĐR Ti
       'ho_ten': 'Sinh Viên Demo Một', 'lop': 'DCCTKT70', 'khoa': 'K70', 'sdt': '0900000000', 'email': '', 'hinh_thuc': 'OFFLINE',
       'hinh_thuc_label': 'Trực tiếp', 'ghi_chu': '', 'trang_thai': 'DA_DANG_KY', 'trang_thai_label': 'Đã đăng ký',
       'ngay_dang_ky': '2026-12-20T08:00:00+07:00', 'ngay_doi_soat': None, 'nguoi_doi_soat': '', 'ly_do': '', 'dot_id': None,
-      'dot_ten': '', 'dot_status': '', 'nhom': None}
+      'dot_ten': '', 'dot_status': '', 'nhom': None, 'bao_luu_tu': '', 'phai_nop': 1500000,
+      'phai_nop_text': '1.500.000 đồng', 'noi_dung_ck': '2591050001.Sinh Vien Demo Mot.0900000000.CNTTplus01',
+      'so_tien_da_nop': None, 'so_tien_da_nop_text': '', 'ma_giao_dich': '', 'qr': ''}
+QR = ('00020101021238540010A00000072701240006970418011012345678910208QRIBFTTA530370454071500000'
+      '5802VN62550851' + DK['noi_dung_ck'] + '63040000')
 
 
 class QuanTriV15Tests(TestCase):
@@ -118,7 +130,7 @@ class BoiDuongQuanTriTests(TestCase):
 
     def _ds(self, rows=None):
         return {'cau_hinh': CH, 'dem': {'CHO_XEP': 3, 'DA_DANG_KY': 2, 'DA_DOI_SOAT': 1, 'DANG_PHAN_LOP': 0},
-                'rows': rows if rows is not None else [DK], 'trang_thai': 'CHO_XEP', 'canh_bao': CB}
+                'rows': rows if rows is not None else [DK], 'trang_thai': 'CHO_XEP', 'canh_bao': CB, 'tai_khoan': TK}
 
     def test_phan_quyen(self):
         tao('gv', 'teacher')
@@ -187,6 +199,43 @@ class BoiDuongQuanTriTests(TestCase):
             self.client.post('/admin/lop-boi-duong-cdr/them/', {'loai': 'CDR_TH', 'ma_sv': '2591050001', 'hinh_thuc': 'OFFLINE'})
         self.assertNotIn('POST', [c.args[1] for c in api.call_args_list])
 
+    def test_tab_tatcplus_tai_khoan_cu_phap_va_sao_ke(self):
+        with mock.patch('gateway.boiduong_views.call_api', return_value=resp(200, self._ds())) as api:
+            r = self.client.get('/admin/lop-boi-duong-cdr/?loai=TATCPLUS')
+        self.assertEqual(api.call_args.kwargs['params']['loai'], 'TATCPLUS')
+        self.assertContains(r, 'Lớp TATCPlus')
+        self.assertContains(r, '<code>2621010001.Nguyen Van A.0907654321.CNTTplus01</code>', html=False)
+        self.assertContains(r, 'BIDV 1234567891')
+        self.assertContains(r, 'name="mau_noi_dung"')
+        with mock.patch('gateway.boiduong_views.call_api', return_value=resp(200, {'message': 'Đã lưu'})) as api:
+            self.client.post('/admin/lop-boi-duong-cdr/tai-khoan/', {'loai': 'TATCPLUS', 'ngan_hang_bin': '970418',
+                                                                     'so_tai_khoan': '2153088587', 'ten_tai_khoan': 'x'})
+            self.assertEqual((api.call_args.args[1], api.call_args.kwargs['data']['so_tai_khoan']), ('PATCH', '2153088587'))
+            self.client.post('/admin/lop-boi-duong-cdr/cau-hinh/TATCPLUS/', {'hoc_phi': '1635300', 'cho_truc_tiep': '1',
+                                                                             'mau_noi_dung': '{MSSV} TATCPlus',
+                                                                             'cac_dot_bao_luu': 'Đợt 3'})
+            d = api.call_args.kwargs['data']
+            self.assertTrue(api.call_args.args[2].endswith('cau-hinh/TATCPLUS/'))
+            self.assertEqual((d['mau_noi_dung'], d['cac_dot_bao_luu']), ('{MSSV} TATCPlus', 'Đợt 3'))
+        kq = {'dem': {'KHOP': 1, 'THIEU_TIEN': 0, 'DA_NOP': 0, 'TRUNG': 0, 'KHONG_KHOP': 3}, 'tong': 4, 'cot': 'Theo dòng',
+              'items': [{'ma_giao_dich': 'FT1', 'so_tien_text': '1.635.300 đồng', 'noi_dung': '2621010001 TATCPlus',
+                         'thoi_gian': '', 'ket_qua': 'KHOP', 'ma_dang_ky': 'TA00012', 'ho_ten': 'A', 'ma_sv': '2621010001',
+                         'loai_label': 'TATCPlus', 'phai_nop_text': '1.635.300 đồng'}],
+              'giao_dich': [{'ma_giao_dich': 'FT1', 'so_tien': 1635300, 'noi_dung': 'x', 'thoi_gian': ''}]}
+        with mock.patch('gateway.boiduong_views.call_api', return_value=resp(200, kq)) as api:
+            r = self.client.post('/admin/lop-boi-duong-cdr/sao-ke/', {
+                'loai': 'TATCPLUS', 'tep': SimpleUploadedFile('sk.csv', b'Noi dung,So tien\nx,1')})
+        self.assertTrue(api.call_args.args[2].endswith('bd/sao-ke/xem-truoc/'))
+        self.assertContains(r, 'Xác nhận 1 đăng ký Đã đối soát')
+        self.assertContains(r, 'TA00012')
+        with mock.patch('gateway.boiduong_views.call_api', return_value=resp(200, {'message': 'Đã xác nhận 1'})) as api:
+            r = self.client.post('/admin/lop-boi-duong-cdr/sao-ke/xac-nhan/')
+        self.assertEqual(api.call_args.kwargs['data']['giao_dich'][0]['ma_giao_dich'], 'FT1')
+        self.assertIn('loai=TATCPLUS', r['Location'])
+        with mock.patch('gateway.boiduong_views.call_api') as api:          # phiên đã dùng -> không ghi lần hai
+            self.client.post('/admin/lop-boi-duong-cdr/sao-ke/xac-nhan/')
+        api.assert_not_called()
+
     def test_xuat_file(self):
         with mock.patch('gateway.boiduong_views.call_api',
                         return_value=resp(200, content=b'PK', headers={'Content-Type': 'application/vnd.ms-excel',
@@ -250,6 +299,40 @@ class BoiDuongSinhVienTests(TestCase):
         with mock.patch('gateway.dangky_views.requests.post', return_value=resp(200, {'message': 'Đã hủy'})) as p:
             self.client.post('/dang-ky-lop-boi-duong/3/huy/')
         self.assertIn('/dangky/bd/sv/2591050001/huy/3/', p.call_args.args[0])
+
+    def test_ma_qr_hoc_phi_va_bao_luu_tatcplus(self):
+        co_qr = dict(DK, qr=QR)
+        with mock.patch('gateway.boiduong_views._cached_get_json', side_effect=self._cached()), \
+                mock.patch('gateway.dangky_views.requests.get', return_value=resp(
+                    200, {'cau_hinh': [CH, CH_TATC], 'dang_ky': [co_qr], 'tai_khoan': TK})):
+            r = self.client.get('/dang-ky-lop-boi-duong/')
+        self.assertContains(r, 'aria-label="Mã QR nộp học phí TH00003"')
+        self.assertContains(r, '<dd class="col-7 mb-1 fw-semibold">1.500.000 đồng</dd>', html=False)
+        self.assertContains(r, '0900000000.CNTTplus01</code>')
+        self.assertContains(r, 'chưa đủ điều kiện học tiếng Anh chính khóa')
+        self.assertContains(r, '<option>Đợt 4 năm 2026 (Tháng 10, 11 năm 2026)</option>', html=False)
+        with mock.patch('gateway.boiduong_views._cached_get_json', side_effect=self._cached()), \
+                mock.patch('gateway.dangky_views.requests.post', return_value=resp(201, {'message': 'OK'})) as p:
+            self.client.post('/dang-ky-lop-boi-duong/', {'loai': 'TATCPLUS', 'hinh_thuc': 'OFFLINE', 'sdt': '0900000000',
+                                                        'da_nop_truoc': '1', 'bao_luu_tu': 'Đợt 3 năm 2026'})
+            self.assertEqual(p.call_args.kwargs['json']['bao_luu_tu'], 'Đợt 3 năm 2026')
+            self.client.post('/dang-ky-lop-boi-duong/', {'loai': 'TATCPLUS', 'hinh_thuc': 'OFFLINE', 'sdt': '0900000000',
+                                                        'bao_luu_tu': 'Đợt 3 năm 2026'})        # không tick -> không gửi
+            self.assertEqual(p.call_args.kwargs['json']['bao_luu_tu'], '')
+        bl = dict(DK, loai='TATCPLUS', ma_dang_ky='TA00004', bao_luu_tu='Đợt 3 năm 2026', phai_nop=0, phai_nop_text='')
+        with mock.patch('gateway.boiduong_views._cached_get_json', side_effect=self._cached()), \
+                mock.patch('gateway.dangky_views.requests.get', return_value=resp(
+                    200, {'cau_hinh': [CH, CH_TATC], 'dang_ky': [bl], 'tai_khoan': TK})):
+            r = self.client.get('/dang-ky-lop-boi-duong/')
+        self.assertContains(r, 'bảo lưu từ Đợt 3 năm 2026</b> nên không phải nộp học phí')
+
+    def test_tatcplus_chan_khi_da_dat_cdr_ngoai_ngu(self):
+        def f(url, ttl=60, timeout=8):
+            return {'check_dat_tin_hoc': False, 'check_dat_ngoai_ngu': True} if 'cdr-status' in url else self.sv
+        with mock.patch('gateway.boiduong_views._cached_get_json', side_effect=f), \
+                mock.patch('gateway.dangky_views.requests.post') as p:
+            self.client.post('/dang-ky-lop-boi-duong/', {'loai': 'TATCPLUS', 'hinh_thuc': 'OFFLINE', 'sdt': '0900000000'})
+        p.assert_not_called()
 
     def test_can_bo_khong_vao_trang_sinh_vien(self):
         tao('nv3', 'staff')

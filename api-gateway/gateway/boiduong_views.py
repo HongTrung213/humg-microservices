@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Đăng ký lớp bồi dưỡng chuẩn đầu ra (CĐR Tin học, CĐR Ngoại ngữ) – giao diện trên Gateway, dữ liệu ở training-service
-(/api/dangky/bd/).
+"""Đăng ký lớp bồi dưỡng chuẩn đầu ra (CĐR Tin học, CĐR Ngoại ngữ) và lớp TATCPlus – giao diện trên Gateway, dữ liệu ở
+training-service (/api/dangky/bd/). Học phí nộp vào tài khoản của Trung tâm bằng mã VietQR.
 
 Luồng:
   1. Cán bộ cấu hình từng loại lớp: mở / đóng đăng ký, học phí, hướng dẫn nộp tiền, sĩ số tối thiểu / tối đa, hình thức.
   2. Sinh viên đăng ký trên Cổng (chọn hình thức học) -> "Đã đăng ký".
   3. Đủ sĩ số tối thiểu theo hình thức -> cảnh báo trên trang tổng quan khi cán bộ đăng nhập.
-  4. Cán bộ tải danh sách chưa có lớp (gồm Bảo lưu học phí) -> đối soát ngân hàng offline -> tải file đã đánh dấu lên
-     -> xem trước -> xác nhận -> "Đã đối soát". Có thể đánh dấu tay trên bảng.
+  4. Sinh viên quét mã QR (tài khoản Trung tâm, đúng học phí, nội dung theo cú pháp). Cán bộ tải file sao kê -> xem
+     trước -> xác nhận -> "Đã đối soát". Vẫn dùng được: tải danh sách, đánh dấu, tải lại; hoặc đánh dấu tay trên bảng.
   5. Cán bộ tạo đợt phân lớp từ danh sách đã đối soát + bảo lưu -> sinh viên chọn nhóm, cán bộ xếp người còn lại.
   6. Kết thúc phân lớp: có nhóm -> "Đã xếp lớp"; chưa có nhóm -> "Bảo lưu học phí" (không phải nộp lại).
 """
@@ -23,7 +23,10 @@ from .dangky_views import _bao, _chi_sinh_vien, _goi_sv, _json, _ma_sv, _tai_xuo
 from .views import STUDENT_SERVICE, TRAINING_SERVICE, _cached_get_json, call_api, parallel_api_get
 
 BD = TRAINING_SERVICE + 'dangky/bd/'
-LOAI = {'CDR_TH': 'CĐR Tin học', 'CDR_NN': 'CĐR Ngoại ngữ'}
+LOAI = {'CDR_TH': 'CĐR Tin học', 'CDR_NN': 'CĐR Ngoại ngữ', 'TATCPLUS': 'TATCPlus'}
+# Lớp nào sinh viên không cần học khi đã đạt: bồi dưỡng CĐR theo môn; TATCPlus khi đã đạt CĐR Ngoại ngữ
+DAT_THEO = {'CDR_TH': 'check_dat_tin_hoc', 'CDR_NN': 'check_dat_ngoai_ngu', 'TATCPLUS': 'check_dat_ngoai_ngu'}
+PHIEN_SK = 'bd_sao_ke'
 LOC = [('CHO_XEP', 'Chờ xếp lớp'), ('DA_DANG_KY', 'Đã đăng ký'), ('DA_DOI_SOAT', 'Đã đối soát'),
        ('BAO_LUU', 'Bảo lưu học phí'), ('DANG_PHAN_LOP', 'Đang phân lớp'), ('DA_XEP_LOP', 'Đã xếp lớp'), ('HUY', 'Đã hủy')]
 TONE = {'DA_DANG_KY': 'warning', 'DA_DOI_SOAT': 'info', 'BAO_LUU': 'primary', 'DA_XEP_LOP': 'success', 'HUY': 'secondary'}
@@ -76,6 +79,7 @@ def bd_dang_ky(request):
     cb['du_ds'] = [h for h in cb.get('hinh_thuc') or [] if h.get('du')]
     return render(request, 'admin/boiduong/dang_ky.html', {
         'loai': loai, 'loai_label': LOAI[loai], 'cac_loai': LOAI.items(), 'ch': ch, 'cb': cb,
+        'tk': data.get('tai_khoan') or {},
         'loc': [(k, t, dem.get(k, 0)) for k, t in LOC], 'loc_tt': tt,
         'loc_ht': g.get('hinh_thuc', ''), 'loc_q': g.get('q', ''), 'trang': trang, 'size': size, 'co_trang': CO_TRANG,
         'giu_qs': '&'.join(f'{k}={v}' for k, v in giu.items()), 'tong': len(data.get('rows') or []),
@@ -88,7 +92,7 @@ def bd_dang_ky(request):
 def bd_cau_hinh(request, loai):
     loai = _loai(loai)
     data = {k: request.POST.get(k, '') for k in ('hoc_phi', 'huong_dan_nop_tien', 'si_so_toi_thieu', 'si_so_toi_da',
-                                                 'ten_mon')}
+                                                 'ten_mon', 'mau_noi_dung', 'cac_dot_bao_luu')}
     for k in ('mo_dang_ky', 'cho_truc_tiep', 'cho_truc_tuyen'):
         data[k] = '1' if request.POST.get(k) else '0'
     _bao(request, call_api(request, 'PATCH', BD + f'cau-hinh/{loai}/', data=data))
@@ -113,13 +117,15 @@ def bd_them(request):
         return _ve(loai)
     c = call_api(request, 'GET', STUDENT_SERVICE + f'sinhvien/{sv["id"]}/cdr-status/')
     cdr = (_json(c, {}) or {}) if c is not None and c.status_code == 200 else {}
-    if cdr.get('check_dat_tin_hoc' if loai == 'CDR_TH' else 'check_dat_ngoai_ngu'):
-        messages.warning(request, f'{sv.get("ho_ten", ma)} ({ma}) đã đạt {LOAI[loai]}, không cần học lớp bồi dưỡng.')
+    if cdr.get(DAT_THEO[loai]):
+        mon = 'CĐR Ngoại ngữ' if loai == 'TATCPLUS' else LOAI[loai]
+        messages.warning(request, f'{sv.get("ho_ten", ma)} ({ma}) đã đạt {mon}, không cần học lớp {LOAI[loai]}.')
         return _ve(loai)
     data = {'loai': loai, 'ma_sv': ma, 'hinh_thuc': request.POST.get('hinh_thuc', ''), 'ghi_chu': request.POST.get('ghi_chu', ''),
             'sdt': request.POST.get('sdt', '').strip() or sv.get('so_dien_thoai') or '', 'ho_ten': sv.get('ho_ten', ''),
             'lop': sv.get('lop') or '', 'khoa': sv.get('khoa_hoc') or '',
-            'email': sv.get('email_truong') or sv.get('email_ca_nhan') or ''}
+            'email': sv.get('email_truong') or sv.get('email_ca_nhan') or '',
+            'bao_luu_tu': request.POST.get('bao_luu_tu', '')}
     _bao(request, call_api(request, 'POST', BD + 'dang-ky/them/', data=data), ok=(201,))
     return _ve(loai, q=ma, trang_thai='CHO_XEP')
 
@@ -158,6 +164,48 @@ def bd_doi_soat_xac_nhan(request):
         return _ve(loai)
     _bao(request, call_api(request, 'POST', BD + 'dang-ky/trang-thai/',
                            data={'ids': phien['ids'], 'trang_thai': 'DA_DOI_SOAT'}))
+    return _ve(loai, trang_thai='DA_DOI_SOAT')
+
+
+@admin_required
+@require_POST
+def bd_tai_khoan(request):
+    """Tài khoản nhận học phí của Trung tâm (khác tài khoản nhận lệ phí thi của Nhà trường)."""
+    p = request.POST
+    _bao(request, call_api(request, 'PATCH', BD + 'tai-khoan/', data={
+        'ngan_hang_bin': p.get('ngan_hang_bin', ''), 'so_tai_khoan': p.get('so_tai_khoan', ''),
+        'ten_tai_khoan': p.get('ten_tai_khoan', '')}))
+    return _ve(_loai(p.get('loai')))
+
+
+@admin_required
+@require_POST
+def bd_sao_ke(request):
+    """File sao kê tài khoản Trung tâm -> phần mềm tự khớp với đăng ký cả 3 loại lớp -> trang xem trước. Giao dịch liên
+    quan lưu trong phiên để bước xác nhận dùng lại."""
+    loai = _loai(request.POST.get('loai'))
+    tep = _tep(request, 'tep')
+    if not tep:
+        messages.error(request, 'Chọn file sao kê (.xlsx, .xls, .csv).')
+        return _ve(loai)
+    resp = call_api(request, 'POST', BD + 'sao-ke/xem-truoc/', data={}, files=tep)
+    if resp is None or resp.status_code != 200:
+        _bao(request, resp)
+        return _ve(loai)
+    kq = _json(resp, {}) or {}
+    request.session[PHIEN_SK] = {'loai': loai, 'giao_dich': (kq.get('giao_dich') or [])[:3000]}
+    return render(request, 'admin/boiduong/sao_ke.html', {'kq': kq, 'loai': loai, 'ten_tep': request.FILES['tep'].name})
+
+
+@admin_required
+@require_POST
+def bd_sao_ke_xac_nhan(request):
+    phien = request.session.pop(PHIEN_SK, None) or {}
+    loai = _loai(phien.get('loai'))
+    if not phien.get('giao_dich'):
+        messages.warning(request, 'Không có giao dịch để ghi nhận (phiên xem trước đã hết hoặc đã xác nhận).')
+        return _ve(loai)
+    _bao(request, call_api(request, 'POST', BD + 'sao-ke/xac-nhan/', data={'giao_dich': phien['giao_dich']}))
     return _ve(loai, trang_thai='DA_DOI_SOAT')
 
 
@@ -213,7 +261,7 @@ def sv_bd(request):
         return chan
     ma = _ma_sv(request)
     sv, cdr = _ho_so(request, ma)
-    dat = {'CDR_TH': bool(cdr.get('check_dat_tin_hoc')), 'CDR_NN': bool(cdr.get('check_dat_ngoai_ngu'))}
+    dat = {k: bool(cdr.get(v)) for k, v in DAT_THEO.items()}
     if request.method == 'POST':
         loai = request.POST.get('loai')
         if loai not in LOAI:
@@ -221,20 +269,24 @@ def sv_bd(request):
         elif not sv:
             messages.error(request, 'Chưa có hồ sơ sinh viên trên hệ thống. Vui lòng liên hệ Trung tâm.')
         elif dat[loai]:
-            messages.info(request, f'Bạn đã đạt {LOAI[loai]}, không cần đăng ký lớp bồi dưỡng.')
+            mon = 'CĐR Ngoại ngữ' if loai == 'TATCPLUS' else LOAI[loai]
+            messages.info(request, f'Bạn đã đạt {mon}, không cần đăng ký lớp {LOAI[loai]}.')
         else:
             data = {'loai': loai, 'hinh_thuc': request.POST.get('hinh_thuc', ''), 'sdt': request.POST.get('sdt', ''),
                     'ghi_chu': request.POST.get('ghi_chu', ''), 'ho_ten': sv.get('ho_ten', ''), 'lop': sv.get('lop') or '',
-                    'khoa': sv.get('khoa_hoc') or '', 'email': sv.get('email_truong') or sv.get('email_ca_nhan') or ''}
+                    'khoa': sv.get('khoa_hoc') or '', 'email': sv.get('email_truong') or sv.get('email_ca_nhan') or '',
+                    'bao_luu_tu': request.POST.get('bao_luu_tu', '') if request.POST.get('da_nop_truoc') else ''}
             _bao(request, _goi_sv('POST', f'bd/sv/{ma}/dang-ky/', json=data), ok=(201,))
         return redirect('students:bd')
     resp = _goi_sv('GET', f'bd/sv/{ma}/')
     if resp is None or resp.status_code != 200:
         messages.error(request, 'Hệ thống đăng ký lớp đang bận, vui lòng thử lại sau ít phút.')
     data = (_json(resp, {}) or {}) if resp is not None and resp.status_code == 200 else {}
+    from .dangkythi_views import _qr        # import muộn: dangkythi_views dùng _ho_so của module này
     dang_ky = data.get('dang_ky') or []
     for r in dang_ky:
         r['tone'] = TONE.get(r.get('trang_thai'), 'secondary')
+        r['qr_anh'] = _qr(r['qr']) if r.get('qr') else None
     cac_loai = []
     for ch in data.get('cau_hinh') or []:
         hien_tai = next((r for r in dang_ky if r['loai'] == ch['loai'] and r['trang_thai'] in
@@ -242,6 +294,7 @@ def sv_bd(request):
         cac_loai.append({'ch': ch, 'dat': dat.get(ch['loai']), 'hien_tai': hien_tai})
     return render(request, 'students/boiduong.html', {
         'cac_loai': cac_loai, 'lich_su': dang_ky, 'sv': sv, 'sdt': (sv or {}).get('so_dien_thoai', ''),
+        'tk': data.get('tai_khoan') or {},
         'chon': request.GET.get('loai') if request.GET.get('loai') in LOAI else ''})
 
 

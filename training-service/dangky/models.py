@@ -19,6 +19,9 @@ from django.db import models
 from .modes import LearningMode
 
 LOAI_CDR = [('CDR_TH', 'CĐR Tin học'), ('CDR_NN', 'CĐR Ngoại ngữ')]
+# Loại lớp của mục "Đăng ký lớp bồi dưỡng": 2 lớp bồi dưỡng CĐR và lớp TATCPlus (sinh viên chưa đủ điều kiện học
+# tiếng Anh chính khóa). Học phí cả 3 loại nộp vào tài khoản của Trung tâm.
+LOAI_BD = LOAI_CDR + [('TATCPLUS', 'TATCPlus')]
 
 
 class Campaign(models.Model):
@@ -30,7 +33,7 @@ class Campaign(models.Model):
 
     mode_based = models.BooleanField('Phân hình thức học', default=False)
     # '' = đợt TATC / TĐNN; CDR_TH / CDR_NN = đợt phân lớp bồi dưỡng chuẩn đầu ra.
-    loai = models.CharField('Loại lớp', max_length=10, blank=True, default='', choices=LOAI_CDR)
+    loai = models.CharField('Loại lớp', max_length=10, blank=True, default='', choices=LOAI_BD)
     name = models.CharField('Tên đợt', max_length=200)
     semester = models.CharField('Học kỳ', max_length=50, blank=True)
     academic_year = models.CharField('Năm học', max_length=50, blank=True)
@@ -144,7 +147,7 @@ class Registration(models.Model):
 # =========================================================== LỚP BỒI DƯỠNG CHUẨN ĐẦU RA
 class CauHinhLopBoiDuong(models.Model):
     """Một bộ cấu hình cho mỗi loại lớp (CĐR Tin học, CĐR Ngoại ngữ)."""
-    loai = models.CharField('Loại lớp', max_length=10, choices=LOAI_CDR, unique=True)
+    loai = models.CharField('Loại lớp', max_length=10, choices=LOAI_BD, unique=True)
     mo_dang_ky = models.BooleanField('Đang mở đăng ký', default=False)
     hoc_phi = models.PositiveIntegerField('Học phí (đồng)', default=0)
     huong_dan_nop_tien = models.TextField('Hướng dẫn nộp tiền', blank=True, default='')
@@ -153,6 +156,9 @@ class CauHinhLopBoiDuong(models.Model):
     ten_mon = models.CharField('Tên lớp / môn', max_length=255, blank=True, default='')
     cho_truc_tiep = models.BooleanField('Có học trực tiếp', default=True)
     cho_truc_tuyen = models.BooleanField('Có học trực tuyến', default=True)
+    mau_noi_dung = models.CharField('Cú pháp nội dung chuyển khoản', max_length=100, blank=True, default='')
+    cac_dot_bao_luu = models.TextField('Các đợt được bảo lưu, không phải nộp lại (mỗi dòng một đợt)', blank=True,
+                                       default='')
     updated_by = models.CharField(max_length=150, blank=True, default='')
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -178,7 +184,7 @@ class DangKyBoiDuong(models.Model):
     CON_HIEU_LUC = ('DA_DANG_KY', 'DA_DOI_SOAT', 'BAO_LUU')     # chưa có lớp
     DA_NOP = ('DA_DOI_SOAT', 'BAO_LUU')
 
-    loai = models.CharField('Loại lớp', max_length=10, choices=LOAI_CDR)
+    loai = models.CharField('Loại lớp', max_length=10, choices=LOAI_BD)
     ma_sv = models.CharField('MSSV', max_length=50)
     ho_ten = models.CharField('Họ và tên', max_length=255)
     lop = models.CharField('Lớp', max_length=100, blank=True, default='')
@@ -192,6 +198,10 @@ class DangKyBoiDuong(models.Model):
     ngay_doi_soat = models.DateTimeField(null=True, blank=True)
     nguoi_doi_soat = models.CharField(max_length=150, blank=True, default='')
     ly_do = models.CharField('Ghi chú của cán bộ', max_length=255, blank=True, default='')
+    # Sinh viên hoãn học ở đợt trước, đã nộp học phí (như Câu 8 form TATCPlus): không phải nộp lại, chờ Trung tâm xác nhận
+    bao_luu_tu = models.CharField('Bảo lưu từ đợt', max_length=120, blank=True, default='')
+    so_tien_da_nop = models.PositiveIntegerField('Số tiền đã nộp', null=True, blank=True)
+    ma_giao_dich = models.CharField('Mã giao dịch ngân hàng', max_length=60, blank=True, default='')
     # Đợt phân lớp đang chứa đăng ký này (null = còn trong danh sách chờ).
     dot = models.ForeignKey(Campaign, null=True, blank=True, on_delete=models.SET_NULL, related_name='dang_ky_bd')
     cap_nhat = models.DateTimeField(auto_now=True)
@@ -207,9 +217,47 @@ class DangKyBoiDuong(models.Model):
     def __str__(self):
         return f'{self.ma_dang_ky} {self.ma_sv}'
 
+    TIEN_TO = {'CDR_TH': 'TH', 'CDR_NN': 'NN', 'TATCPLUS': 'TA'}
+
     @property
     def ma_dang_ky(self):
-        return f"{'TH' if self.loai == 'CDR_TH' else 'NN'}{self.pk or 0:05d}"
+        return f"{self.TIEN_TO.get(self.loai, 'BD')}{self.pk or 0:05d}"
+
+
+class TaiKhoanHocPhi(models.Model):
+    """Tài khoản nhận học phí lớp bồi dưỡng / TATCPlus của Trung tâm (một bản ghi pk=1) – tạo mã VietQR. Khác tài
+    khoản nhận lệ phí thi CĐR (của Nhà trường, cấu hình ở exam-service)."""
+    ngan_hang_bin = models.CharField('Mã BIN ngân hàng (NAPAS)', max_length=8, blank=True, default='')
+    so_tai_khoan = models.CharField('Số tài khoản', max_length=30, blank=True, default='')
+    ten_tai_khoan = models.CharField('Tên chủ tài khoản', max_length=120, blank=True, default='')
+    nguoi_cap_nhat = models.CharField(max_length=150, blank=True, default='')
+    cap_nhat_luc = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Tài khoản nhận học phí'
+
+    @classmethod
+    def lay(cls):
+        return cls.objects.get_or_create(pk=1)[0]
+
+
+class GiaoDichHocPhi(models.Model):
+    """Giao dịch tiền vào đã đọc từ file sao kê tài khoản Trung tâm và liên quan đến một đăng ký. Lưu để không ghi nhận
+    một giao dịch hai lần. Giao dịch không liên quan (lệ phí khác, thu khác) không lưu."""
+    KET_QUA = [('KHOP', 'Khớp – đã xác nhận'), ('THIEU_TIEN', 'Chuyển thiếu'), ('DA_NOP', 'Đăng ký đã nộp trước đó')]
+    ma_giao_dich = models.CharField(max_length=60, unique=True)
+    so_tien = models.PositiveIntegerField()
+    noi_dung = models.CharField(max_length=300, blank=True, default='')
+    thoi_gian = models.CharField(max_length=40, blank=True, default='')
+    ket_qua = models.CharField(max_length=12, choices=KET_QUA)
+    dang_ky = models.ForeignKey(DangKyBoiDuong, null=True, blank=True, on_delete=models.SET_NULL,
+                                related_name='giao_dich')
+    nguoi_xu_ly = models.CharField(max_length=150, blank=True, default='')
+    tao_luc = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-tao_luc', '-id']
+        verbose_name = 'Giao dịch học phí'
 
 
 # =========================================================== NGÀY NGHỈ (V16) VÀ ĐỀ XUẤT CỦA SINH VIÊN (V17)

@@ -21,6 +21,7 @@ import io
 import json
 import os
 import random
+import secrets
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -70,6 +71,12 @@ LA_MA = {1: 'I', 2: 'II', 3: 'III', 4: 'IV', 5: 'V'}
 
 class Loi(Exception):
     pass
+
+
+def _so_tham_chieu():
+    """Số tham chiếu giao dịch trong sao kê mẫu: ngẫu nhiên mỗi lần nạp. Giao dịch đã xác nhận ở lần nạp trước vẫn được lưu
+    (xoá đăng ký không xoá giao dịch), nên nếu dùng lại số cũ thì file mới sẽ bị báo "đã ghi nhận"."""
+    return f'FT27{secrets.randbelow(9 * 10**8) + 10**8}'
 
 
 class Command(BaseCommand):
@@ -657,16 +664,24 @@ class Command(BaseCommand):
 
     # ------------------------------------------------------------------ đăng ký lớp bồi dưỡng CĐR
     def boi_duong_cdr(self):
-        """Cấu hình hai loại lớp + đăng ký do cán bộ nhập hộ (không có số điện thoại). CĐR Tin học, hình thức trực tiếp
-        đã đủ sĩ số tối thiểu -> trang tổng quan hiện cảnh báo; việc đối soát bằng file và tạo đợt phân lớp để demo trực tiếp."""
+        """Cấu hình ba loại lớp (CĐR Tin học, CĐR Ngoại ngữ, TATCPlus) theo 2 form của Trung tâm + tài khoản nhận học phí (giả)
+        + đăng ký do cán bộ nhập hộ (không có số điện thoại). CĐR Tin học, hình thức trực tiếp đã đủ sĩ số tối thiểu -> trang
+        tổng quan hiện cảnh báo. Sinh file sao kê mẫu tài khoản Trung tâm để demo đối soát học phí."""
         rnd = self.rnd
         bdu = DANGKY + 'bd/'
-        hd = ('(Dữ liệu demo) Nộp học phí tại Văn phòng Trung tâm hoặc chuyển khoản theo thông báo của Trung tâm. '
-              'Nội dung chuyển khoản: Mã đăng ký – MSSV – Họ tên.')
-        for loai in ('CDR_TH', 'CDR_NN'):
-            self._req('PATCH', bdu + f'cau-hinh/{loai}/', json={
+        self._req('PATCH', bdu + 'tai-khoan/', json={'ngan_hang_bin': '970418', 'so_tai_khoan': '1234567891',
+                                                       'ten_tai_khoan': 'TRUNG TAM NGOAI NGU - TIN HOC HUMG (DEMO)'})
+        hd = ('(Dữ liệu demo) Quét mã QR trên trang này bằng app ngân hàng: số tiền và nội dung được điền sẵn đúng cú pháp. '
+              'Có thể nộp trực tiếp tại Văn phòng Trung tâm.')
+        cau_hinh = {
+            'CDR_TH': {'hoc_phi': 868200, 'ten_mon': 'Bồi dưỡng và ôn luyện CĐR CNTT (CNTTplus01)'},
+            'CDR_NN': {'hoc_phi': 1740200, 'ten_mon': 'Bồi dưỡng và ôn luyện CĐR Ngoại ngữ (cdrTA02)'},
+            'TATCPLUS': {'hoc_phi': 1635300, 'ten_mon': 'Tiếng Anh tăng cường TATCPlus', 'si_so_toi_thieu': 15,
+                         'cac_dot_bao_luu': 'Đợt 3 năm 2026 (Tháng 9, 10 năm 2026)\nĐợt 4 năm 2026 (Tháng 10, 11 năm 2026)'}}
+        for loai, them_ch in cau_hinh.items():
+            self._req('PATCH', bdu + f'cau-hinh/{loai}/', json=dict({
                 'mo_dang_ky': '1', 'si_so_toi_thieu': 20, 'si_so_toi_da': 40, 'cho_truc_tiep': '1', 'cho_truc_tuyen': '1',
-                'huong_dan_nop_tien': hd})
+                'huong_dan_nop_tien': hd}, **them_ch))
         nhan_vat = {nv['ma_sv'] for nv in NHAN_VAT}
         chua_th = [s for s in self.khoa_sv(NAM_CUOI) + self.khoa_sv(2024) if s['ma_sv'] not in self.dat_th
                    and s['ma_sv'] not in nhan_vat]
@@ -674,13 +689,14 @@ class Command(BaseCommand):
                    and s['ma_sv'] not in nhan_vat]
         rnd.shuffle(chua_th)
         rnd.shuffle(chua_nn)
-        tao = {'CDR_TH': [], 'CDR_NN': []}
+        tao = {'CDR_TH': [], 'CDR_NN': [], 'TATCPLUS': []}
 
-        def them(loai, s, hinh_thuc, ghi_chu=''):
+        def them(loai, s, hinh_thuc, ghi_chu='', bao_luu_tu=''):
+            khoa = s.get('khoa_hoc') or (f"K{s['_nam'] - 1955}" if s.get('_nam') else '')
             try:
                 d = self.post(bdu + 'dang-ky/them/', json_body={
                     'loai': loai, 'ma_sv': s['ma_sv'], 'ho_ten': s['ho_ten'], 'lop': s.get('lop') or '',
-                    'khoa': s.get('khoa_hoc') or '', 'hinh_thuc': hinh_thuc, 'ghi_chu': ghi_chu})
+                    'khoa': khoa, 'hinh_thuc': hinh_thuc, 'ghi_chu': ghi_chu, 'bao_luu_tu': bao_luu_tu})
             except Loi:
                 return None
             self.ghi('dang_ky_bd', d['id'])
@@ -700,9 +716,58 @@ class Command(BaseCommand):
         self.post(bdu + 'dang-ky/trang-thai/', json_body={'ids': th[20:21], 'trang_thai': 'HUY',
                                                           'ly_do': 'Sinh viên đăng ký thi lại, không học lớp bồi dưỡng'})
         self.post(bdu + 'dang-ky/trang-thai/', json_body={'ids': tao['CDR_NN'][:2], 'trang_thai': 'DA_DOI_SOAT'})
+        # TATCPlus: sinh viên khóa mới chưa đủ điều kiện học tiếng Anh chính khóa; 1 bạn bảo lưu từ đợt trước (không nộp tiền)
+        k_moi = [s for s in self.khoa_sv(2026) + self.khoa_sv(2025) if s['ma_sv'] not in self.dat_nn
+                 and s['ma_sv'] not in nhan_vat]
+        rnd.shuffle(k_moi)
+        tatc = []
+        for i, s in enumerate(k_moi[:7]):
+            if them('TATCPLUS', s, 'OFFLINE' if i % 3 else 'ONLINE',
+                    bao_luu_tu='Đợt 3 năm 2026 (Tháng 9, 10 năm 2026)' if i == 6 else ''):
+                tatc.append(s)
         self.luu_manifest()
+        self.sao_ke_hoc_phi(chua_th, chua_nn, tatc)
         self.ok(f"CĐR Tin học: {len(tao['CDR_TH'])} đăng ký – trực tiếp đủ sĩ số mở lớp (cảnh báo trên trang tổng quan); "
-                f"CĐR Ngoại ngữ: {len(tao['CDR_NN'])} đăng ký. Sinh viên 2694010007 (Trang) có đăng ký CĐR Tin học chờ đối soát.")
+                f"CĐR Ngoại ngữ: {len(tao['CDR_NN'])} đăng ký; TATCPlus: {len(tao['TATCPLUS'])} đăng ký (1 bảo lưu). "
+                "Sinh viên 2694010007 (Trang) có đăng ký CĐR Tin học chờ nộp học phí (có mã QR).")
+
+    def sao_ke_hoc_phi(self, chua_th, chua_nn, tatc):
+        """File 2_SAO_KE_HOC_PHI_DEMO.xlsx: sao kê tài khoản Trung tâm, nội dung theo cú pháp 2 form (không ghi số điện thoại).
+        Kết quả khi tải lên: 5 khớp, 1 chuyển thiếu, 1 đã nộp trước đó, các dòng thu khác (HSK, ƯDCNTT…) không khớp."""
+        import unicodedata
+
+        def bo_dau(t):
+            t = unicodedata.normalize('NFD', t.replace('Đ', 'D').replace('đ', 'd'))
+            return ''.join(c for c in t if unicodedata.category(c) != 'Mn')
+        th, nn = chua_th, chua_nn       # thứ tự như lúc tạo: th[0..15] đã đối soát, th[16..19] chờ nộp; nn[2..5] chờ nộp
+        dong = []
+        if len(tatc) >= 3:
+            a, b, c = tatc[:3]
+            dong += [(1635300, f"{a['ma_sv']} {bo_dau(a['ho_ten']).replace(' ', '')} TATCPlus K{a.get('_nam', 2026) - 1955}"),
+                     (1635300, f"MBVCB.12345678.{b['ma_sv']} {bo_dau(b['ho_ten']).upper()} TATCPLUS.CT tu 0123456789"),
+                     (1000000, f"{c['ma_sv']} {bo_dau(c['ho_ten']).replace(' ', '')} TATCPlus")]       # chuyển thiếu
+        if len(nn) > 3:
+            dong += [(1740200, f"{nn[2]['ma_sv']}.{bo_dau(nn[2]['ho_ten'])}.cdrTA02"),
+                     (1740200, f"{nn[3]['ma_sv']} {bo_dau(nn[3]['ho_ten']).upper()} CDRTA02")]
+        if len(th) > 17:
+            dong += [(868200, f"{th[16]['ma_sv']}.{bo_dau(th[16]['ho_ten'])}.CNTTplus01"),
+                     (868200, f"{th[0]['ma_sv']}.{bo_dau(th[0]['ho_ten'])}.CNTTplus01"),             # đã đối soát trước đó
+                     (500000, f"NOP LE PHI THI UDCNTT CB {th[17]['ma_sv']} {bo_dau(th[17]['ho_ten']).upper()}")]
+        dong += [(1200000, 'LE PHI THI HSK3 THANG 1 2027 NGUYEN VAN B'), (2500000, 'HOC PHI LOP TIENG TRUNG HSK K15'),
+                 (350000, 'PHI CAP LAI CHUNG CHI TIN HOC')]
+        self.rnd.shuffle(dong)
+        wb = Workbook()
+        ws = wb.active
+        ws.title = 'SaoKe'
+        ws.append(['SAO KÊ TÀI KHOẢN (DỮ LIỆU DEMO)'])
+        ws.append(['Tài khoản: 1234567891 – TRUNG TAM NGOAI NGU - TIN HOC HUMG (DEMO)'])
+        ws.append([])
+        ws.append(['STT', 'Ngày giao dịch', 'Số tham chiếu', 'Ghi nợ', 'Ghi có', 'Mô tả'])
+        for i, (tien, nd) in enumerate(dong, 1):
+            ws.append([i, f'{3 + i % 6:02d}/01/2027', _so_tham_chieu(), None, tien, nd])
+        for c, w in zip('ABCDEF', (6, 16, 18, 10, 12, 70)):
+            ws.column_dimensions[c].width = w
+        self._luu_file(wb, '2_SAO_KE_HOC_PHI_DEMO.xlsx')
 
     # ------------------------------------------------------------------ thông báo, cảnh báo, hỗ trợ, tư vấn
     def thong_bao(self):
@@ -1056,7 +1121,7 @@ class Command(BaseCommand):
         ws.append([])
         ws.append(['STT', 'Ngày giao dịch', 'Số tham chiếu', 'Ghi nợ', 'Ghi có', 'Mô tả'])
         for i, (tien, nd) in enumerate(dong, 1):
-            ws.append([i, f'{2 + i % 8:02d}/01/2027', f'FT27{rnd.randint(10**8, 10**9 - 1)}', None, tien, nd])
+            ws.append([i, f'{2 + i % 8:02d}/01/2027', _so_tham_chieu(), None, tien, nd])
         for c, w in zip('ABCDEF', (6, 16, 18, 10, 12, 70)):
             ws.column_dimensions[c].width = w
         self._luu_file(wb, '1_SAO_KE_LE_PHI_THI_DEMO.xlsx')

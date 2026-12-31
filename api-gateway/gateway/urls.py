@@ -189,6 +189,9 @@ urlpatterns = [
     path('admin/lop-boi-duong-cdr/doi-soat/', boiduong_views.bd_doi_soat, name='bd_doi_soat'),
     path('admin/lop-boi-duong-cdr/doi-soat/xac-nhan/', boiduong_views.bd_doi_soat_xac_nhan, name='bd_doi_soat_xac_nhan'),
     path('admin/lop-boi-duong-cdr/trang-thai/', boiduong_views.bd_trang_thai, name='bd_trang_thai'),
+    path('admin/lop-boi-duong-cdr/tai-khoan/', boiduong_views.bd_tai_khoan, name='bd_tai_khoan'),
+    path('admin/lop-boi-duong-cdr/sao-ke/', boiduong_views.bd_sao_ke, name='bd_sao_ke'),
+    path('admin/lop-boi-duong-cdr/sao-ke/xac-nhan/', boiduong_views.bd_sao_ke_xac_nhan, name='bd_sao_ke_xac_nhan'),
     path('admin/lop-boi-duong-cdr/phan-lop/', boiduong_views.bd_phan_lop, name='bd_phan_lop'),
     # Đăng ký nhận chứng nhận Tin học, Ngoại ngữ
     path('admin/dang-ky-chung-nhan/', chungnhan_views.cn_dang_ky, name='cn_dang_ky'),

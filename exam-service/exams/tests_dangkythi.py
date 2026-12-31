@@ -299,6 +299,7 @@ class HinhThucVaNoiDungTests(TestCase):
                          '2121060001 Le A 0342453637 MS03')
         self.assertEqual(dkt.dien_mau('LPT {MADK} {MSSV}', '2121060001', 'x', '', 'MS01', 'DT00007'),
                          'LPT DT00007 2121060001')
+        self.assertEqual(dkt.dien_mau('{MSSV}.{SDT}.LPT{MA}', '2121060001', 'x', '', 'MS01'), '2121060001.LPTMS01')
         for sai in ('{HOTEN}.{MA}', '{MSSV}.{TEN}', '{MSSV}#{MA}'):
             with self.assertRaises(dkt.DangKyThiError):
                 dkt.kiem_mau(sai)

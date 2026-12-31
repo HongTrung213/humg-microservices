@@ -1,0 +1,44 @@
+{% extends "admin/base.html" %}
+{% block title %}Đối chiếu sao kê học phí{% endblock %}
+{% block page_title %}<i class="fa-solid fa-file-invoice-dollar"></i>Đối chiếu sao kê – học phí lớp bồi dưỡng, TATCPlus{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'bd_dang_ky' %}?loai={{ loai }}">Đăng ký lớp bồi dưỡng</a></li><li class="breadcrumb-item active" aria-current="page">Đối chiếu sao kê</li>{% endblock %}
+
+{% block content %}
+<p class="text-muted mb-1">File <b>{{ ten_tep }}</b>: {{ kq.tong }} giao dịch tiền vào.</p>
+<p class="small text-muted">{{ kq.cot }}. Giao dịch không liên quan đến học phí lớp (lệ phí thi chứng chỉ, khoản thu khác) chỉ được đếm, không hiện và không lưu.</p>
+
+<div class="hu-mini-stats">
+    <div class="is-green"><strong>{{ kq.dem.KHOP }}</strong><span>Khớp – sẽ xác nhận Đã đối soát</span></div>
+    <div class="is-orange"><strong>{{ kq.dem.THIEU_TIEN }}</strong><span>Chuyển thiếu – cần kiểm tra</span></div>
+    <div class="is-blue"><strong>{{ kq.dem.DA_NOP }}</strong><span>Đăng ký đã xác nhận trước đó</span></div>
+    <div class="is-gray"><strong>{{ kq.dem.TRUNG }}</strong><span>Giao dịch đã ghi nhận / trùng dòng</span></div>
+    <div class="is-gray"><strong>{{ kq.dem.KHONG_KHOP }}</strong><span>Không khớp đăng ký nào</span></div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 table-cards">
+            <thead><tr><th>Mã giao dịch</th><th>Ngày</th><th>Số tiền</th><th data-card="title">Nội dung chuyển khoản</th><th>Đăng ký</th><th>Kết quả</th></tr></thead>
+            <tbody>
+            {% for i in kq.items %}
+            <tr class="{% if i.ket_qua == 'THIEU_TIEN' %}table-warning{% elif i.ket_qua == 'KHONG_KHOP' %}table-danger{% endif %}">
+                <td class="small text-nowrap" data-label="Mã giao dịch">{{ i.ma_giao_dich|truncatechars:24 }}</td><td class="small text-nowrap" data-label="Ngày">{{ i.thoi_gian|truncatechars:19 }}</td>
+                <td class="text-nowrap" data-label="Số tiền">{{ i.so_tien_text }}</td><td class="small" data-label="Nội dung">{{ i.noi_dung }}</td>
+                <td class="small" style="min-width:230px" data-label="Đăng ký">{% if i.ma_dang_ky %}<b>{{ i.ma_dang_ky }}</b> · {{ i.ho_ten }}<div class="text-muted">{{ i.ma_sv }} · {{ i.loai_label }} · phải nộp {{ i.phai_nop_text|default:"0 đồng" }}</div>{% else %}—{% endif %}</td>
+                <td data-label="Kết quả" style="min-width:200px;max-width:260px;white-space:normal">{% if i.ket_qua == 'KHOP' %}<span class="badge-status badge-success">Khớp</span>{% elif i.ket_qua == 'THIEU_TIEN' %}<span class="badge-status badge-warning">Chuyển thiếu</span><div class="small text-muted text-nowrap">Phải nộp {{ i.phai_nop_text }}</div>{% elif i.ket_qua == 'DA_NOP' %}<span class="badge-status badge-info">Đã nộp trước đó</span>{% elif i.ket_qua == 'TRUNG' %}<span class="badge-status badge-secondary">Trùng</span>{% else %}<span class="badge-status badge-danger">Chưa xác định – cán bộ kiểm tra</span><div class="small text-muted" style="white-space:normal">Có MSSV nhưng không có chữ cố định của cú pháp và sai số tiền – kiểm tra tay</div>{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6"><div class="empty-state"><i class="fa-regular fa-file-excel"></i><strong>Không có giao dịch học phí lớp trong file</strong>Kiểm tra lại file sao kê, hoặc sinh viên chưa chuyển khoản.</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div></div>
+</div>
+
+<div class="d-flex gap-2 justify-content-end align-items-center flex-wrap">
+    <span class="small text-muted me-auto">Xác nhận sẽ lưu {{ kq.giao_dich|length }} giao dịch liên quan (khớp, thiếu, đã nộp) để không ghi nhận hai lần; chỉ giao dịch "Khớp" chuyển đăng ký sang Đã đối soát.</span>
+    <a class="btn btn-outline-secondary" href="{% url 'bd_dang_ky' %}?loai={{ loai }}">Huỷ</a>
+    <form method="post" action="{% url 'bd_sao_ke_xac_nhan' %}">{% csrf_token %}
+        <button class="btn btn-primary" {% if not kq.giao_dich %}disabled{% endif %}>Xác nhận {{ kq.dem.KHOP }} đăng ký Đã đối soát</button></form>
+</div>
+{% endblock %}

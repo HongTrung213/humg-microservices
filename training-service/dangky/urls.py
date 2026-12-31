@@ -36,6 +36,9 @@ urlpatterns = [
     path('bd/dang-ky/xuat/', bd.xuat_cho_xep, name='bd_xuat'),
     path('bd/dang-ky/doi-soat/xem-truoc/', bd.doi_soat_xem_truoc, name='bd_doi_soat_xem_truoc'),
     path('bd/dang-ky/trang-thai/', bd.doi_trang_thai, name='bd_trang_thai'),
+    path('bd/tai-khoan/', bd.tai_khoan, name='bd_tai_khoan'),
+    path('bd/sao-ke/xem-truoc/', bd.sao_ke_xem_truoc, name='bd_sao_ke_xem_truoc'),
+    path('bd/sao-ke/xac-nhan/', bd.sao_ke_xac_nhan, name='bd_sao_ke_xac_nhan'),
     path('bd/phan-lop/', bd.tao_dot_phan_lop, name='bd_phan_lop'),
     # Lớp bồi dưỡng chuẩn đầu ra – sinh viên (qua Gateway)
     path('bd/sv/<str:ma_sv>/', bd.sv_tong_quan, name='bd_sv'),

@@ -5,8 +5,8 @@
     <nav aria-label="Breadcrumb"><ol class="breadcrumb bg-transparent p-0 m-0">
         <li class="breadcrumb-item"><a href="{% url 'students:home' %}">Trang chủ</a></li>
         <li class="breadcrumb-item active" aria-current="page">Đăng ký lớp bồi dưỡng</li></ol></nav>
-    <div class="post-list-head mt-3"><h1 class="post-list-title">Đăng ký lớp bồi dưỡng chuẩn đầu ra</h1></div>
-    <p class="text-muted">Đăng ký trên Cổng, nộp học phí theo hướng dẫn. Trung tâm đối soát ngân hàng; khi đủ số lượng sẽ mở lớp và mời bạn chọn nhóm học. Nếu chưa xếp được lớp, học phí được <b>bảo lưu</b> cho đợt sau, không phải nộp lại.</p>
+    <div class="post-list-head mt-3"><h1 class="post-list-title">Đăng ký lớp bồi dưỡng chuẩn đầu ra, TATCPlus</h1></div>
+    <p class="text-muted">Đăng ký trên Cổng rồi quét mã QR để nộp học phí vào tài khoản của Trung tâm. Trung tâm xác nhận khi nhận được tiền; đủ số lượng sẽ mở lớp và mời bạn chọn nhóm học. Nếu chưa xếp được lớp, học phí được <b>bảo lưu</b> cho đợt sau, không phải nộp lại.</p>
 
     <div class="row g-3">
     {% for x in cac_loai %}
@@ -16,6 +16,7 @@
                     <h2 class="h5 fw-bold mb-0" id="bd-{{ x.ch.loai }}">{{ x.ch.ten_mon }}</h2>
                     {% if x.dat %}<span class="badge-status badge-success">Bạn đã đạt</span>{% elif x.ch.mo_dang_ky %}<span class="badge-status badge-success">Đang mở đăng ký</span>{% else %}<span class="badge-status badge-secondary">Chưa mở đăng ký</span>{% endif %}
                 </div>
+                {% if x.ch.loai == 'TATCPLUS' %}<p class="small mb-1">Dành cho sinh viên <b>chưa đủ điều kiện học tiếng Anh chính khóa</b>.</p>{% endif %}
                 <p class="small text-muted mb-3">{{ x.ch.loai_label }}{% if x.ch.hoc_phi_text %} · Học phí {{ x.ch.hoc_phi_text }}{% endif %} · Hình thức: {% for h in x.ch.hinh_thuc %}{{ h.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
 
                 {% if x.hien_tai %}
@@ -27,11 +28,30 @@
                     <p class="small mt-2 mb-1">Bạn có trong đợt phân lớp <b>{{ r.dot_ten }}</b>{% if r.nhom %} – <b>Nhóm {{ r.nhom }}</b>{% endif %}.</p>
                     <a class="btn btn-primary btn-sm" href="{% url 'students:dk_dot' r.dot_id %}">Xem lịch, chọn nhóm học</a>
                     {% elif r.trang_thai == 'DA_DANG_KY' %}
-                    <p class="small mt-2 mb-2">Vui lòng nộp học phí. Ghi <b>mã đăng ký {{ r.ma_dang_ky }}</b> trong nội dung chuyển khoản để Trung tâm đối soát.</p>
+                    {% if r.bao_luu_tu %}
+                    <p class="small mt-2 mb-2">Bạn đăng ký <b>bảo lưu từ {{ r.bao_luu_tu }}</b> nên không phải nộp học phí. Trung tâm kiểm tra rồi xác nhận; nếu không đúng, Trung tâm sẽ liên hệ qua số điện thoại của bạn.</p>
+                    {% elif r.qr_anh %}
+                    <div class="row g-3 align-items-center mt-1 mb-2">
+                        <div class="col-sm-auto text-center"><div class="bg-white p-1 rounded-3 border mx-auto" style="width:200px;line-height:0" aria-label="Mã QR nộp học phí {{ r.ma_dang_ky }}" role="img"><div style="width:100%">{{ r.qr_anh.svg|safe }}</div></div>
+                            <div><a class="small" href="{{ r.qr_anh.png }}" download="QR_{{ r.ma_dang_ky }}.png"><i class="fa-solid fa-download"></i> Lưu ảnh mã QR</a></div></div>
+                        <div class="col-sm small">
+                            <p class="mb-2">Mở app ngân hàng, chọn <b>Quét QR</b> (dùng điện thoại thì lưu ảnh rồi chọn ảnh từ thư viện). Số tiền và nội dung đã có sẵn, <b>không sửa nội dung</b>.</p>
+                            <dl class="row mb-0 small">
+                                <dt class="col-5 fw-normal text-muted">Ngân hàng</dt><dd class="col-7 mb-1">{{ tk.ngan_hang }}</dd>
+                                <dt class="col-5 fw-normal text-muted">Số tài khoản</dt><dd class="col-7 mb-1 fw-semibold">{{ tk.so_tai_khoan }}</dd>
+                                {% if tk.ten_tai_khoan %}<dt class="col-5 fw-normal text-muted">Chủ tài khoản</dt><dd class="col-7 mb-1">{{ tk.ten_tai_khoan }}</dd>{% endif %}
+                                <dt class="col-5 fw-normal text-muted">Số tiền</dt><dd class="col-7 mb-1 fw-semibold">{{ r.phai_nop_text }}</dd>
+                                <dt class="col-5 fw-normal text-muted">Nội dung</dt><dd class="col-7 mb-1"><code class="text-break">{{ r.noi_dung_ck }}</code></dd>
+                            </dl>
+                        </div>
+                    </div>
+                    {% else %}
+                    <p class="small mt-2 mb-2">Vui lòng nộp học phí{% if r.phai_nop_text %} <b>{{ r.phai_nop_text }}</b>{% endif %}, nội dung chuyển khoản: <code class="text-break">{{ r.noi_dung_ck }}</code>.</p>
+                    {% endif %}
                     {% if x.ch.huong_dan_nop_tien %}<div class="small bg-light rounded-3 p-2 mb-2" style="white-space:pre-line">{{ x.ch.huong_dan_nop_tien }}</div>{% endif %}
                     <form method="post" action="{% url 'students:bd_huy' r.id %}" onsubmit="return confirm('Hủy đăng ký {{ r.ma_dang_ky }}? Chỉ hủy được khi Trung tâm chưa đối soát học phí.')">{% csrf_token %}<button class="btn btn-outline-danger btn-sm">Hủy đăng ký</button></form>
                     {% elif r.trang_thai == 'DA_DOI_SOAT' %}
-                    <p class="small mt-2 mb-0">Trung tâm đã xác nhận học phí. Bạn sẽ được mời chọn nhóm học khi lớp mở.</p>
+                    <p class="small mt-2 mb-0">Trung tâm đã xác nhận học phí{% if r.so_tien_da_nop_text %} ({{ r.so_tien_da_nop_text }}){% elif r.bao_luu_tu %} (bảo lưu từ {{ r.bao_luu_tu }}){% endif %}. Bạn sẽ được mời chọn nhóm học khi lớp mở.</p>
                     {% elif r.trang_thai == 'DA_XEP_LOP' %}
                     <p class="small mt-2 mb-2">Bạn đã được xếp lớp{% if r.nhom %} <b>Nhóm {{ r.nhom }}</b>{% endif %}{% if r.dot_ten %} – {{ r.dot_ten }}{% endif %}. Nếu cần học lại, vui lòng liên hệ Trung tâm.</p>
                     {% if r.dot_id %}<a class="btn btn-outline-humg-blue btn-sm" href="{% url 'students:dk_dot' r.dot_id %}">Xem lịch học</a>{% endif %}
@@ -49,6 +69,15 @@
                     </fieldset>
                     <div class="col-sm-6"><label class="form-label" for="sdt-{{ x.ch.loai }}">Số điện thoại</label><input id="sdt-{{ x.ch.loai }}" name="sdt" type="tel" class="form-control" value="{{ sdt }}" required autocomplete="tel"></div>
                     <div class="col-sm-6"><label class="form-label" for="gc-{{ x.ch.loai }}">Ghi chú (nếu có)</label><input id="gc-{{ x.ch.loai }}" name="ghi_chu" class="form-control" maxlength="255" placeholder="Thời gian học mong muốn…"></div>
+                    {% if x.ch.cac_dot_bao_luu %}
+                    <div class="col-12" data-bd-bao-luu>
+                        <div class="form-check"><input class="form-check-input" type="checkbox" name="da_nop_truoc" value="1" id="bl-{{ x.ch.loai }}" aria-controls="bls-{{ x.ch.loai }}">
+                            <label class="form-check-label" for="bl-{{ x.ch.loai }}">Tôi đã nộp học phí và hoãn học ở đợt trước (bảo lưu, không phải nộp lại)</label></div>
+                        <div class="mt-2" id="bls-{{ x.ch.loai }}" data-bd-chon hidden><label class="form-label small" for="blv-{{ x.ch.loai }}">Đợt đã hoãn</label>
+                            <select id="blv-{{ x.ch.loai }}" name="bao_luu_tu" class="form-select" disabled><option value="">Chọn đợt</option>{% for o in x.ch.cac_dot_bao_luu %}<option>{{ o }}</option>{% endfor %}</select></div>
+                    </div>
+                    {% endif %}
+                    {% if x.ch.hoc_phi_text %}<p class="col-12 small mb-0" data-bd-tien>Học phí: <b>{{ x.ch.hoc_phi_text }}</b>. Đăng ký xong sẽ có mã QR điền sẵn số tiền và nội dung chuyển khoản.</p>{% endif %}
                     <div class="col-12"><button class="btn btn-primary">Đăng ký</button>
                         <span class="small text-muted ms-2">Họ tên, lớp, khóa lấy theo hồ sơ{% if sv %} ({{ sv.ho_ten }}{% if sv.lop %}, {{ sv.lop }}{% endif %}){% endif %}.</span></div>
                 </form>
@@ -71,4 +100,19 @@
     </table></div>
     {% endif %}
 </div>
+{% endblock %}
+{% block extra_js %}
+<script>
+/* Bảo lưu từ đợt trước: hiện ô chọn đợt, ẩn dòng học phí. */
+document.querySelectorAll('[data-bd-bao-luu]').forEach(function (k) {
+    var cb = k.querySelector('input[type="checkbox"]'), o = k.querySelector('[data-bd-chon]'),
+        sel = k.querySelector('select'), tien = k.parentNode.querySelector('[data-bd-tien]');
+    function cap_nhat() {
+        o.hidden = !cb.checked; sel.disabled = !cb.checked; sel.required = cb.checked;
+        if (tien) { tien.hidden = cb.checked; }
+    }
+    cb.addEventListener('change', cap_nhat);
+    cap_nhat();
+});
+</script>
 {% endblock %}

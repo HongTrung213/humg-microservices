@@ -195,3 +195,146 @@ class BoiDuongTests(TestCase):
         self.api.credentials(HTTP_AUTHORIZATION=bearer('student', '2391050001'))
         self.assertEqual(self.api.get(BAI + 'dang-ky/?loai=CDR_TH').status_code, 403)
         self.assertEqual(self.api.post(BAI + 'sv/2391050001/dang-ky/', {}, format='json').status_code, 403)
+
+
+def _sao_ke(rows, ten='sao_ke.xlsx'):
+    from openpyxl import Workbook
+    wb = Workbook()
+    for r in rows:
+        wb.active.append(r)
+    b = io.BytesIO()
+    wb.save(b)
+    return SimpleUploadedFile(ten, b.getvalue())
+
+
+class HocPhiQrTests(TestCase):
+    """TATCPlus và mã QR học phí (tài khoản Trung tâm), đối soát bằng file sao kê."""
+
+    def setUp(self):
+        self.api = APIClient()
+        self.api.credentials(HTTP_AUTHORIZATION=bearer('staff', 'nv.trung'))
+        r = self.api.patch(BAI + 'tai-khoan/', {'ngan_hang_bin': '970418', 'so_tai_khoan': '1234567891',
+                                                 'ten_tai_khoan': 'Trung tam NN-TH (demo)'}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.api.patch(BAI + 'cau-hinh/TATCPLUS/', {'mo_dang_ky': '1', 'hoc_phi': '1.635.300', 'cho_truc_tiep': '1',
+                                                     'cho_truc_tuyen': '1', 'cac_dot_bao_luu':
+                                                     'Đợt 3 năm 2026 (Tháng 9, 10 năm 2026)\nĐợt 4 năm 2026'},
+                       format='json')
+        self.api.patch(BAI + 'cau-hinh/CDR_TH/', {'mo_dang_ky': '1', 'hoc_phi': '1200000', 'cho_truc_tiep': '1'},
+                       format='json')
+
+    def dk(self, ma, loai='TATCPLUS', **kw):
+        body = {'loai': loai, 'hinh_thuc': 'OFFLINE', 'ho_ten': 'Nguyễn Văn A', 'lop': 'DCKTDI71A', 'khoa': '71',
+                'sdt': '0907654321', **kw}
+        return self.api.post(BAI + f'sv/{ma}/dang-ky/', body, format='json')
+
+    def test_tai_khoan_va_cu_phap(self):
+        self.assertEqual(self.api.patch(BAI + 'tai-khoan/', {'ngan_hang_bin': '999'}, format='json').status_code, 400)
+        tk = self.api.get(BAI + 'tai-khoan/').json()
+        self.assertEqual((tk['ngan_hang'], tk['so_tai_khoan'], tk['ten_tai_khoan'], tk['du']),
+                         ('BIDV', '1234567891', 'TRUNG TAM NN-TH (DEMO)', True))
+        ch = self.api.get(BAI + 'cau-hinh/TATCPLUS/').json()
+        self.assertEqual(ch['mau_vi_du'], '2621010001 NguyenVanA 0907654321 TATCPlus K71')   # đúng ví dụ trên form
+        self.assertEqual(ch['cac_dot_bao_luu'], ['Đợt 3 năm 2026 (Tháng 9, 10 năm 2026)', 'Đợt 4 năm 2026'])
+        nn = self.api.get(BAI + 'cau-hinh/CDR_NN/').json()                        # form lớp ôn luyện CĐR
+        self.assertEqual(nn['mau_vi_du'], '2621010001.Nguyen Van A.0907654321.cdrTA02')
+        th = self.api.get(BAI + 'cau-hinh/CDR_TH/').json()
+        self.assertEqual(th['mau_vi_du'], '2621010001.Nguyen Van A.0907654321.CNTTplus01')
+        r = self.api.patch(BAI + 'cau-hinh/CDR_NN/', {'mau_noi_dung': '{HOTEN} BDNN'}, format='json')
+        self.assertIn('{MSSV}', r.json()['detail'])
+        r = self.api.patch(BAI + 'cau-hinh/CDR_NN/', {'mau_noi_dung': '{MSSV} {HOTENLIEN} BDNN {KHOA}'}, format='json')
+        self.assertEqual(r.json()['mau_vi_du'], '2621010001 NguyenVanA BDNN K71')
+
+    def test_qr_dung_hoc_phi_va_noi_dung(self):
+        r = self.dk('2621010001')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertTrue(r.json()['ma_dang_ky'].startswith('TA'))
+        x = self.api.get(BAI + 'sv/2621010001/').json()
+        d = x['dang_ky'][0]
+        nd = '2621010001 NguyenVanA 0907654321 TATCPlus K71'
+        self.assertEqual((d['phai_nop'], d['phai_nop_text'], d['noi_dung_ck']), (1635300, '1.635.300 đồng', nd))
+        self.assertIn('54071635300', d['qr'])
+        self.assertIn(f'08{len(nd)}{nd}', d['qr'])
+        self.assertIn('0010A00000072701240006970418011012345678910208QRIBFTTA', d['qr'])
+        self.assertIn('TATCPLUS', [c['loai'] for c in x['cau_hinh']])
+
+    def test_bao_luu_dot_truoc_khong_nop_tien(self):
+        self.assertIn('không có trong danh sách', self.dk('2621010002', bao_luu_tu='Đợt 1 năm 2025').json()['detail'])
+        self.assertEqual(self.dk('2621010002', bao_luu_tu='Đợt 4 năm 2026').status_code, 201)
+        d = self.api.get(BAI + 'sv/2621010002/').json()['dang_ky'][0]
+        self.assertEqual((d['phai_nop'], d['qr'], d['bao_luu_tu']), (0, '', 'Đợt 4 năm 2026'))
+
+    def test_doi_chieu_sao_ke(self):
+        self.dk('2621010001')                                                    # TATCPlus
+        self.dk('2621010003')                                                    # TATCPlus
+        self.dk('2621010004')                                                    # TATCPlus
+        a = DangKyBoiDuong.objects.get(ma_sv='2621010004')
+        self.dk('2391050009', loai='CDR_TH')                                     # bồi dưỡng Tin học, 1.200.000
+        rows = [['Ngày GD', 'Số tham chiếu', 'Số tiền ghi có', 'Mô tả'],
+                ['02/01/2027', 'FT1', 1635300, 'MBVCB.111.2621010001 NguyenVanA 0907654321 TATCPlus K71.CT tu 222'],
+                ['02/01/2027', 'FT2', 1200000, '2391050009 Nguyen Van A'],                 # không có mã, đúng học phí
+                ['02/01/2027', 'FT3', 600000, '2621010003 Nguyen Van A UDCNTT'],          # khoản khác cùng MSSV
+                ['03/01/2027', 'FT4', 1000000, '2621010003 NguyenVanA TATCPlus K71'],     # có chữ TATCPlus, thiếu
+                ['03/01/2027', 'FT5', 1635300, f'TA{a.pk:05d}2621010004'],                # ngân hàng bỏ dấu cách
+                ['03/01/2027', 'FT6', 500000, 'Hoc phi HSK 2'],                           # không liên quan
+                ['03/01/2027', 'FT6', 500000, 'Hoc phi HSK 2']]                           # trùng dòng
+        d = self.api.post(BAI + 'sao-ke/xem-truoc/', {'file': _sao_ke(rows)}, format='multipart').json()
+        self.assertEqual(d['dem'], {'KHOP': 3, 'THIEU_TIEN': 1, 'DA_NOP': 0, 'TRUNG': 1, 'KHONG_KHOP': 2})
+        it = {i['ma_giao_dich']: i for i in d['items']}
+        self.assertEqual(set(it), {'FT1', 'FT2', 'FT3', 'FT4', 'FT5'})               # FT3 hiện để cán bộ xem
+        self.assertEqual((it['FT3']['ket_qua'], it['FT4']['phai_nop_text']), ('KHONG_KHOP', '1.635.300 đồng'))
+        self.assertIn('Nội dung = cột D', d['cot'])
+        r = self.api.post(BAI + 'sao-ke/xac-nhan/', {'giao_dich': d['giao_dich']}, format='json').json()
+        self.assertEqual(r['dem']['KHOP'], 3)
+        x = DangKyBoiDuong.objects.get(ma_sv='2621010001')
+        self.assertEqual((x.trang_thai, x.so_tien_da_nop, x.ma_giao_dich, x.nguoi_doi_soat),
+                         (TT.DA_DOI_SOAT, 1635300, 'FT1', 'nv.trung (sao kê)'))
+        self.assertEqual(DangKyBoiDuong.objects.get(ma_sv='2621010003').trang_thai, TT.DA_DANG_KY)
+        d2 = self.api.post(BAI + 'sao-ke/xem-truoc/', {'file': _sao_ke(rows)}, format='multipart').json()
+        self.assertEqual(d2['dem']['TRUNG'], 5)        # tải lại: 4 giao dịch đã lưu + 1 dòng trùng, không ghi hai lần
+        r = self.api.get(BAI + 'dang-ky/?loai=TATCPLUS&q=' + a.ma_dang_ky).json()      # tìm theo mã TAxxxxx
+        self.assertEqual([(x['ma_sv'], x['trang_thai'], x['so_tien_da_nop_text']) for x in r['rows']],
+                         [('2621010004', 'DA_DOI_SOAT', '1.635.300 đồng')])
+
+
+class LopOnLuyenCdrTests(TestCase):
+    """Lớp ôn luyện CĐR theo form: CNTTplus01 868.200 đồng, cdrTA02 1.740.200 đồng, nội dung MSSV.HoTen.SĐT.mã khóa."""
+
+    def setUp(self):
+        self.api = APIClient()
+        self.api.credentials(HTTP_AUTHORIZATION=bearer('staff', 'nv.trung'))
+        self.api.patch(BAI + 'tai-khoan/', {'ngan_hang_bin': '970418', 'so_tai_khoan': '1234567891'}, format='json')
+        self.api.patch(BAI + 'cau-hinh/CDR_TH/', {'mo_dang_ky': '1', 'hoc_phi': '868.200', 'cho_truc_tiep': '1'},
+                       format='json')
+        self.api.patch(BAI + 'cau-hinh/CDR_NN/', {'mo_dang_ky': '1', 'hoc_phi': '1.740.200', 'cho_truc_tiep': '0',
+                                                   'cho_truc_tuyen': '1'}, format='json')
+        for ma, loai, ht in (('2621010009', 'CDR_NN', 'ONLINE'), ('2621010009', 'CDR_TH', 'OFFLINE')):
+            r = self.api.post(BAI + f'sv/{ma}/dang-ky/', {'loai': loai, 'hinh_thuc': ht, 'ho_ten': 'Nguyễn Văn A',
+                                                           'sdt': '0907654321'}, format='json')
+            self.assertEqual(r.status_code, 201, r.content)
+
+    def test_qr_va_doi_chieu_cung_mssv_hai_khoa(self):
+        ds = {d['loai']: d for d in self.api.get(BAI + 'sv/2621010009/').json()['dang_ky']}
+        self.assertEqual(ds['CDR_NN']['noi_dung_ck'], '2621010009.Nguyen Van A.0907654321.cdrTA02')   # ví dụ trên form
+        self.assertIn('54071740200', ds['CDR_NN']['qr'])
+        self.assertIn('5406868200', ds['CDR_TH']['qr'])
+        rows = [['Ngày', 'Số tham chiếu', 'Ghi có', 'Diễn giải'],
+                ['04/01/2027', 'A1', 1740200, '2621010009.Nguyen Van A.0907654321.cdrTA02'],
+                ['04/01/2027', 'A2', 868200, '2621010009 NGUYEN VAN A 0907654321 CNTTPLUS01']]
+        d = self.api.post(BAI + 'sao-ke/xem-truoc/', {'file': _sao_ke(rows)}, format='multipart').json()
+        it = {i['ma_giao_dich']: (i['ket_qua'], i['loai_label']) for i in d['items']}
+        self.assertEqual(it, {'A1': ('KHOP', 'CĐR Ngoại ngữ'), 'A2': ('KHOP', 'CĐR Tin học')})
+
+    def test_khong_co_sdt_va_chuyen_lan_hai(self):
+        r = self.api.post(BAI + 'dang-ky/them/', {'loai': 'CDR_TH', 'ma_sv': '2391050036', 'ho_ten': 'Trịnh Tuấn Kiên',
+                                                  'hinh_thuc': 'OFFLINE'}, format='json')          # cán bộ nhập hộ, không SĐT
+        dk = self.api.get(BAI + 'sv/2391050036/').json()['dang_ky'][0]
+        self.assertEqual(dk['noi_dung_ck'], '2391050036.Trinh Tuan Kien.CNTTplus01')
+        rows = [['Ngày', 'Số tham chiếu', 'Ghi có', 'Diễn giải'],
+                ['04/01/2027', 'B1', 868200, '2391050036.Trinh Tuan Kien.CNTTplus01']]
+        self.api.post(BAI + 'sao-ke/xac-nhan/', {'giao_dich': [{'ma_giao_dich': 'B1', 'so_tien': 868200,
+                      'noi_dung': rows[1][3], 'thoi_gian': ''}]}, format='json')
+        rows[1][1] = 'B2'                                                     # chuyển thêm lần nữa
+        d = self.api.post(BAI + 'sao-ke/xem-truoc/', {'file': _sao_ke(rows)}, format='multipart').json()
+        self.assertEqual([(i['ma_giao_dich'], i['ket_qua']) for i in d['items']], [('B2', 'DA_NOP')])
+        self.assertEqual(r.status_code, 201)

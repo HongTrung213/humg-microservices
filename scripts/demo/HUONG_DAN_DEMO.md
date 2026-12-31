@@ -65,7 +65,8 @@ Nạp thẳng vào CSDL đang chạy thì số liệu sẽ cộng thêm dữ li�
   không phải tài khoản thật). 20 đăng ký do cán bộ nhập hộ (không có số điện thoại): 9 đã nộp, 1 chờ hoàn lệ phí, còn lại chờ nộp.
 - Đăng ký lớp bồi dưỡng CĐR (cán bộ nhập hộ, **không có số điện thoại**): CĐR Tin học 27 đăng ký – hình thức trực tiếp
   đã đủ sĩ số tối thiểu 20 (trang tổng quan hiện cảnh báo), có người đã đối soát, bảo lưu học phí, đã hủy;
-  CĐR Ngoại ngữ 6 đăng ký. Sinh viên `2694010007` (Trang) có đăng ký CĐR Tin học chờ đối soát.
+  CĐR Ngoại ngữ 6 đăng ký; TATCPlus 7 đăng ký (1 bảo lưu từ Đợt 3). Học phí nộp vào tài khoản Trung tâm demo
+  (BIDV, số 1234567891 – không phải tài khoản thật). Sinh viên `2694010007` (Trang) có đăng ký CĐR Tin học chờ nộp, có mã QR.
 - 25 chứng chỉ ngoại ngữ đã công nhận, 4 lớp bồi dưỡng, 1 đợt đăng ký nhóm TATC đang mở (3 nhóm),
   4 thông báo, 25 cảnh báo khóa 68, 4 yêu cầu hỗ trợ, 6 ý kiến tư vấn.
 - CĐR Ngoại ngữ và CĐR Tin học xét riêng, nên mỗi mốc có **hai danh sách**: rà soát "xét giao đồ án / khóa luận, khóa 68"
@@ -94,7 +95,8 @@ File `scripts/demo/file_mau/0_NHAP_TRUC_TIEP_KQ_CDR_NN_Dot_I_2026-2027.xlsx` (t�
 
 Giống 2 bước của form "Đăng ký kiểm tra CĐR ngoại ngữ, CNTT": sinh viên đăng ký, rồi chuyển khoản lệ phí vào tài khoản
 Nhà trường; Trung tâm đối chiếu sao kê, ai đã nộp mới có tên dự thi. File
-`scripts/demo/file_mau/1_SAO_KE_LE_PHI_THI_DEMO.xlsx` (tạo khi nạp dữ liệu) là sao kê mẫu, 11 giao dịch.
+`scripts/demo/file_mau/1_SAO_KE_LE_PHI_THI_DEMO.xlsx` (tạo khi nạp dữ liệu) là sao kê mẫu tài khoản Trường, 11 giao dịch.
+Số tham chiếu đổi mỗi lần nạp lại dữ liệu, nên file mới không bị báo "đã ghi nhận".
 
 Lệ phí và nội dung chuyển khoản theo đúng form: thi đủ 250.000 đồng (MS01 ngoại ngữ, MS02 CNTT), bảo lưu một phần
 150.000 đồng (MS03, MS04), nội dung `MSSV.Hoten.SĐT.MS0x` (họ tên không dấu). Cú pháp sửa được ở **Tài khoản nhận lệ
@@ -142,20 +144,48 @@ dùng được một lần: muốn chạy lại thì nạp lại dữ liệu dem
 Đổi hình thức học (trực tiếp ↔ trực tuyến) chỉ có ở đợt phân hình thức (TKB có cột Hình thức học, hoặc đợt phân lớp
 bồi dưỡng CĐR); đợt TATC của bản demo là đợt cũ nên sinh viên chỉ có lựa chọn bảo lưu.
 
-## 5. Demo đăng ký lớp bồi dưỡng CĐR (đối soát, phân lớp, bảo lưu)
+## 5. Demo đăng ký lớp bồi dưỡng CĐR, TATCPlus (mã QR học phí, đối soát sao kê, phân lớp, bảo lưu)
 
-1. Đăng nhập `demo_canbo`: trang tổng quan báo **Đủ sĩ số mở lớp bồi dưỡng: CĐR Tin học – trực tiếp**.
-2. Đào tạo → **Đăng ký lớp bồi dưỡng CĐR** → **Tải danh sách chưa có lớp** (Excel). Mở file, ghi `x` ở cột
-   **Đã đối soát** cho dòng của Lê Thu Trang (2694010007) và vài dòng "Đã đăng ký" khác, lưu lại.
-3. **Tải file đã đối soát** → chọn file vừa sửa → xem bảng **Xem trước** → **Xác nhận**.
-4. **Tạo đợt phân lớp** → phần mềm tạo đợt Nháp, chia nhóm dự phòng theo hình thức (trực tiếp / trực tuyến).
-5. Ở từng nhóm bấm **Sửa nhóm và lịch** → **Thêm buổi** (thứ, tiết, khung giờ, phòng, ngày) → Trạng thái **Hoạt động** → Lưu.
+Học phí lớp nộp vào **tài khoản Trung tâm** (khác lệ phí thi nộp tài khoản Trường). Dữ liệu demo dùng tài khoản giả
+BIDV 1234567891. Ba loại lớp theo 2 form Trung tâm đang dùng:
+
+| Loại lớp | Học phí | Cú pháp nội dung chuyển khoản (theo form) |
+|---|---|---|
+| CĐR Tin học (CNTTplus01) | 868.200 đồng | `MSSV.Ho Ten.SĐT.CNTTplus01` |
+| CĐR Ngoại ngữ (cdrTA02) | 1.740.200 đồng | `MSSV.Ho Ten.SĐT.cdrTA02` |
+| TATCPlus | 1.635.300 đồng | `MSSV HoTen SĐT TATCPlus K71` – bảo lưu từ Đợt 3 / Đợt 4 năm 2026 thì không nộp |
+
+Sửa học phí, cú pháp, các đợt bảo lưu ở **Cấu hình**; số tài khoản ở **Tài khoản nhận học phí**.
+
+**Mã QR và đối soát sao kê**
+
+1. Đăng nhập `2694010007` (Lê Thu Trang) → **Đăng ký lớp bồi dưỡng**: đăng ký CĐR Tin học đã có **mã QR** 868.200 đồng,
+   nội dung `2694010007.Le Thu Trang.CNTTplus01` (cán bộ nhập hộ nên không có SĐT). Quét thử bằng app ngân hàng: số tiền,
+   nội dung điền sẵn (không bấm chuyển).
+2. Đăng nhập `demo_canbo` → Đào tạo → **Đăng ký lớp bồi dưỡng** → tab **Lớp TATCPlus**: 7 đăng ký, 1 bạn
+   **Bảo lưu từ Đợt 3** (không phải nộp).
+3. **Tải sao kê để đối chiếu** → chọn `scripts/demo/file_mau/2_SAO_KE_HOC_PHI_DEMO.xlsx` (tạo khi nạp dữ liệu,
+   11 giao dịch). Bảng xem trước: **5 khớp**, **1 chuyển thiếu** (1.000.000 / 1.635.300), **1 đã nộp trước đó**
+   (chuyển lần hai – cần hoàn), **4 không khớp** (lệ phí HSK, ƯDCNTT, cấp lại chứng chỉ… không phải học phí lớp).
+4. **Xác nhận** → 5 đăng ký thành **Đã đối soát**. Tải lại cùng file → cả 7 giao dịch báo **đã ghi nhận**, không cộng hai lần.
+5. Dòng chuyển thiếu: liên hệ sinh viên nộp bù rồi bấm **Đánh dấu Đã đối soát** trên bảng (đối soát thủ công).
+
+File sao kê thật: tải từ ngân hàng / Phòng TC-KT gửi định kỳ (.xlsx, .xls, .csv). Phần mềm tự tìm cột Nội dung,
+Số tiền, Mã giao dịch, Ngày theo dòng tiêu đề.
+
+**Phân lớp**
+
+1. Trang tổng quan của `demo_canbo` báo **Đủ sĩ số mở lớp bồi dưỡng: CĐR Tin học – trực tiếp**.
+2. **Tạo đợt phân lớp** → phần mềm tạo đợt Nháp, chia nhóm dự phòng theo hình thức (trực tiếp / trực tuyến).
+3. Ở từng nhóm bấm **Sửa nhóm và lịch** → **Thêm buổi** (thứ, tiết, khung giờ, phòng, ngày) → Trạng thái **Hoạt động** → Lưu.
    Rồi bấm **Mở đăng ký**.
-6. Cửa sổ ẩn danh, đăng nhập `2694010007` → **Đăng ký lớp bồi dưỡng** → **Xem lịch, chọn nhóm học** → chọn nhóm.
+4. Sinh viên đã đối soát đăng nhập → **Đăng ký lớp bồi dưỡng** → **Xem lịch, chọn nhóm học** → chọn nhóm.
    (Chỉ thấy nhóm cùng hình thức; nhóm đầy không chọn được.)
-7. Quay lại `demo_canbo` → **Đóng đăng ký** → tab **Danh sách sinh viên**, lọc **Chưa có nhóm** → **Xếp** vài người.
-8. **Kết thúc phân lớp**: người có nhóm thành **Đã xếp lớp**; người chưa có nhóm thành **Bảo lưu học phí** và trở lại
+5. Quay lại `demo_canbo` → **Đóng đăng ký** → tab **Danh sách sinh viên**, lọc **Chưa có nhóm** → **Xếp** vài người.
+6. **Kết thúc phân lớp**: người có nhóm thành **Đã xếp lớp**; người chưa có nhóm thành **Bảo lưu học phí** và trở lại
    danh sách chờ (lần phân lớp sau vào thẳng, không phải nộp lại tiền).
+
+Vẫn đối soát bằng file Excel được: **Đối soát thủ công** → tải danh sách, ghi `x` cột **Đã đối soát**, tải lên.
 
 Các file Excel khác trong `file_mau/` (tên bắt đầu `da_nap_`) là file đã nạp, để xem mẫu.
 `file_mau/` không đưa lên git.

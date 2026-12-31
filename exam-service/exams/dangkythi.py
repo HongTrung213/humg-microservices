@@ -136,6 +136,8 @@ def dien_mau(mau, ma_sv, ho_ten, sdt, ma, ma_dk=''):
         if not m:
             if cho and re.fullmatch(_PHAN_CACH, cho) and re.fullmatch(_PHAN_CACH, phan):
                 continue                                  # vừa bỏ một giá trị trống: giữ một dấu phân cách
+            if cho and re.fullmatch(_PHAN_CACH, cho):     # "{SDT}.CNTTplus01" khi SĐT trống: không thành ".."
+                phan = re.sub(r'^[ .\-_]+', '', phan)
             cho += phan
             continue
         v = gia_tri.get(m.group(1), '')

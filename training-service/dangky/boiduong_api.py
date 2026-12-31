@@ -11,7 +11,7 @@ from rest_framework.response import Response
 
 from . import boiduong as bd
 from .api import XLSX, CanBoTrungTam, _dt, _file, _loi, _ten
-from .models import LOAI_CDR, Campaign, DangKyBoiDuong
+from .models import LOAI_BD, Campaign, DangKyBoiDuong
 
 
 def _ids(data):
@@ -55,7 +55,7 @@ def canh_bao(request):
 def dang_ky_list(request):
     p = request.query_params
     loai = p.get('loai') or 'CDR_TH'
-    if loai not in dict(LOAI_CDR):
+    if loai not in dict(LOAI_BD):
         return _loi('Loại lớp không hợp lệ.')
     qs = DangKyBoiDuong.objects.filter(loai=loai).select_related('dot')
     # Đếm theo trạng thái; đăng ký còn hiệu lực đang nằm trong đợt phân lớp tính riêng ở "Đang phân lớp"
@@ -78,13 +78,51 @@ def dang_ky_list(request):
     if q:
         f = Q(ma_sv__icontains=q) | Q(ho_ten__icontains=q) | Q(lop__icontains=q) | Q(sdt__icontains=q)
         code = q.upper()
-        if code[:2] in ('TH', 'NN') and code[2:].isdigit():
+        if code[:2] in ('TH', 'NN', 'TA') and code[2:].isdigit():
             f |= Q(pk=int(code[2:]))
         qs = qs.filter(f)
-    rows = [bd.dang_ky_dict(dk) for dk in qs.order_by('trang_thai', 'hinh_thuc', 'ngay_dang_ky', 'id')[:2000]]
-    ch = bd.cau_hinh(loai)
-    return Response({'cau_hinh': bd.cau_hinh_dict(ch), 'dem': dem, 'rows': rows, 'trang_thai': tt,
-                     'canh_bao': next(x for x in bd.canh_bao() if x['loai'] == loai)})
+    cfg = bd._cfg()
+    rows = [bd.dang_ky_dict(dk, cfg) for dk in qs.order_by('trang_thai', 'hinh_thuc', 'ngay_dang_ky', 'id')[:2000]]
+    return Response({'cau_hinh': bd.cau_hinh_dict(cfg[loai]), 'dem': dem, 'rows': rows, 'trang_thai': tt,
+                     'canh_bao': next(x for x in bd.canh_bao() if x['loai'] == loai),
+                     'tai_khoan': bd.tai_khoan_dict()})
+
+
+@api_view(['GET', 'PATCH'])
+@permission_classes([CanBoTrungTam])
+def tai_khoan(request):
+    """Tài khoản nhận học phí của Trung tâm (khác tài khoản nhận lệ phí thi của Nhà trường)."""
+    if request.method == 'PATCH':
+        try:
+            tk = bd.cap_nhat_tai_khoan(request.data, _ten(request))
+        except bd.BoiDuongError as exc:
+            return _loi(exc)
+        return Response({'message': 'Đã lưu tài khoản nhận học phí.', **bd.tai_khoan_dict(tk)})
+    return Response(bd.tai_khoan_dict())
+
+
+@api_view(['POST'])
+@permission_classes([CanBoTrungTam])
+def sao_ke_xem_truoc(request):
+    f = request.FILES.get('file')
+    if not f:
+        return _loi('Chưa chọn file sao kê.')
+    try:
+        return Response(bd.xem_truoc_sao_ke(f))      # nhận cả .csv, kiểm tra loại file trong thanh_toan.doc_sao_ke
+    except (bd.BoiDuongError, ValueError) as exc:
+        return _loi(exc)
+
+
+@api_view(['POST'])
+@permission_classes([CanBoTrungTam])
+def sao_ke_xac_nhan(request):
+    gds = request.data.get('giao_dich')
+    if not isinstance(gds, list):
+        return _loi('Thiếu danh sách giao dịch.')
+    dem = bd.xac_nhan_sao_ke(gds, _ten(request))
+    return Response({'message': f'Đã xác nhận {dem["KHOP"]} đăng ký đã nộp học phí. Chuyển thiếu: {dem["THIEU_TIEN"]}; '
+                                f'đã nộp từ trước: {dem["DA_NOP"]}; giao dịch đã ghi nhận trước đó: {dem["TRUNG"]}.',
+                     'dem': dem})
 
 
 @api_view(['POST'])
@@ -186,8 +224,14 @@ def ket_thuc_phan_lop(request, campaign_id):
 @permission_classes([CanBoTrungTam])
 def sv_tong_quan(request, ma_sv):
     regs = DangKyBoiDuong.objects.filter(ma_sv=ma_sv).select_related('dot').order_by('-ngay_dang_ky', '-id')
-    return Response({'cau_hinh': [bd.cau_hinh_dict(ch) for ch in bd.tat_ca_cau_hinh()],
-                     'dang_ky': [bd.dang_ky_dict(dk) for dk in regs[:30]]})
+    cfg, tk = bd._cfg(), bd.TaiKhoanHocPhi.lay()
+    ds = []
+    for dk in regs[:30]:
+        d = bd.dang_ky_dict(dk, cfg)
+        d['qr'] = bd.qr_cho(dk, tk, cfg)
+        ds.append(d)
+    return Response({'cau_hinh': [bd.cau_hinh_dict(ch) for ch in cfg.values()], 'dang_ky': ds,
+                     'tai_khoan': bd.tai_khoan_dict(tk)})
 
 
 @api_view(['POST'])
@@ -197,9 +241,10 @@ def sv_dang_ky(request, ma_sv):
         dk = bd.sinh_vien_dang_ky(ma_sv, request.data)
     except bd.BoiDuongError as exc:
         return _loi(exc)
-    return Response({'message': f'Đã ghi nhận đăng ký lớp bồi dưỡng {dk.get_loai_display()} – mã đăng ký '
-                                f'{dk.ma_dang_ky}. Vui lòng nộp học phí theo hướng dẫn.', **bd.dang_ky_dict(dk)},
-                    status=201)
+    them = ('Trung tâm sẽ kiểm tra và xác nhận bảo lưu.' if dk.bao_luu_tu
+            else 'Quét mã QR bên dưới để nộp học phí.')
+    return Response({'message': f'Đã ghi nhận đăng ký {dk.get_loai_display()} – mã đăng ký {dk.ma_dang_ky}. {them}',
+                     **bd.dang_ky_dict(dk)}, status=201)
 
 
 @api_view(['POST'])
