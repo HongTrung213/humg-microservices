@@ -1,0 +1,60 @@
+{% extends "admin/base.html" %}
+{% block title %}Đủ điều kiện học tiếng Anh chính khóa{% endblock %}
+{% block page_title %}<i class="fas fa-language"></i>Đủ điều kiện học tiếng Anh chính khóa{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Đủ điều kiện học TA chính khóa</li>{% endblock %}
+{% block page_actions %}
+<a href="?{{ qs }}{% if qs %}&{% endif %}xuat=1" class="btn btn-primary"><i class="fa-solid fa-file-excel"></i> Xuất Excel (đủ / chưa đủ)</a>
+{% endblock %}
+{% block content %}
+<p class="text-muted">Sinh viên <b>đủ điều kiện</b> khi có một trong hai kết quả: bài kiểm tra <b>Trình độ ngoại ngữ (TĐNN)</b> đạt từ 50 điểm, hoặc hoàn thành <b>Tiếng Anh tăng cường (TATC)</b> với chuyên cần Đạt và điểm kiểm tra từ 50. Dữ liệu lấy từ các đợt TĐNN và TATC đã nhập ở trang <a href="{% url 'dot_thi_list' %}">Đợt thi</a> (không tính thi thử). Danh sách dùng để gửi Phòng Đào tạo.</p>
+<div class="hu-mini-stats">
+    <a class="text-decoration-none" href="?trang_thai="><div><strong>{{ tong }}</strong><span>sinh viên có kết quả</span></div></a>
+    <a class="text-decoration-none" href="?trang_thai=du"><div class="is-green"><strong>{{ du }}</strong><span>đủ điều kiện</span></div></a>
+    <a class="text-decoration-none" href="?trang_thai=du&nguon=TĐNN"><div class="is-blue"><strong>{{ du_tdnn }}</strong><span>qua bài kiểm tra TĐNN</span></div></a>
+    <a class="text-decoration-none" href="?trang_thai=du&nguon=TATC"><div class="is-blue"><strong>{{ du_tatc }}</strong><span>qua học TATC</span></div></a>
+    <a class="text-decoration-none" href="?trang_thai=khong"><div class="is-red"><strong>{{ khong }}</strong><span>chưa đủ điều kiện</span></div></a>
+</div>
+<div class="card">
+    <div class="card-header d-block">
+        <form method="get" class="cdr-filter d-flex flex-wrap gap-2 align-items-center">
+            <input type="search" name="q" value="{{ loc.q }}" class="form-control form-control-sm" style="max-width:240px" placeholder="MSSV, họ tên, lớp…" aria-label="Tìm sinh viên">
+            <select name="khoa_hoc" class="form-select form-select-sm" style="width:auto" aria-label="Khóa">
+                <option value="">Tất cả khóa</option>
+                {% for k in khoa_hocs %}<option value="{{ k }}" {% if loc.khoa_hoc == k %}selected{% endif %}>{{ k }}</option>{% endfor %}
+            </select>
+            <select name="nguon" class="form-select form-select-sm" style="width:auto" aria-label="Căn cứ">
+                <option value="">TĐNN và TATC</option>
+                <option value="TĐNN" {% if loc.nguon == 'TĐNN' %}selected{% endif %}>Bài kiểm tra TĐNN</option>
+                <option value="TATC" {% if loc.nguon == 'TATC' %}selected{% endif %}>Học TATC</option>
+            </select>
+            <select name="trang_thai" class="form-select form-select-sm" style="width:auto" aria-label="Kết luận">
+                <option value="">Tất cả kết luận</option>
+                {% for v, t in trang_thai_choices %}<option value="{{ v }}" {% if loc.trang_thai == v %}selected{% endif %}>{{ t }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-outline-primary btn-sm"><i class="fa-solid fa-filter"></i> Lọc</button>
+            {% if loc.q or loc.khoa_hoc or loc.nguon or loc.trang_thai %}<a href="?" class="btn btn-link btn-sm">Bỏ lọc</a><span class="small text-muted">{{ so_dong_loc }} sinh viên</span>{% endif %}
+        </form>
+    </div>
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr><th>Sinh viên</th><th>Lớp / Khóa</th><th>Căn cứ</th><th>Điểm</th><th>Kết luận</th><th></th></tr></thead>
+            <tbody>
+            {% for r in page %}
+            <tr>
+                <td><strong>{{ r.ho_ten }}</strong><div class="small text-muted">{{ r.ma_sv }}{% if r.ten_khoa %} · {{ r.ten_khoa }}{% endif %}</div></td>
+                <td>{{ r.lop|default:"—" }}<div class="small text-muted">{{ r.khoa_hoc|default:"—" }}</div></td>
+                <td>{{ r.nguon }} · {{ r.ma_dot }}<div class="small text-muted">{% if r.nguon == 'TATC' %}Nhóm {{ r.nhom|default:"—" }} · {% endif %}{{ r.ngay_vn|default:"" }}{% if r.so_lan > 1 %} · {{ r.so_lan }} lần{% endif %}</div></td>
+                <td><strong>{{ r.diem|default_if_none:"—" }}</strong>{% if r.nguon == 'TATC' and r.chuyen_can %}<div class="small text-muted">Chuyên cần: {{ r.chuyen_can }}</div>{% endif %}</td>
+                <td>{% if r.du %}<span class="badge-status badge-success">Đủ điều kiện</span>{% else %}<span class="badge-status badge-danger">Chưa đủ</span>{% endif %}</td>
+                <td class="text-end"><a href="{% url 'student_detail' r.sinh_vien_id %}" class="btn btn-info btn-sm" aria-label="Chi tiết {{ r.ho_ten }}"><i class="feather-eye"></i></a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6"><div class="empty-state"><i class="feather-users"></i><strong>Chưa có dữ liệu</strong>Nhập kết quả bài kiểm tra TĐNN hoặc kết quả học TATC ở trang Đợt thi.</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include "admin/reports/_phan_trang.html" %}
+    </div>
+</div>
+{% endblock %}

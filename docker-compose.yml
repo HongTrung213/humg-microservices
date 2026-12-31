@@ -1,0 +1,158 @@
+# HUMG Microservices – triển khai bằng Docker Compose
+#   cp .env.example .env   (sửa mật khẩu, khóa, MS_CLIENT_ID…)
+#   docker compose up -d --build
+#   docker compose exec api-gateway python manage.py createsuperuser
+# Chỉ cổng 8000 (Gateway) mở ra ngoài; các service còn lại nói chuyện trong mạng nội bộ "humg".
+
+x-common: &common
+  build: .
+  image: humg-microservices:latest
+  restart: unless-stopped
+  env_file: .env
+  networks: [humg]
+  volumes:
+    - media:/app/_media
+  depends_on:
+    db:
+      condition: service_healthy
+
+x-urls: &urls
+  DB_HOST: db
+  DB_PORT: "5432"
+  MEDIA_ROOT: /app/_media
+  ALLOWED_HOSTS: "*"
+  STUDENT_SERVICE_URL: http://student-service:8001/api/
+  TRAINING_SERVICE_URL: http://training-service:8002/api/
+  EXAM_SERVICE_URL: http://exam-service:8003/api/
+  CERTIFICATE_SERVICE_URL: http://certificate-service:8004/api/
+  CERT_SERVICE_URL: http://certificate-service:8004/api/
+  NOTIFICATION_SERVICE_URL: http://notification-service:8005/api/
+  CMS_SERVICE_URL: http://cms-service:8006/api/
+  REPORT_SERVICE_URL: http://report-service:8007/api/
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-db.sh:/docker-entrypoint-initdb.d/10-init-db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      retries: 20
+    networks: [humg]
+
+  api-gateway:
+    <<: *common
+    command: ["api-gateway", "gateway.wsgi"]
+    environment:
+      <<: *urls
+      PORT: "8000"
+      DB_NAME: humg_gateway
+      DB_USER: humg_gateway
+      DB_PASSWORD: ${PW_GATEWAY:-gateway_pwd_2026}
+    ports:
+      - "${GATEWAY_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      student-service:
+        condition: service_started
+      exam-service:
+        condition: service_started
+
+  student-service:
+    <<: *common
+    command: ["student-service", "student_service.wsgi"]
+    environment:
+      <<: *urls
+      PORT: "8001"
+      DB_NAME: humg_student
+      DB_USER: humg_student
+      DB_PASSWORD: ${PW_STUDENT:-student_pwd_2026}
+
+  training-service:
+    <<: *common
+    command: ["training-service", "training_service.wsgi"]
+    environment:
+      <<: *urls
+      PORT: "8002"
+      DB_NAME: humg_training
+      DB_USER: humg_training
+      DB_PASSWORD: ${PW_TRAINING:-training_pwd_2026}
+
+  exam-service:
+    <<: *common
+    command: ["exam-service", "exam_service.wsgi"]
+    environment:
+      <<: *urls
+      PORT: "8003"
+      DB_NAME: humg_exam
+      DB_USER: humg_exam
+      DB_PASSWORD: ${PW_EXAM:-exam_pwd_2026}
+
+  certificate-service:
+    <<: *common
+    command: ["certificate-service", "certificate_service.wsgi"]
+    environment:
+      <<: *urls
+      PORT: "8004"
+      DB_NAME: humg_certificate
+      DB_USER: humg_certificate
+      DB_PASSWORD: ${PW_CERT:-cert_pwd_2026}
+
+  notification-service:
+    <<: *common
+    command: ["notification-service", "notification_service.wsgi"]
+    environment:
+      <<: *urls
+      PORT: "8005"
+      DB_NAME: humg_notification
+      DB_USER: humg_notification
+      DB_PASSWORD: ${PW_NOTI:-noti_pwd_2026}
+
+  cms-service:
+    <<: *common
+    command: ["cms-service", "cms_service.wsgi"]
+    environment:
+      <<: *urls
+      PORT: "8006"
+      DB_NAME: humg_cms
+      DB_USER: humg_cms
+      DB_PASSWORD: ${PW_CMS:-cms_pwd_2026}
+
+  report-service:
+    <<: *common
+    command: ["report-service", "report_service.wsgi"]
+    environment:
+      <<: *urls
+      PORT: "8007"
+      DB_NAME: humg_report
+      DB_USER: humg_report
+      DB_PASSWORD: ${PW_REPORT:-report_pwd_2026}
+
+  scheduler:
+    <<: *common
+    command: ["notification-service", "notification_service.wsgi", "/app/docker/scheduler.sh"]
+    environment:
+      <<: *urls
+      RUN_MIGRATE: "0"
+      DB_NAME: humg_notification
+      DB_USER: humg_notification
+      DB_PASSWORD: ${PW_NOTI:-noti_pwd_2026}
+    depends_on:
+      notification-service:
+        condition: service_started
+
+volumes:
+  pgdata:
+  media:
+
+networks:
+  humg:

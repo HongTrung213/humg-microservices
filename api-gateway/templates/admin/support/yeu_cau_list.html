@@ -1,0 +1,40 @@
+{% extends "admin/base.html" %}
+{% block title %}Yêu cầu hỗ trợ{% endblock %}
+{% block page_title %}<i class="fas fa-life-ring"></i>Yêu cầu hỗ trợ của sinh viên{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Yêu cầu hỗ trợ</li>{% endblock %}
+{% block content %}
+<div class="hu-mini-stats">
+    <a class="text-decoration-none" href="?trang_thai=MOI"><div class="is-orange"><strong>{{ tk.MOI|default:0 }}</strong><span>Mới gửi</span></div></a>
+    <a class="text-decoration-none" href="?trang_thai=DANG_XU_LY"><div class="is-blue"><strong>{{ tk.DANG_XU_LY|default:0 }}</strong><span>Đang xử lý</span></div></a>
+    <a class="text-decoration-none" href="?trang_thai=DA_TRA_LOI"><div class="is-green"><strong>{{ tk.DA_TRA_LOI|default:0 }}</strong><span>Đã trả lời</span></div></a>
+    <a class="text-decoration-none" href="?trang_thai=DONG"><div class="is-gray"><strong>{{ tk.DONG|default:0 }}</strong><span>Đã đóng</span></div></a>
+</div>
+<div class="card">
+    <div class="card-header d-block">
+        <form method="get" class="cdr-filter">
+            <input type="search" name="q" value="{{ loc.q }}" class="form-control form-control-sm" placeholder="MSSV, họ tên, tiêu đề" aria-label="Tìm">
+            <select name="trang_thai" class="form-select form-select-sm" aria-label="Trạng thái"><option value="">Mọi trạng thái</option>{% for c, l in trang_thai_choices %}<option value="{{ c }}" {% if loc.trang_thai == c %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+            <select name="loai" class="form-select form-select-sm" aria-label="Loại"><option value="">Mọi loại</option>{% for c, l in loai_choices %}<option value="{{ c }}" {% if loc.loai == c %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+            <button class="btn btn-primary btn-sm"><i class="feather-filter"></i> Lọc</button>
+        </form>
+    </div>
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr><th>#</th><th>Tiêu đề</th><th>Sinh viên</th><th>Loại</th><th>Gửi lúc</th><th>Trạng thái</th><th>Xử lý</th><th></th></tr></thead>
+            <tbody>
+            {% for y in ds %}
+            <tr>
+                <td>{{ y.id }}</td><td><a href="{% url 'yeu_cau_chi_tiet' y.id %}" class="fw-semibold">{{ y.tieu_de }}</a>{% if y.ten_tep %} <i class="fa-solid fa-paperclip text-muted" title="Có tệp"></i>{% endif %}</td>
+                <td>{{ y.ho_ten }}<div class="small text-muted">{{ y.ma_sv }}</div></td><td class="small">{{ y.loai_display }}</td>
+                <td class="small text-nowrap">{{ y.created_at|date:"d/m/Y H:i" }}</td><td><span class="badge-status badge-{{ y.tone }}">{{ y.trang_thai_display }}</span></td>
+                <td class="small">{{ y.nguoi_xu_ly|default:"—" }}</td>
+                <td class="text-end"><a href="{% url 'yeu_cau_chi_tiet' y.id %}" class="btn btn-info btn-sm" aria-label="Mở yêu cầu {{ y.id }}"><i class="feather-message-square"></i></a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8"><div class="empty-state"><i class="feather-inbox"></i><strong>Không có yêu cầu</strong></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div></div>
+</div>
+{% endblock %}

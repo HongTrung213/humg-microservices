@@ -1,141 +1,122 @@
 {% extends 'students/base.html' %}
-{% load static %}
-
-{% block title %}Đăng ký lớp bồi dưỡng - HUMG{% endblock %}
-
+{% block title %}Các lớp đang mở - {{ ten_viet_tat }}{% endblock %}
 {% block content %}
 <div class="container py-4">
-    <nav aria-label="Breadcrumb">
-        <ol class="breadcrumb bg-transparent p-0 m-0">
-            <li class="breadcrumb-item"><a href="{% url 'students:home' %}" class="text-decoration-none">Trang chủ</a></li>
-            <li class="breadcrumb-item active">Đăng ký lớp bồi dưỡng</li>
-        </ol>
-    </nav>
-
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h3 class="fw-bold text-red-primary mb-0"><i class="fa-solid fa-book-open me-2"></i>Danh sách Lớp Bồi dưỡng</h3>
-            <p class="text-muted small">Chọn lớp phù hợp, thanh toán và tải lên biên lai để hoàn tất.</p>
-        </div>
-    </div>
+    <nav aria-label="Breadcrumb"><ol class="breadcrumb bg-transparent p-0 m-0">
+        <li class="breadcrumb-item"><a href="{% url 'students:home' %}">Trang chủ</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Các lớp đang mở</li></ol></nav>
+    <div class="post-list-head mt-3"><h1 class="post-list-title">Các lớp đang mở</h1></div>
+    <p class="text-muted">Lớp bồi dưỡng chuẩn đầu ra đang nhận đăng ký và các nhóm học của đợt đang mở tại Trung tâm. Số chỗ còn cập nhật khi tải lại trang.</p>
 
     <div class="row g-4">
-        {% for lop in lops %}
-        <div class="col-lg-4 col-md-6">
-            <div class="card border-0 shadow-sm h-100 hover-lift overflow-hidden rounded-3">
-                <div class="card-img-top bg-soft-red position-relative d-flex align-items-center justify-content-center" style="height:160px;">
-                    {% if lop.loai == 'TIN_HOC' %}
-                        <i class="fa-solid fa-desktop text-red-primary" style="font-size:4rem; opacity:0.8;"></i>
-                    {% else %}
-                        <i class="fa-solid fa-globe text-success" style="font-size:4rem; opacity:0.8;"></i>
-                    {% endif %}
-                    <div class="position-absolute top-0 end-0 m-3"><span class="badge bg-red-primary fs-6 shadow-sm">{{ lop.get_loai_display }}</span></div>
+        <div class="col-lg-8">
+            <section class="hu-panel" aria-labelledby="lop-bd">
+                <div class="hu-panel-head">
+                    <span class="hu-panel-icon"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></span>
+                    <div><h2 id="lop-bd">Lớp bồi dưỡng chuẩn đầu ra</h2><p>Đăng ký trên Cổng, Trung tâm mở lớp khi đủ số lượng</p></div>
+                    {% if la_sinh_vien %}<div class="hu-panel-actions"><a href="{% url 'students:bd' %}" class="hu-link">Đăng ký của tôi <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>{% endif %}
                 </div>
-                <div class="card-body d-flex flex-column">
-                    <h5 class="card-title fw-bold text-dark lh-base mb-3 line-clamp-2">{{ lop.ten_lop }}</h5>
-                    <ul class="list-unstyled text-muted small mb-4 flex-grow-1">
-                        <li class="mb-2"><i class="fa-regular fa-calendar text-info me-2"></i>Khai giảng: <strong class="text-dark">{{ lop.ngay_khai_giang|date:"d/m/Y" }}</strong></li>
-                        <li class="mb-2"><i class="fa-regular fa-clock text-warning me-2"></i>Lịch học: <strong class="text-dark">{{ lop.lich_hoc }}</strong></li>
-                        <li class="mb-2"><i class="fa-solid fa-location-dot text-danger me-2"></i>Phòng: <strong class="text-dark">{{ lop.phong_hoc }}</strong></li>
-                        <li><i class="fa-regular fa-regular fa-credit-card text-success me-2"></i>Học phí: <strong class="text-danger fs-5">{{ lop.hoc_phi }} ₫</strong></li>
-                    </ul>
-                    <div class="mt-auto">
-                        {% if lop.id in da_dang_ky_ids %}
-                            <button class="btn btn-secondary w-100 fw-bold py-2" disabled><i class="fa-regular fa-circle-check me-1"></i> Đã gửi yêu cầu</button>
-                        {% else %}
-                            <button class="btn btn-red-primary w-100 fw-bold py-2 btn-dang-ky" 
-                                    data-bs-toggle="modal" data-bs-target="#dangKyModal"
-                                    data-id="{{ lop.id }}" data-ten="{{ lop.ten_lop }}" data-hocphi="{{ lop.hoc_phi }}">
-                                Đăng ký tham gia <i class="fa-solid fa-arrow-right ms-1"></i>
-                            </button>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-        </div>
-        {% empty %}
-        <div class="col-12 text-center py-5">
-            <i class="fa-solid fa-coffee text-muted mb-3" style="font-size:4rem;"></i>
-            <h4 class="text-muted">Hiện chưa có lớp bồi dưỡng nào.</h4>
-            <p class="text-muted">Vui lòng quay lại sau hoặc theo dõi thông báo.</p>
-        </div>
-        {% endfor %}
-    </div>
-</div>
-
-<!-- Modal đăng ký -->
-<div class="modal fade" id="dangKyModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content border-0 shadow-lg">
-            <form method="POST" action="{% url 'students:danh_sach_lop' %}" enctype="multipart/form-data">
-                {% csrf_token %}
-                <input type="hidden" name="lop_id" id="modal_lop_id">
-                <div class="modal-header bg-red-primary py-3">
-                    <h5 class="modal-title text-white"><i class="fa-regular fa-edit me-2"></i>Đăng ký Lớp học</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body p-4 bg-light">
-                    <div class="alert alert-info border-info shadow-sm mb-4">
-                        <h6 class="fw-bold mb-2">Bạn đang đăng ký:</h6>
-                        <h5 class="text-red-primary fw-bold mb-0" id="modal_ten_lop">Tên lớp</h5>
-                    </div>
-                    <div class="row mb-4">
-                        <div class="col-md-7 border-end">
-                            <h6 class="fw-bold text-dark mb-3"><i class="fa-regular fa-regular fa-credit-card me-2 text-success"></i>Thông tin chuyển khoản</h6>
-                            <ul class="list-group list-group-flush border rounded shadow-sm">
-                                <li class="list-group-item bg-white"><small class="text-muted">Ngân hàng:</small> <strong>Agribank - CN Nam Từ Liêm</strong></li>
-                                <li class="list-group-item bg-white"><small class="text-muted">Số TK:</small> <strong class="text-red-primary fs-5">1300201235678</strong></li>
-                                <li class="list-group-item bg-white"><small class="text-muted">Chủ TK:</small> <strong>TRƯỜNG ĐẠI HỌC MỎ - ĐỊA CHẤT</strong></li>
-                                <li class="list-group-item bg-white"><small class="text-muted">Số tiền:</small> <strong class="text-danger fs-5" id="modal_hoc_phi">0 ₫</strong></li>
-                                <li class="list-group-item bg-warning-subtle text-dark border-warning">
-                                    <small class="text-muted">Nội dung CK (BẮT BUỘC):</small> 
-                                    <strong class="font-monospace fs-6">{{ sinh_vien.mssv }} {{ sinh_vien.ho_ten }} NOP HOC PHI</strong>
-                                </li>
-                            </ul>
-                        </div>
-                        <div class="col-md-5 d-flex flex-column align-items-center justify-content-center">
-                            <h6 class="fw-bold text-muted mb-2">Quét mã QR</h6>
-                            <div class="bg-white p-2 border rounded shadow-sm">
-                                <img src="{% static 'img/qr-code-placeholder.png' %}" alt="QR" class="img-fluid" style="max-width:180px;">
+                <div class="hu-panel-body">
+                    {% if boi_duong %}
+                    <div class="sd-classes">
+                        {% for b in boi_duong %}
+                        <div class="sd-class{% if not b.mo_dang_ky %} is-pending{% endif %}">
+                            <div class="d-flex justify-content-between flex-wrap gap-2 mb-2">
+                                <span class="hu-pill">{{ b.loai_label }}</span>
+                                {% if b.da_dang_ky %}<span class="hu-pill is-green"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Đã đăng ký</span>
+                                {% elif b.mo_dang_ky %}<span class="hu-pill is-green">Đang mở đăng ký</span>
+                                {% else %}<span class="hu-pill is-gray">Chưa mở đăng ký</span>{% endif %}
                             </div>
+                            <h3>{{ b.ten_mon|default:b.loai_label }}</h3>
+                            <ul>
+                                <li><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i>{% for m in b.hinh_thuc %}{% if m == 'OFFLINE' %}Trực tiếp{% else %}Trực tuyến{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Chưa có hình thức học{% endfor %}</li>
+                                {% if b.hoc_phi %}<li><i class="fa-regular fa-credit-card" aria-hidden="true"></i>Học phí <strong>{{ b.hoc_phi|floatformat:"0g" }} đồng</strong></li>{% endif %}
+                                {% if b.da_dang_ky %}<li><i class="fa-regular fa-clipboard" aria-hidden="true"></i>Trạng thái <strong>{{ b.trang_thai }}</strong></li>{% endif %}
+                            </ul>
+                            {% if la_sinh_vien and b.mo_dang_ky and not b.da_dang_ky %}<a class="btn btn-primary btn-sm mt-3" href="{% url 'students:bd' %}">Đăng ký lớp</a>{% endif %}
                         </div>
+                        {% endfor %}
                     </div>
-                    <div class="card border-0 shadow-sm">
-                        <div class="card-body">
-                            <label class="fw-bold text-dark mb-2">Tải lên Biên lai <span class="text-danger">*</span></label>
-                            <input type="file" name="file_minh_chung" class="form-control form-control-lg" accept="image/*,.pdf" required>
-                            <small class="text-muted">Định dạng: JPG, PNG, PDF. Tối đa 5MB.</small>
-                        </div>
+                    {% else %}
+                    <div class="hu-empty"><i class="fa-solid fa-chalkboard" aria-hidden="true"></i>Chưa có lớp bồi dưỡng. Vui lòng theo dõi thông báo của Trung tâm.</div>
+                    {% endif %}
+                </div>
+            </section>
+
+            {% for dot in dots %}
+            <section class="hu-panel" aria-labelledby="dot-{{ dot.campaign.id }}">
+                <div class="hu-panel-head">
+                    <span class="hu-panel-icon is-green"><i class="fa-solid fa-people-group" aria-hidden="true"></i></span>
+                    <div><h2 id="dot-{{ dot.campaign.id }}">{{ dot.campaign.name }}</h2>
+                        <p>{% if dot.campaign.semester or dot.campaign.academic_year %}{{ dot.campaign.semester }} {{ dot.campaign.academic_year }} · {% endif %}{% if dot.is_open %}đang mở{% else %}mở lúc {{ dot.mo_luc|date:"H:i d/m/Y"|default:"—" }}{% endif %}{% if dot.han %} · đóng lúc {{ dot.han|date:"H:i d/m/Y" }}{% endif %}</p></div>
+                    <div class="hu-panel-actions">
+                        {% if dot.co_ten %}<a class="btn btn-primary btn-sm" href="{% url 'students:dk_dot' dot.campaign.id %}">Chọn nhóm của tôi</a>
+                        {% elif la_sinh_vien %}<span class="hu-pill is-gray">Bạn không có tên trong đợt này</span>{% endif %}
                     </div>
                 </div>
-                <div class="modal-footer border-0">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Đóng</button>
-                    <button type="submit" class="btn btn-red-primary fw-bold px-4">Xác nhận</button>
+                <div class="hu-panel-body is-flush">
+                    <div class="table-responsive"><table class="table table-hover align-middle mb-0 table-cards">
+                        <caption class="visually-hidden">Các nhóm của {{ dot.campaign.name }}</caption>
+                        <thead><tr><th data-card="title">Nhóm</th>{% if dot.campaign.mode_based %}<th>Hình thức</th>{% endif %}<th>Lịch học</th><th>Thời gian</th><th class="text-end">Buổi học</th><th class="text-end">Còn chỗ</th></tr></thead>
+                        <tbody>{% for g in dot.groups %}
+                        <tr>
+                            <td><strong>Nhóm {{ g.group_code }}</strong>{% if g.subject_name %}<div class="small text-muted">{{ g.subject_name }}</div>{% endif %}{% if dot.co_ten and dot.campaign.mode_based and g.learning_mode != dot.learning_mode %}<div class="small text-muted">Khác hình thức học của bạn</div>{% endif %}</td>
+                            {% if dot.campaign.mode_based %}<td class="small">{{ g.learning_mode_label|default:"—" }}</td>{% endif %}
+                            <td class="small">{% for s in g.schedules %}<div>{{ s.day_label }} · tiết {{ s.start_period }}–{{ s.end_period }}{% if s.time_label %} ({{ s.time_label }}){% endif %} · {{ s.room|default:"chưa xếp phòng" }}</div>{% empty %}—{% endfor %}</td>
+                            <td class="small text-nowrap">{% if g.bat_dau %}{{ g.bat_dau|date:"d/m/Y" }} → {{ g.ket_thuc|date:"d/m/Y" }}{% else %}—{% endif %}</td>
+                            <td class="text-end small">{% if g.lesson_total %}<span class="tc-val"><strong>{{ g.lesson_actual }}</strong> buổi{% if g.lesson_off %} · nghỉ {{ g.lesson_off }}{% endif %}</span>{% else %}—{% endif %}</td>
+                            <td class="text-end">{% if dot.campaign.mode_based and g.is_full %}<span class="hu-pill is-gray">Đã đầy</span>{% else %}<span class="tc-val"><strong>{{ g.remaining }}</strong>/{{ g.capacity }}</span>{% endif %}</td>
+                        </tr>
+                        {% empty %}<tr><td colspan="6"><div class="hu-empty">Đợt chưa có nhóm đang hoạt động.</div></td></tr>{% endfor %}</tbody>
+                    </table></div>
                 </div>
-            </form>
+            </section>
+            {% empty %}
+            <section class="hu-panel">
+                <div class="hu-panel-head">
+                    <span class="hu-panel-icon is-green"><i class="fa-solid fa-people-group" aria-hidden="true"></i></span>
+                    <div><h2>Đợt chọn nhóm học</h2><p>Lớp Tiếng Anh tăng cường, trình độ ngoại ngữ, phân lớp bồi dưỡng</p></div>
+                </div>
+                <div class="hu-panel-body"><div class="hu-empty"><i class="fa-regular fa-calendar" aria-hidden="true"></i>Hiện chưa có đợt chọn nhóm nào đang mở. Khi Trung tâm mở đợt, nhóm học và lịch hiện tại đây.</div></div>
+            </section>
+            {% endfor %}
+        </div>
+
+        <div class="col-lg-4">
+            <section class="hu-panel" aria-labelledby="ngay-nghi">
+                <div class="hu-panel-head">
+                    <span class="hu-panel-icon is-orange"><i class="fa-regular fa-calendar-xmark" aria-hidden="true"></i></span>
+                    <div><h2 id="ngay-nghi">Ngày nghỉ sắp tới</h2><p>Các buổi học trùng ngày nghỉ không học</p></div>
+                </div>
+                <div class="hu-panel-body">
+                    {% for h in ngay_nghi %}
+                    <div class="hu-event">
+                        <div class="hu-date"><strong>{{ h.tu|date:"d" }}</strong><span>Th{{ h.tu|date:"n" }}</span></div>
+                        <div class="hu-event-body">
+                            <span class="hu-event-title">{{ h.name }}</span>
+                            <div class="hu-event-meta"><span><i class="fa-regular fa-calendar" aria-hidden="true"></i>{{ h.tu|date:"d/m/Y" }}{% if h.days > 1 %} – {{ h.den|date:"d/m/Y" }}{% endif %}</span><span class="hu-pill is-orange">{{ h.days }} ngày</span></div>
+                            {% if h.note %}<div class="small text-muted mt-1">{{ h.note }}</div>{% endif %}
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="hu-empty"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i>Chưa có ngày nghỉ nào sắp tới.</div>
+                    {% endfor %}
+                </div>
+            </section>
+            <section class="hu-panel" aria-labelledby="cach-dang-ky">
+                <div class="hu-panel-head">
+                    <span class="hu-panel-icon"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></span>
+                    <div><h2 id="cach-dang-ky">Cách đăng ký</h2></div>
+                </div>
+                <div class="hu-panel-body">
+                    <ol class="small mb-0 ps-3 dk-guide">
+                        <li class="mb-2"><b>Lớp bồi dưỡng chuẩn đầu ra:</b> đăng ký trên Cổng, nộp học phí theo hướng dẫn; Trung tâm đối soát rồi mời bạn chọn nhóm.</li>
+                        <li class="mb-2"><b>Lớp Tiếng Anh tăng cường, trình độ ngoại ngữ:</b> sau khi có tên trong danh sách đã đóng học phí, vào <a href="{% url 'students:dk_list' %}">Chọn nhóm học</a>.</li>
+                        <li>Muốn đổi hình thức học hoặc bảo lưu sang đợt sau: gửi đề xuất ở trang chọn nhóm khi đợt còn mở.</li>
+                    </ol>
+                </div>
+            </section>
         </div>
     </div>
 </div>
-
-<style>
-    .bg-soft-red { background-color: var(--red-bg-light); }
-    .btn-red-primary { background-color: var(--red-primary); color:#fff; }
-    .btn-red-primary:hover { background-color: var(--red-dark); color:#fff; }
-    .hover-lift { transition: transform 0.2s ease; }
-    .hover-lift:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,.1)!important; }
-    .line-clamp-2 { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-    .text-red-primary { color: var(--red-primary) !important; }
-</style>
-
-{% block extra_js %}
-<script>
-    document.querySelectorAll('.btn-dang-ky').forEach(btn => {
-        btn.addEventListener('click', function() {
-            document.getElementById('modal_lop_id').value = this.dataset.id;
-            document.getElementById('modal_ten_lop').textContent = this.dataset.ten;
-            document.getElementById('modal_hoc_phi').textContent = this.dataset.hocphi + ' ₫';
-        });
-    });
-</script>
-{% endblock %}
 {% endblock %}

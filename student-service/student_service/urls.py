@@ -1,5 +1,3 @@
-from django.conf.urls.static import static
-from django.conf import settings
 """
 URL configuration for student_service project.
 
@@ -27,7 +25,10 @@ from students.views import (
 )  # thêm dòng này
 
 
+from students.tep_tham_chieu import tep_tham_chieu  # noqa: E402
+
 urlpatterns = [
+    path('api/he-thong/tep-tham-chieu/', tep_tham_chieu, name='tep_tham_chieu'),
     path('admin/', admin.site.urls),
     path('api/', include('students.urls')),
      path('api/import-students/', import_students, name='import_students'),
@@ -35,6 +36,5 @@ urlpatterns = [
     path('api/sinhvien/<int:student_id>/cdr-status/', student_cdr_status, name='student_cdr_status'),
 ]
 
-# Serve media files (avatars, uploads)
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# Không phục vụ /media/ ở service: thư mục dùng chung chứa cả minh chứng chứng chỉ, tệp yêu cầu hỗ trợ.
+# Ảnh đại diện được Gateway phục vụ qua /media/avatars/... (bắt buộc đăng nhập) – xem gateway/cms_views.media_an_toan.

@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
 {% load static avatar_filters %}
 
-{% block title %}Danh sách sinh viên - HUMG Admin{% endblock %}
+{% block title %}Danh sách sinh viên{% endblock %}
 
 {% block page_title %}
     <i class="fas fa-users me-2" style="color: #2b6cb0;"></i>Danh sách sinh viên
@@ -34,7 +34,7 @@
                         <input type="text" class="form-control form-control-sm" placeholder="Tìm kiếm..." id="searchInput">
                     </div>
                     <div class="col-md-3">
-                        <select class="form-select form-select-sm" id="filterKhoa">
+                        <select class="form-select form-select-sm" id="filterKhoa" aria-label="Lọc theo khoa">
                             <option value="">Tất cả khoa</option>
                             {% for khoa in list_khoa %}
                             <option value="{{ khoa.ten_khoa }}">{{ khoa.ten_khoa }}</option>
@@ -42,10 +42,12 @@
                         </select>
                     </div>
                     <div class="col-md-3">
-                        <select class="form-select form-select-sm" id="filterStatus">
+                        <select class="form-select form-select-sm" id="filterStatus" aria-label="Lọc theo chuẩn đầu ra">
                             <option value="">Tất cả trạng thái</option>
-                            <option value="dat">Đạt CĐR</option>
-                            <option value="chua_dat">Chưa đạt</option>
+                            <option value="nn:1">Đạt CĐR Ngoại ngữ</option>
+                            <option value="nn:0">Chưa đạt CĐR Ngoại ngữ</option>
+                            <option value="th:1">Đạt CĐR Tin học</option>
+                            <option value="th:0">Chưa đạt CĐR Tin học</option>
                         </select>
                     </div>
                     <div class="col-md-3">
@@ -56,56 +58,42 @@
                 </div>
 
                 <div class="table-responsive">
-                    <table class="table table-nowrap mb-0" id="studentTable">
+                    <table class="table table-hover align-middle mb-0 table-cards" id="studentTable">
                         <thead>
                             <tr>
-                                <th>MSSV</th>
-                                <th>Họ tên</th>
-                                <th>Email</th>
-                                <th>Khoa</th>
-                                <th>Ngành</th>
-                                <th>Trạng thái</th>
-                                <th class="text-center">Hành động</th>
+                                <th data-card="title">Sinh viên</th>
+                                <th>Khoa / Ngành</th>
+                                <th>CĐR Ngoại ngữ</th>
+                                <th>CĐR Tin học</th>
+                                <th class="text-end">Thao tác</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for student in students %}
-                            <tr>
-                                <td><strong>{{ student.ma_sv }}</strong></td>
+                            <tr data-nn="{% if student.dat_nn %}1{% else %}0{% endif %}" data-th="{% if student.dat_th %}1{% else %}0{% endif %}" data-khoa="{{ student.khoa_info.ten_khoa|default:'' }}">
                                 <td>
-                                    <div class="d-flex align-items-center">
-                                        <div class="product-img me-2" style="width: 32px; height: 32px; border-radius: 50%; overflow: hidden;">
-                                            <img src="{% avatar_url student.anh_dai_dien student.ho_ten student.ma_sv %}" alt="" class="img-fluid" style="width:100%;height:100%;object-fit:cover;">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <img src="{% avatar_url student.anh_dai_dien student.ho_ten student.ma_sv %}" alt="" class="sv-avatar" width="36" height="36" loading="lazy">
+                                        <div class="min-w-0">
+                                            <a href="{% url 'student_detail' student.id %}" class="sv-name">{{ student.full_name }}</a>
+                                            <div class="small text-muted text-nowrap">MSSV {{ student.ma_sv }}</div>
+                                            {% if student.email_truong %}<div class="small text-muted sv-email">{{ student.email_truong }}</div>{% endif %}
                                         </div>
-                                        {{ student.full_name }}
                                     </div>
                                 </td>
-                                <td>{{ student.email_truong }}</td>
-                                <td>{{ student.khoa_info.ten_khoa|default:"-" }}</td>
-                                <td>{{ student.nganh_info.ten_nganh|default:"-" }}</td>
-                                <td>
-                                    <span class="badge-status 
-                                        {% if student.dat_chuan_dau_ra %}badge-success
-                                        {% else %}badge-danger{% endif %}">
-                                        {% if student.dat_chuan_dau_ra %}Đạt CĐR{% else %}Chưa đạt{% endif %}
-                                    </span>
-                                </td>
-                                <td class="text-center">
-                                    <a href="{% url 'student_detail' student.id %}" class="btn btn-info btn-sm" title="Xem chi tiết">
-                                        <i class="feather-eye"></i>
-                                    </a>
-                                    <a href="{% url 'student_edit' student.id %}" class="btn btn-warning btn-sm" title="Sửa">
-                                        <i class="feather-edit"></i>
-                                    </a>
-                                    <button onclick="confirmDelete('{% url 'student_delete' student.id %}', '{{ student.full_name }}')" class="btn btn-danger btn-sm" title="Xóa">
-                                        <i class="feather-trash-2"></i>
-                                    </button>
+                                <td class="small">{{ student.khoa_info.ten_khoa|default:"—" }}<div class="text-muted">{{ student.nganh_info.ten_nganh|default:"" }}</div></td>
+                                <td><span class="badge-status {% if student.dat_nn %}badge-success{% else %}badge-danger{% endif %}">{{ student.cdr_nn|default:"Chưa có dữ liệu" }}</span></td>
+                                <td><span class="badge-status {% if student.dat_th %}badge-success{% else %}badge-danger{% endif %}">{{ student.cdr_th|default:"Chưa có dữ liệu" }}</span></td>
+                                <td class="text-end text-nowrap">
+                                    <a href="{% url 'student_detail' student.id %}" class="btn btn-info btn-sm" title="Xem chi tiết" aria-label="Xem chi tiết {{ student.full_name }}"><i class="feather-eye" aria-hidden="true"></i></a>
+                                    <a href="{% url 'student_edit' student.id %}" class="btn btn-warning btn-sm" title="Sửa" aria-label="Sửa {{ student.full_name }}"><i class="feather-edit" aria-hidden="true"></i></a>
+                                    <button type="button" class="btn btn-danger btn-sm js-xoa-sv" data-url="{% url 'student_delete' student.id %}" data-ten="{{ student.full_name }}" title="Xóa" aria-label="Xóa {{ student.full_name }}"><i class="feather-trash-2" aria-hidden="true"></i></button>
                                 </td>
                             </tr>
                             {% empty %}
                             <tr>
-                                <td colspan="7" class="text-center py-4">
-                                    <i class="feather-users" style="font-size: 48px; color: #ccc; display: block;"></i>
+                                <td colspan="5" class="text-center py-4">
+                                    <i class="feather-users" style="font-size: 48px; color: #ccc; display: block;" aria-hidden="true"></i>
                                     <p class="text-muted mt-2">Chưa có sinh viên nào</p>
                                 </td>
                             </tr>
@@ -146,11 +134,12 @@
 
 {% block extra_js %}
 <script>
-    function confirmDelete(url, name) {
-        if (confirm('Bạn có chắc chắn muốn xóa sinh viên "' + name + '"?')) {
-            window.location.href = url;
-        }
-    }
+    // Xóa: lấy URL và tên từ data-* (không ghép tên vào mã JavaScript – tên có dấu nháy không làm hỏng trang)
+    document.querySelectorAll('.js-xoa-sv').forEach(function (b) {
+        b.addEventListener('click', function () {
+            if (confirm('Bạn có chắc chắn muốn xóa sinh viên "' + b.dataset.ten + '"?')) { window.location.href = b.dataset.url; }
+        });
+    });
 
     function filterStudents() {
         var search = document.getElementById('searchInput').value.toLowerCase();
@@ -160,14 +149,11 @@
 
         rows.forEach(function(row) {
             var text = row.textContent.toLowerCase();
-            var rowKhoa = row.querySelector('td:nth-child(4)').textContent.trim();
-            var rowStatus = row.querySelector('td:nth-child(6) .badge-status').textContent.trim();
-
+            var rowKhoa = row.getAttribute('data-khoa') || '';
             var matchSearch = text.includes(search);
             var matchKhoa = khoa === '' || rowKhoa === khoa;
-            var matchStatus = status === '' || 
-                (status === 'dat' && rowStatus.includes('Đạt')) ||
-                (status === 'chua_dat' && rowStatus.includes('Chưa'));
+            var parts = status.split(':');
+            var matchStatus = status === '' || row.getAttribute('data-' + parts[0]) === parts[1];
 
             row.style.display = (matchSearch && matchKhoa && matchStatus) ? '' : 'none';
         });

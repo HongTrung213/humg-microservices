@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
 {% load static %}
 
-{% block title %}{% if instance %}Sửa nhóm quyền{% else %}Thêm nhóm quyền{% endif %} - HUMG Admin{% endblock %}
+{% block title %}{% if instance %}Sửa nhóm quyền{% else %}Thêm nhóm quyền{% endif %}{% endblock %}
 
 {% block page_title %}<i class="fas fa-users-gear"></i>{% if instance %}Nhóm quyền: {{ instance.name }}{% else %}Tạo nhóm quyền mới{% endif %}{% endblock %}
 

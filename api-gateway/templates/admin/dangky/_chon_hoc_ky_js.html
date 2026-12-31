@@ -1,0 +1,16 @@
+<script>
+document.querySelectorAll('[data-hk-dm]').forEach(function (sel) {
+    var hk = document.getElementById(sel.dataset.hk), nh = document.getElementById(sel.dataset.nh);
+    sel.addEventListener('change', function () {
+        if (!sel.value) return;
+        var p = sel.value.split('|');
+        hk.value = p[0]; nh.value = p[1];
+    });
+    var cur = (hk.value || '') + '|' + (nh.value || '');
+    Array.prototype.forEach.call(sel.options, function (o) { if (o.value === cur) o.selected = true; });
+    if (sel.dataset.auto && !hk.value && !nh.value) {          // đợt mới: chọn sẵn học kỳ hiện tại
+        var ht = sel.querySelector('option[data-hien-tai]');
+        if (ht) { ht.selected = true; sel.dispatchEvent(new Event('change')); }
+    }
+});
+</script>

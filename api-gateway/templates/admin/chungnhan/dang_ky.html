@@ -1,0 +1,157 @@
+{% extends "admin/base.html" %}
+{% block title %}Đăng ký chứng nhận CĐR{% endblock %}
+{% block page_title %}<i class="fa-solid fa-award"></i>Đăng ký nhận chứng nhận Tin học, Ngoại ngữ{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item">Đào tạo</li><li class="breadcrumb-item active" aria-current="page">Đăng ký chứng nhận</li>{% endblock %}
+{% block page_actions %}
+<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#cauHinhModal"><i class="fa-solid fa-sliders"></i> Cấu hình</button>
+<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#themModal"><i class="fa-solid fa-user-plus"></i> Nhập hộ đăng ký</button>
+<a class="btn btn-primary btn-sm" href="{% url 'cn_xuat' %}?{{ xuat_qs }}"><i class="fa-solid fa-file-arrow-down"></i> Xuất Excel theo bộ lọc</a>
+{% endblock %}
+
+{% block content %}
+<ol class="dk-steps">
+    <li><b>Sinh viên đăng ký trên Cổng</b><span>Chỉ sinh viên đã đạt CĐR. Phần mềm ghi lại căn cứ đạt lúc đăng ký.</span></li>
+    <li><b>Chọn tháng, xuất Excel</b><span>Đăng ký trong tháng trả chứng nhận tuần đầu tháng sau. File có cột Ký nhận.</span></li>
+    <li><b>Đang làm → Đã có</b><span>Chọn dòng hoặc cả tháng đang lọc. Sinh viên thấy "Đã có – mời nhận" trên Cổng.</span></li>
+    <li><b>Đã nhận</b><span>Ghi tên người nhận hộ nếu có giấy ủy quyền.</span></li>
+</ol>
+
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3 small">
+    <span class="badge-status badge-{% if ch.mo_dang_ky %}success{% else %}secondary{% endif %}">{% if ch.mo_dang_ky %}Đang mở đăng ký trên Cổng{% else %}Đã đóng đăng ký trên Cổng{% endif %}</span>
+    {% if ch.ky_hien_tai_label %}<span>Đăng ký tháng {{ ch.ky_hien_tai_label }} → trả <b>{{ ch.du_kien_nhan }}</b></span>{% endif %}
+    {% for k in cac_ky|slice:":4" %}{% if k.cho %}<a class="badge-status badge-warning text-decoration-none" href="?ky={{ k.ky }}&trang_thai=CHO_XU_LY">Tháng {{ k.label }}: {{ k.cho }} chờ xử lý</a>{% endif %}{% endfor %}
+</div>
+
+<div class="card">
+    <div class="card-header d-block">
+        <form method="get" class="dk-roster-filter">
+            <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Lọc trạng thái">
+                {% for k, t, n in tabs %}<input type="radio" class="btn-check" name="trang_thai" id="tt-{{ k }}" value="{{ k }}" {% if loc.trang_thai == k %}checked{% endif %} onchange="this.form.submit()"><label class="btn btn-outline-primary" for="tt-{{ k }}">{{ t }} <span class="dk-tab-n">{{ n }}</span></label>{% endfor %}
+            </div>
+            <select name="ky" class="form-select form-select-sm" aria-label="Tháng đăng ký" onchange="this.form.submit()"><option value="">Mọi tháng</option>{% for k in cac_ky %}<option value="{{ k.ky }}" {% if loc.ky == k.ky %}selected{% endif %}>Tháng {{ k.label }} ({{ k.n }})</option>{% endfor %}</select>
+            <select name="loai" class="form-select form-select-sm" aria-label="Loại chứng nhận" onchange="this.form.submit()"><option value="">Tin học và Ngoại ngữ</option>{% for k, t in cac_loai %}<option value="{{ k }}" {% if loc.loai == k %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+            <input type="search" name="q" value="{{ loc.q }}" class="form-control form-control-sm" placeholder="Tìm mã ĐK, MSSV, tên, lớp, SĐT" aria-label="Tìm đăng ký">
+            <select name="size" class="form-select form-select-sm dk-size" aria-label="Số dòng mỗi trang" onchange="this.form.submit()">{% for n in co_trang %}<option value="{{ n }}" {% if size == n %}selected{% endif %}>{{ n }} dòng</option>{% endfor %}</select>
+            <button class="btn btn-outline-primary btn-sm">Tìm kiếm</button>
+        </form>
+    </div>
+    <form method="post" action="{% url 'cn_trang_thai' %}" id="bangForm">{% csrf_token %}
+        <input type="hidden" name="_ky" value="{{ loc.ky }}"><input type="hidden" name="_loai" value="{{ loc.loai }}"><input type="hidden" name="_trang_thai" value="{{ loc.trang_thai }}"><input type="hidden" name="_q" value="{{ loc.q }}"><input type="hidden" name="_size" value="{{ size }}"><input type="hidden" name="_page" value="{{ trang.number }}">
+        <input type="hidden" name="trang_thai" id="ttMoi"><input type="hidden" name="ly_do" id="lyDo"><input type="hidden" name="nguoi_nhan_ho" id="nguoiNhan">
+        <div class="bd-bulk d-flex flex-wrap gap-2 align-items-center px-3 py-2 border-bottom">
+            <span class="small text-muted"><b id="soChon">0</b> đã chọn</span>
+            {% if tong %}<div class="form-check form-check-inline small mb-0"><input class="form-check-input" type="checkbox" name="tat_ca" value="1" id="tatCa"><label class="form-check-label" for="tatCa">Áp dụng cho tất cả <b>{{ tong }}</b> đăng ký đang lọc</label></div>{% endif %}
+            <button type="button" class="btn btn-outline-primary btn-sm" data-tt="DANG_LAM" disabled>Đang làm</button>
+            <button type="button" class="btn btn-primary btn-sm" data-tt="DA_CO" disabled>Đã có – mời nhận</button>
+            <button type="button" class="btn btn-success btn-sm" data-tt="DA_NHAN" disabled>Đã nhận</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-tt="CHO_XU_LY" disabled>Trả về Chờ xử lý</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" data-tt="TU_CHOI" disabled>Không đủ điều kiện</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" data-tt="HUY" disabled>Hủy</button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 table-cards">
+                <thead><tr><th style="width:36px"><input type="checkbox" class="form-check-input" id="chonHet" aria-label="Chọn tất cả dòng trên trang"></th><th>Mã ĐK</th><th data-card="title">Sinh viên</th><th>Lớp / Khóa</th><th>Chứng nhận</th><th>Căn cứ đạt CĐR</th><th>Đăng ký</th><th>Trạng thái</th></tr></thead>
+                <tbody>
+                {% for r in trang %}
+                <tr>
+                    <td><input type="checkbox" class="form-check-input cn-chon" name="ids" value="{{ r.id }}" aria-label="Chọn {{ r.ho_ten }} – {{ r.loai_label }}"></td>
+                    <td class="text-nowrap fw-semibold">{{ r.ma_dang_ky }}</td>
+                    <td style="min-width:190px"><strong>{{ r.ho_ten }}</strong><div class="small text-muted text-nowrap">MSSV {{ r.ma_sv }}</div>{% if r.ngay_sinh_text or r.sdt %}<div class="small text-muted text-nowrap">{% if r.ngay_sinh_text %}NS {{ r.ngay_sinh_text }}{% endif %}{% if r.ngay_sinh_text and r.sdt %} · {% endif %}{{ r.sdt }}</div>{% endif %}{% if r.ghi_chu %}<div class="small text-muted">SV ghi chú: {{ r.ghi_chu }}</div>{% endif %}</td>
+                    <td class="small">{{ r.lop|default:"—" }}<div class="text-muted">{{ r.khoa }}</div></td>
+                    <td class="small">{{ r.loai_label }}</td>
+                    <td class="small" style="min-width:190px">{{ r.can_cu|default:"—" }}</td>
+                    <td class="small text-nowrap">{{ r.ngay_dang_ky_text }}<div class="text-muted">Tháng {{ r.ky_label }}{% if r.nguoi_tao %} · cán bộ nhập hộ{% endif %}</div></td>
+                    <td><span class="badge-status badge-{{ r.tone }}"{% if r.nguoi_xu_ly %} title="Cập nhật: {{ r.nguoi_xu_ly }} · {{ r.ngay_cap_nhat_text }}"{% endif %}>{{ r.trang_thai_label }}</span>
+                        {% if r.trang_thai == 'DA_NHAN' %}<div class="small text-muted" style="white-space:normal;max-width:210px">Nhận {{ r.ngay_nhan_text }}{% if r.nguoi_nhan_ho %}<br>Nhận hộ: {{ r.nguoi_nhan_ho }}{% endif %}</div>{% endif %}
+                        {% if r.ly_do %}<div class="small text-muted" style="white-space:normal;max-width:210px">{{ r.ly_do }}</div>{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="8"><div class="empty-state"><i class="fa-solid fa-award"></i><strong>Không có đăng ký phù hợp</strong>{% if ch.mo_dang_ky %}Sinh viên đăng ký tại mục "Đăng ký chứng nhận" trên Cổng.{% else %}Mở đăng ký trong Cấu hình để sinh viên đăng ký trên Cổng.{% endif %}</div></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </form>
+    {% if trang.paginator.num_pages > 1 %}
+    <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="small text-muted">{{ trang.start_index }}–{{ trang.end_index }} / {{ tong }} đăng ký</span>
+        <nav aria-label="Trang danh sách đăng ký"><ul class="pagination pagination-sm mb-0">
+            {% for n in trang.links %}{% if n == trang.paginator.ELLIPSIS %}<li class="page-item disabled"><span class="page-link">…</span></li>{% else %}<li class="page-item {% if n == trang.number %}active{% endif %}"><a class="page-link" href="?{{ giu_qs }}&page={{ n }}">{{ n }}</a></li>{% endif %}{% endfor %}
+        </ul></nav>
+    </div>
+    {% endif %}
+</div>
+
+{# ---------------------------------------------------------------- cấu hình #}
+<div class="modal fade" id="cauHinhModal" tabindex="-1" aria-labelledby="cauHinhTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg"><form method="post" action="{% url 'cn_cau_hinh' %}" class="modal-content">{% csrf_token %}
+        <div class="modal-header"><h5 class="modal-title" id="cauHinhTitle">Cấu hình đăng ký chứng nhận</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body row g-3">
+            <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" name="mo_dang_ky" id="chMo" {% if ch.mo_dang_ky %}checked{% endif %}><label class="form-check-label fw-semibold" for="chMo">Mở đăng ký trên Cổng sinh viên</label></div></div>
+            <div class="col-12"><label class="form-label" for="chHd">Hướng dẫn cho sinh viên</label><textarea id="chHd" name="huong_dan" class="form-control" rows="5" maxlength="4000">{{ ch.huong_dan }}</textarea></div>
+            <div class="col-12"><label class="form-label" for="chUq">Đường dẫn mẫu giấy ủy quyền nhận hộ</label><input id="chUq" name="link_uy_quyen" type="url" class="form-control" value="{{ ch.link_uy_quyen }}" placeholder="https://…" maxlength="500"></div>
+            <p class="small text-muted mb-0">Chu kỳ: đăng ký từ ngày 1 đến hết tháng, trả chứng nhận tuần đầu tháng sau. Cán bộ vẫn nhập hộ được khi đã đóng Cổng.{% if ch.nguoi_cap_nhat %} Cập nhật lần cuối bởi {{ ch.nguoi_cap_nhat }} lúc {{ ch.cap_nhat_luc }}.{% endif %}</p>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-primary">Lưu cấu hình</button></div>
+    </form></div>
+</div>
+
+{# ---------------------------------------------------------------- nhập hộ #}
+<div class="modal fade" id="themModal" tabindex="-1" aria-labelledby="themTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" action="{% url 'cn_them' %}" class="modal-content">{% csrf_token %}
+        <div class="modal-header"><h5 class="modal-title" id="themTitle">Nhập hộ đăng ký chứng nhận</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body row g-2">
+            <div class="col-6"><label class="form-label" for="tmMa">MSSV</label><input id="tmMa" name="ma_sv" class="form-control" inputmode="numeric" required pattern="[0-9 ]{8,20}"></div>
+            <div class="col-6"><label class="form-label" for="tmSdt">SĐT (nếu có)</label><input id="tmSdt" name="sdt" type="tel" class="form-control"></div>
+            <fieldset class="col-12"><legend class="form-label fs-6 mb-1">Loại chứng nhận</legend>
+                <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="loai" value="TIN_HOC" id="tmTh" required><label class="form-check-label" for="tmTh">Tin học</label></div>
+                <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="loai" value="NGOAI_NGU" id="tmNn"><label class="form-check-label" for="tmNn">Ngoại ngữ</label></div>
+                <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="loai" value="CA_HAI" id="tmCh"><label class="form-check-label" for="tmCh">Cả hai</label></div></fieldset>
+            <div class="col-12"><label class="form-label" for="tmGc">Ghi chú</label><input id="tmGc" name="ghi_chu" class="form-control" maxlength="255" placeholder="vd: đăng ký tại Văn phòng Trung tâm"></div>
+            <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="bo_qua_kiem_tra" id="tmBq"><label class="form-check-label small" for="tmBq">Cán bộ đã kiểm tra minh chứng (sinh viên có kết quả chưa nhập vào phần mềm)</label></div></div>
+            <p class="small text-muted mb-0">Họ tên, ngày sinh, lớp lấy theo hồ sơ sinh viên. Phần mềm kiểm tra sinh viên đã đạt CĐR; chưa đạt thì không thêm, trừ khi chọn ô trên.</p>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-primary">Thêm</button></div>
+    </form></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var hop = document.querySelectorAll('.cn-chon'), het = document.getElementById('chonHet'), tatCa = document.getElementById('tatCa');
+    var nut = document.querySelectorAll('[data-tt]'), so = document.getElementById('soChon');
+    function soLuong() { return tatCa && tatCa.checked ? {{ tong|default:0 }} : Array.prototype.filter.call(hop, function (x) { return x.checked; }).length; }
+    function dem() {
+        var n = soLuong();
+        so.textContent = n;
+        nut.forEach(function (b) { b.disabled = n === 0; });
+        if (het) het.checked = hop.length > 0 && Array.prototype.every.call(hop, function (x) { return x.checked; });
+    }
+    hop.forEach(function (x) { x.addEventListener('change', dem); });
+    if (het) het.addEventListener('change', function () { hop.forEach(function (x) { x.checked = het.checked; }); dem(); });
+    if (tatCa) tatCa.addEventListener('change', dem);
+    var ten = {DANG_LAM: 'Đang làm chứng nhận', DA_CO: 'Đã có – mời nhận', DA_NHAN: 'Đã nhận', CHO_XU_LY: 'Chờ xử lý',
+               TU_CHOI: 'Không đủ điều kiện', HUY: 'Đã hủy'};
+    nut.forEach(function (b) {
+        b.addEventListener('click', function () {
+            var tt = b.getAttribute('data-tt'), n = so.textContent;
+            document.getElementById('lyDo').value = '';
+            document.getElementById('nguoiNhan').value = '';
+            if (tt === 'TU_CHOI' || tt === 'HUY') {
+                var ly = prompt('Lý do (' + ten[tt] + ', ' + n + ' đăng ký) – bắt buộc:', '');
+                if (!ly || !ly.trim()) return;
+                document.getElementById('lyDo').value = ly.trim();
+            } else if (tt === 'DA_NHAN') {
+                var nh = prompt('Đánh dấu ' + n + ' đăng ký Đã nhận.\nNgười nhận hộ (để trống nếu sinh viên tự nhận):', '');
+                if (nh === null) return;
+                document.getElementById('nguoiNhan').value = nh.trim();
+            } else if (!confirm('Chuyển ' + n + ' đăng ký sang "' + ten[tt] + '"?')) { return; }
+            document.getElementById('ttMoi').value = tt;
+            document.getElementById('bangForm').submit();
+        });
+    });
+    dem();
+})();
+</script>
+{% endblock %}

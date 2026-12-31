@@ -216,12 +216,12 @@
             <input type="hidden" name="next" value="{% url 'admin_profile' %}">
             <div class="row g-3">
                 <div class="col-md-6">
-                    <label class="form-label">Họ</label>
-                    {{ user_form.first_name }}
+                    <label class="form-label">Họ và đệm</label>
+                    {{ user_form.last_name }}
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Tên</label>
-                    {{ user_form.last_name }}
+                    {{ user_form.first_name }}
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Email</label>

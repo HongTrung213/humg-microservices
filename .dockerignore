@@ -1,0 +1,16 @@
+.git
+**/__pycache__
+**/*.pyc
+**/*.bak*
+**/*.before_*
+**/logs
+**/staticfiles
+**/media
+_media
+_migration/backup
+_migration/dumps
+backups
+.env
+.env.*
+!.env.example
+**/*.sqlite3

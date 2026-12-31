@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
 {% load static %}
 
-{% block title %}{% if instance %}Sửa{% else %}Thêm mới{% endif %} danh mục chứng chỉ - HUMG Admin{% endblock %}
+{% block title %}{% if instance %}Sửa{% else %}Thêm mới{% endif %} danh mục chứng chỉ{% endblock %}
 
 {% block page_title %}<i class="fas fa-certificate"></i>{% if instance %}Sửa danh mục chứng chỉ{% else %}Thêm danh mục chứng chỉ{% endif %}{% endblock %}
 
@@ -44,6 +44,12 @@
                             <label class="form-label" for="bac">Bậc / cấp độ</label>
                             <input type="number" class="form-control" id="bac" name="bac" min="1" value="{{ instance.bac|default:1 }}">
                             <div class="form-text">Dùng để so sánh mức quy đổi chuẩn đầu ra.</div>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="dung_cho_tien_tien" name="dung_cho_tien_tien" {% if instance.dung_cho_tien_tien %}checked{% endif %}>
+                                <label class="form-check-label" for="dung_cho_tien_tien">Dùng cho CT tiên tiến (chứng chỉ ngoại ngữ "tương đương", vẫn phải đạt bậc 4)</label>
+                            </div>
                         </div>
                     </div>
 

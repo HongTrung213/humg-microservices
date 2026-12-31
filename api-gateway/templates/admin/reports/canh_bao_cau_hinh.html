@@ -1,0 +1,42 @@
+{% extends "admin/base.html" %}
+{% block title %}Tiêu chí cảnh báo sớm{% endblock %}
+{% block page_title %}<i class="fas fa-sliders"></i>Tiêu chí nguy cơ & gửi cảnh báo tự động{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'danh_sach_canh_bao' %}">Cảnh báo sớm</a></li><li class="breadcrumb-item active" aria-current="page">Tiêu chí</li>{% endblock %}
+{% block content %}
+<form method="post" class="row g-4">
+    {% csrf_token %}
+    <fieldset class="col-lg-5" {% if not co_the_sua %}disabled{% endif %}>
+        <div class="card h-100">
+            <div class="card-header"><h4 class="card-title">Khi nào sinh viên “có nguy cơ”?</h4></div>
+            <div class="card-body">
+                <div class="mb-3"><label class="form-label" for="f1">Từ năm học thứ … mà chưa thi môn nào → mức <b>Thấp</b></label>
+                    <input id="f1" type="number" min="1" max="8" name="nam_thu_canh_bao" class="form-control" value="{{ cfg.nam_thu_canh_bao }}"></div>
+                <div class="mb-3"><label class="form-label" for="f2">Trượt từ … lần trở lên → mức <b>Trung bình</b></label>
+                    <input id="f2" type="number" min="1" max="10" name="so_lan_truot" class="form-control" value="{{ cfg.so_lan_truot }}"></div>
+                <div class="mb-3"><label class="form-label" for="f3">Kết quả / chứng chỉ hết hạn trong … tháng tới → mức <b>Trung bình</b></label>
+                    <input id="f3" type="number" min="0" max="36" name="thang_sap_het_han" class="form-control" value="{{ cfg.thang_sap_het_han }}"></div>
+                <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="f4" name="canh_bao_nam_cuoi" {% if cfg.canh_bao_nam_cuoi %}checked{% endif %}>
+                    <label class="form-check-label" for="f4">Năm cuối chưa đạt chuẩn đầu ra → mức <b>Cao</b></label></div>
+                <p class="small text-muted mb-0">Kết quả đã hết hạn (quá 60 tháng kể từ quyết định công nhận / ngày cấp) luôn tính mức Cao. Năm cuối được tính theo thời gian đào tạo của ngành (mặc định 4 năm).</p>
+            </div>
+        </div>
+    </fieldset>
+    <fieldset class="col-lg-7" {% if not co_the_sua %}disabled{% endif %}>
+        <div class="card h-100">
+            <div class="card-header"><h4 class="card-title">Gửi email tự động</h4></div>
+            <div class="card-body">
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="f5" name="tu_dong_gui" {% if cfg.tu_dong_gui %}checked{% endif %}>
+                        <label class="form-check-label" for="f5">Bật gửi tự động hằng ngày</label></div></div>
+                    <div class="col-sm-6"><label class="form-label small mb-0" for="f6">Không gửi lại cho cùng SV trong (ngày)</label>
+                        <input id="f6" type="number" min="1" max="180" name="chu_ky_ngay" class="form-control form-control-sm" value="{{ cfg.chu_ky_ngay }}"></div>
+                </div>
+                <div class="mb-3"><label class="form-label" for="f7">Tiêu đề email</label><input id="f7" name="tieu_de_email" class="form-control" value="{{ cfg.tieu_de_email }}"></div>
+                <div class="mb-2"><label class="form-label" for="f8">Nội dung email mẫu</label><textarea id="f8" name="noi_dung_email" rows="9" class="form-control">{{ cfg.noi_dung_email }}</textarea></div>
+                <div class="form-text">Biến: {% for b in bien %}<code>{{ b }}</code> {% endfor %}. Lệnh chạy định kỳ: <code>python manage.py send_warnings</code> (Notification Service, đã cấu hình trong docker-compose).</div>
+            </div>
+            {% if co_the_sua %}<div class="card-footer text-end"><button class="btn btn-primary" type="submit"><i class="feather-save"></i> Lưu cấu hình</button></div>{% endif %}
+        </div>
+    </fieldset>
+</form>
+{% endblock %}

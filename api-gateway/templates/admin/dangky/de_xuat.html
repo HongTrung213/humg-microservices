@@ -1,0 +1,100 @@
+{% extends "admin/base.html" %}
+{% block title %}Đề xuất của sinh viên – {{ c.name }}{% endblock %}
+{% block page_title %}<i class="fa-regular fa-envelope-open"></i>Đề xuất của sinh viên{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'dk_dot_list' %}">Đăng ký lớp theo đợt</a></li><li class="breadcrumb-item"><a href="{% url 'dk_dot_detail' c.id %}">{{ c.name|truncatechars:40 }}</a></li><li class="breadcrumb-item active" aria-current="page">Đề xuất</li>{% endblock %}
+{% block page_actions %}
+<a class="btn btn-outline-secondary btn-sm" href="{% url 'dk_dot_detail' c.id %}#sinh-vien"><i class="fa-solid fa-arrow-left"></i> Về đợt</a>
+<a class="btn btn-outline-secondary btn-sm" href="{% url 'dk_ngay_nghi' %}"><i class="fa-regular fa-calendar-xmark"></i> Ngày nghỉ</a>
+{% endblock %}
+
+{% block content %}
+<div class="dk-head-meta">
+    <span class="badge-status badge-{{ c.tone }}">{{ c.status_label }}</span>
+    <strong>{{ c.name }}</strong>
+    {% if c.semester or c.academic_year %}<span>{{ c.semester }} · {{ c.academic_year }}</span>{% endif %}
+</div>
+
+<ol class="dk-steps">
+    <li><b>Sinh viên gửi đề xuất</b><span>Khi đợt đang mở: đổi hình thức học hoặc bảo lưu đợt sau, kèm lý do. Nhóm hiện tại giữ nguyên khi chờ.</span></li>
+    <li><b>Duyệt</b><span>Chỗ ở nhóm cũ được trả lại. Đổi hình thức: sinh viên tự chọn nhóm mới, hệ thống không giữ sẵn chỗ.</span></li>
+    <li><b>Từ chối</b><span>Bắt buộc ghi phản hồi để sinh viên biết. Hồ sơ và nhóm giữ nguyên.</span></li>
+    <li><b>Hủy bảo lưu</b><span>Ở bộ lọc Đang bảo lưu: sinh viên đăng ký lại được khi đợt còn mở.</span></li>
+</ol>
+
+<div class="card">
+    <div class="card-header d-block">
+        <form method="get" class="dk-roster-filter">
+            <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Lọc đề xuất theo trạng thái">
+                {% for f in filters %}<input type="radio" class="btn-check" name="status" id="st-{{ f.value }}" value="{{ f.value }}" {% if f.value == selected %}checked{% endif %} onchange="this.form.submit()"><label class="btn btn-outline-primary" for="st-{{ f.value }}">{{ f.label }} <span class="dk-tab-n">{{ f.count }}</span></label>{% endfor %}
+            </div>
+            <noscript><button class="btn btn-outline-primary btn-sm">Lọc</button></noscript>
+        </form>
+    </div>
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 table-cards">
+            <thead><tr><th data-card="title">Sinh viên</th><th>Đề xuất</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr></thead>
+            <tbody>
+            {% for r in trang %}
+            <tr>
+                <td class="dk-req-sv"><strong>{{ r.student.full_name }}</strong><div class="small text-muted">MSSV {{ r.student.student_code }}{% if r.student.cohort %} · {{ r.student.cohort }}{% endif %}{% if r.student.phone %} · {{ r.student.phone }}{% endif %}</div>
+                    <div class="small">{% if r.student.group_code %}Đang ở <b>Nhóm {{ r.student.group_code }}</b>{% else %}<span class="text-muted">Chưa có nhóm</span>{% endif %}</div></td>
+                <td class="dk-reason"><span class="tc-val"><b>{{ r.kind_label }}</b>{% if r.kind == 'MODE' %}: {{ r.old_mode_label }} → {{ r.new_mode_label }}{% endif %}
+                    <span class="d-block small">Lý do: {{ r.reason }}</span>
+                    <span class="d-block small text-muted">Gửi {{ r.gui_luc|date:"H:i d/m/Y" }}{% if r.status == 'PENDING' and r.kind == 'MODE' %} · {{ r.new_mode_label }} còn {{ r.free }} chỗ{% endif %}</span></span></td>
+                <td class="dk-req-tt"><span class="tc-val"><span class="badge-status badge-{% if r.status == 'PENDING' %}warning{% elif r.status == 'APPROVED' %}success{% elif r.status == 'REJECTED' %}danger{% else %}secondary{% endif %}">{{ r.status_label }}</span>
+                    {% if r.decided_at %}<span class="d-block small text-muted mt-1">{{ r.duyet_luc|date:"H:i d/m/Y" }}{% if r.decided_by %} · {{ r.decided_by }}{% endif %}</span>{% endif %}
+                    {% if r.decision_note %}<span class="d-block small">{{ r.decision_note }}</span>{% endif %}</span></td>
+                <td class="text-end">
+                    {% if r.status == 'PENDING' %}
+                    <form method="post" action="{% url 'dk_de_xuat_duyet' c.id r.id %}" class="dk-decide" data-person="{{ r.student.full_name }}" data-group="{{ r.student.group_code }}" data-what="{{ r.summary }}">{% csrf_token %}
+                        <input type="hidden" name="_status" value="{{ selected }}">
+                        <label class="visually-hidden" for="ph{{ r.id }}">Phản hồi cho {{ r.student.full_name }}</label>
+                        <input id="ph{{ r.id }}" name="decision_note" maxlength="255" class="form-control form-control-sm mb-2" placeholder="Phản hồi (bắt buộc khi từ chối)">
+                        <div class="d-flex gap-1 justify-content-end"><button class="btn btn-outline-danger btn-sm" name="action" value="reject">Từ chối</button><button class="btn btn-success btn-sm" name="action" value="approve">Duyệt</button></div>
+                    </form>
+                    {% elif r.status == 'APPROVED' and r.kind == 'DEFER' %}
+                    <form method="post" action="{% url 'dk_de_xuat_duyet' c.id r.id %}" onsubmit="return confirm('Hủy bảo lưu? Sinh viên sẽ đăng ký lại được trong đợt này. Chỗ cũ không tự khôi phục.')">{% csrf_token %}
+                        <input type="hidden" name="_status" value="{{ selected }}"><button class="btn btn-outline-secondary btn-sm" name="action" value="undo">Hủy bảo lưu</button></form>
+                    {% else %}<span class="text-muted small">—</span>{% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4"><div class="empty-state"><i class="fa-regular fa-envelope"></i><strong>Không có đề xuất nào</strong>{% if selected == 'PENDING' %}Chưa có đề xuất chờ duyệt. Sinh viên gửi đề xuất ở trang chọn nhóm khi đợt đang mở.{% else %}Thử bộ lọc khác.{% endif %}</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div></div>
+    {% if trang.paginator.num_pages > 1 %}
+    <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="small text-muted">{{ trang.start_index }}–{{ trang.end_index }} / {{ trang.paginator.count }} đề xuất</span>
+        <nav aria-label="Trang đề xuất"><ul class="pagination pagination-sm mb-0">
+            {% for n in trang.links %}{% if n == trang.paginator.ELLIPSIS %}<li class="page-item disabled"><span class="page-link">…</span></li>{% else %}<li class="page-item {% if n == trang.number %}active{% endif %}"><a class="page-link" href="?status={{ selected }}&amp;page={{ n }}">{{ n }}</a></li>{% endif %}{% endfor %}
+        </ul></nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    document.querySelectorAll('.dk-decide button').forEach(function (b) {
+        b.addEventListener('click', function () { b.form.elements.decision_note.setCustomValidity(''); });
+    });
+    document.querySelectorAll('.dk-decide').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            var note = form.elements.decision_note, duyet = !e.submitter || e.submitter.value !== 'reject';
+            if (!duyet && !note.value.trim()) {
+                e.preventDefault();
+                note.setCustomValidity('Nhập lý do từ chối để sinh viên biết.');
+                note.reportValidity();
+                note.oninput = function () { note.setCustomValidity(''); };
+                return;
+            }
+            var d = form.dataset;
+            if (duyet && !confirm('Duyệt “' + d.what + '” cho ' + d.person + '?' + (d.group ? '\nChỗ ở Nhóm ' + d.group + ' sẽ được trả lại.' : ''))) e.preventDefault();
+        });
+    });
+})();
+</script>
+{% endblock %}

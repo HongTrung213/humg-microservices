@@ -1,7 +1,7 @@
 {% extends 'students/base.html' %}
 {% load static avatar_filters %}
 
-{% block title %}Tra cứu kết quả - HUMG{% endblock %}
+{% block title %}Tra cứu kết quả - {{ ten_viet_tat }}{% endblock %}
 
 {% block content %}
 <div class="container py-4">
@@ -52,7 +52,7 @@
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-header bg-white border-0 pt-3">
                     <h5 class="fw-bold">Tình trạng Chuẩn đầu ra</h5>
-                    <p class="text-muted small mb-0"><i>* Điểm đạt (thang 100): TĐNN 50 · CĐR Ngoại ngữ 90 · CĐR CNTT 50. Kết quả CĐR có hiệu lực 60 tháng.</i></p>
+                    <p class="text-muted small mb-0"><i>* Điểm đạt (thang 100): TĐNN {{ quy_dinh.diem_dat_tdnn }} · CĐR Ngoại ngữ {{ quy_dinh.diem_dat_nn }} · CĐR CNTT {{ quy_dinh.diem_dat_th }}. Kết quả CĐR có hiệu lực {% if quy_dinh.hieu_luc_thang %}{{ quy_dinh.hieu_luc_thang }}{% else %}{{ quy_dinh.hieu_luc_khac_nhau|join:"–" }}{% endif %} tháng (theo tiêu chí CĐR).</i></p>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">

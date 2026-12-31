@@ -1,0 +1,44 @@
+{% extends "admin/base.html" %}
+{% block title %}Lịch sử gửi cảnh báo{% endblock %}
+{% block page_title %}<i class="fas fa-clock-rotate-left"></i>Lịch sử gửi cảnh báo{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'danh_sach_canh_bao' %}">Cảnh báo sớm</a></li><li class="breadcrumb-item active" aria-current="page">Lịch sử</li>{% endblock %}
+{% block content %}
+{% if dot_gui %}
+<div class="card mb-4">
+    <div class="card-header"><h4 class="card-title">Lượt gửi <code>{{ dot_gui }}</code> — {{ chi_tiet|length }} sinh viên</h4>
+        <a href="{% url 'canh_bao_lich_su' %}" class="btn btn-outline-secondary btn-sm">Đóng</a></div>
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 align-middle">
+            <thead><tr><th>MSSV</th><th>Họ tên</th><th>Email</th><th>Mức</th><th>Lý do</th><th>Email</th><th>SV đã xem</th></tr></thead>
+            <tbody>
+            {% for c in chi_tiet %}
+            <tr><td>{{ c.ma_sv }}</td><td>{{ c.ho_ten }}</td><td class="small">{{ c.email|default:"—" }}</td>
+                <td><span class="badge-status badge-{% if c.muc_do == 'HIGH' %}danger{% elif c.muc_do == 'MEDIUM' %}warning{% else %}info{% endif %}">{{ c.muc_do }}</span></td>
+                <td class="small">{{ c.ly_do|default:"—" }}</td>
+                <td>{% if c.da_gui %}<span class="badge-status badge-success">Đã gửi</span>{% elif c.loi_gui %}<span class="badge-status badge-danger" title="{{ c.loi_gui }}">Lỗi</span>{% elif c.gui_email %}<span class="badge-status badge-warning">Đang gửi</span>{% else %}<span class="badge-status badge-secondary">Chỉ trên cổng</span>{% endif %}</td>
+                <td>{% if c.da_xem %}✓{% else %}—{% endif %}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div></div>
+</div>
+{% endif %}
+<div class="card">
+    <div class="card-header"><h4 class="card-title">Các lượt gửi gần đây</h4></div>
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr><th>Thời gian</th><th>Tiêu đề</th><th>Người gửi</th><th class="text-center">Số SV</th><th class="text-center">Email đã gửi</th><th class="text-center">Lỗi</th><th></th></tr></thead>
+            <tbody>
+            {% for l in lich_su %}
+            <tr><td class="text-nowrap">{{ l.created_at|date:"d/m/Y H:i" }}</td><td>{{ l.tieu_de }}</td>
+                <td>{% if l.tu_dong %}<span class="hu-pill is-blue">Tự động</span>{% else %}{{ l.nguoi_gui }}{% endif %}</td>
+                <td class="text-center"><strong>{{ l.tong }}</strong></td><td class="text-center">{{ l.da_gui_email }}</td><td class="text-center">{{ l.loi }}</td>
+                <td class="text-end"><a href="?dot_gui={{ l.dot_gui }}" class="btn btn-info btn-sm" aria-label="Xem lượt gửi"><i class="feather-eye"></i></a></td></tr>
+            {% empty %}
+            <tr><td colspan="7"><div class="empty-state"><i class="feather-inbox"></i><strong>Chưa gửi cảnh báo nào</strong></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div></div>
+</div>
+{% endblock %}

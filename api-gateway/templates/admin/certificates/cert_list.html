@@ -1,152 +1,100 @@
 {% extends "admin/base.html" %}
-{% block page_title %}<i class="fa-solid fa-certificate"></i>Xét duyệt chứng chỉ{% endblock %}
-{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Chứng chỉ</li>{% endblock %}
-{% load static %}
-
-{% block title %}Xét duyệt chứng chỉ - HUMG Admin{% endblock %}
-
+{% block title %}Duyệt chứng chỉ sinh viên{% endblock %}
+{% block page_title %}<i class="fas fa-certificate"></i>Xác thực và duyệt chứng chỉ{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Duyệt chứng chỉ</li>{% endblock %}
 {% block content %}
-<div class="row">
-    <div class="col-md-12">
-        <div class="card instructor-card">
-            <div class="card-header">
-                <h4>Xét duyệt chứng chỉ</h4>
-                <div>
-                    <span class="badge bg-warning">{{ certificates|length }} chờ duyệt</span>
-                    <a href="{% url 'chungchi_list' %}" class="btn btn-primary btn-sm ms-2">
-                        <i class="feather-list me-1"></i> Danh mục
-                    </a>
-                </div>
-            </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-nowrap mb-0">
-                        <thead>
-                            <tr>
-                                <th>#</th>
-                                <th>MSSV</th>
-                                <th>Họ tên</th>
-                                <th>Loại chứng chỉ</th>
-                                <th>File đính kèm</th>
-                                <th>Ngày nộp</th>
-                                <th>Trạng thái</th>
-                                <th>Hành động</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for cert in certificates %}
-                            <tr>
-                                <td>{{ forloop.counter }}</td>
-                                <td><strong>{{ cert.sinh_vien.ma_sinh_vien }}</strong></td>
-                                <td>{{ cert.sinh_vien.full_name }}</td>
-                                <td>{{ cert.loai_chung_chi|default:"-" }}</td>
-                                <td>
-                                    {% if cert.file %}
-                                    <a href="{{ cert.file.url }}" target="_blank" class="btn btn-outline-info btn-sm">
-                                        <i class="feather-file"></i> Xem
-                                    </a>
-                                    {% else %}
-                                    <span class="text-muted">Không có</span>
-                                    {% endif %}
-                                </td>
-                                <td>{{ cert.ngay_nop|date:"d/m/Y H:i" }}</td>
-                                <td>
-                                    <span class="badge-status 
-                                        {% if cert.trang_thai == 'DA_DUYET' %}badge-success
-                                        {% elif cert.trang_thai == 'TU_CHOI' %}badge-danger
-                                        {% else %}badge-warning{% endif %}">
-                                        {{ cert.get_trang_thai_display }}
-                                    </span>
-                                </td>
-                                <td>
-                                    {% if cert.trang_thai == 'CHO_DUYET' %}
-                                    <button onclick="approveCert({{ cert.id }})" class="btn btn-success btn-sm" title="Duyệt">
-                                        <i class="feather-check"></i>
-                                    </button>
-                                    <button onclick="showRejectModal({{ cert.id }})" class="btn btn-danger btn-sm" title="Từ chối">
-                                        <i class="feather-x"></i>
-                                    </button>
-                                    {% else %}
-                                    <button onclick="viewCert({{ cert.id }})" class="btn btn-info btn-sm" title="Xem">
-                                        <i class="feather-eye"></i>
-                                    </button>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="8" class="text-center py-4">
-                                    <i class="feather-award" style="font-size: 48px; color: #ccc; display: block;"></i>
-                                    <p class="text-muted mt-2">Không có chứng chỉ chờ duyệt</p>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+<div class="cdr-rule d-block">
+    <strong>QĐ 1763/QĐ-MĐC Điều 8:</strong> chứng chỉ chỉ được công nhận sau khi xác thực bằng một trong các hình thức: tra cứu cơ sở dữ liệu của tổ chức cấp;
+    kiểm tra mã xác thực / mã QR / chữ ký số; đối chiếu cơ sở dữ liệu của cơ quan nhà nước; xác nhận bằng văn bản của tổ chức cấp.
+    Không công nhận chứng chỉ thi tại nhà (Home Edition) – QĐ 2323.
+</div>
+<div class="hu-mini-stats">
+    {% for code, label in trang_thai_choices %}{% if code != 'ALL' %}
+    <a class="text-decoration-none" href="?trang_thai={{ code }}"><div class="{% if code == 'CHO' %}is-orange{% elif code == 'DAT' %}is-green{% else %}is-red{% endif %}"><strong>{% for k, v in dem.items %}{% if k == code %}{{ v }}{% endif %}{% endfor %}</strong><span>{{ label }}</span></div></a>
+    {% endif %}{% endfor %}
+</div>
+<div class="card">
+    <div class="card-header d-block">
+        <form method="get" class="cdr-filter">
+            <select name="trang_thai" class="form-select form-select-sm" aria-label="Trạng thái">{% for code, label in trang_thai_choices %}<option value="{{ code }}" {% if trang_thai == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+            <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="MSSV, họ tên, số hiệu" aria-label="Tìm">
+            <button class="btn btn-primary btn-sm"><i class="feather-filter"></i> Lọc</button>
+        </form>
     </div>
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr><th>Sinh viên</th><th>Chứng chỉ</th><th>Số hiệu · điểm</th><th>Ngày cấp / hạn</th><th>Ảnh</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr></thead>
+            <tbody>
+            {% for c in certs %}
+            <tr>
+                <td>{% if c.sv.id %}<a href="{% url 'student_detail' c.sv.id %}"><strong>{{ c.sv.ho_ten }}</strong></a><div class="small text-muted">{{ c.sv.ma_sv }} · {{ c.sv.khoa_hoc }}</div>{% else %}SV #{{ c.sinh_vien_id }}{% endif %}</td>
+                <td><strong>{{ c.danh_muc.ten_danh_muc }}</strong><div class="small text-muted">{% if c.danh_muc.loai == 'NGOAI_NGU' %}Bậc {{ c.danh_muc.bac }}{% else %}CNTT{% endif %}{% if c.hinh_thuc_thi %} · {{ c.hinh_thuc_thi }}{% endif %}</div>
+                    {% if c.canh_bao %}<ul class="cdr-reasons text-danger mt-1">{% for w in c.canh_bao %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}</td>
+                <td>{{ c.so_chung_chi }}<div class="small text-muted">{% if c.diem_so is not None %}{{ c.diem_so|floatformat:"-1" }} điểm{% else %}—{% endif %}</div></td>
+                <td class="small text-nowrap">{{ c.ngay_cap|date:"d/m/Y" }}<div class="text-muted">{% if c.ngay_het_han %}hạn {{ c.ngay_het_han|date:"d/m/Y" }}{% elif c.danh_muc.vo_thoi_han %}văn bằng{% else %}+60 tháng{% endif %}</div></td>
+                <td>{% if c.file_minh_chung %}<a href="{% url 'cert_file' c.id %}" target="_blank" rel="noopener" class="btn btn-outline-info btn-sm" aria-label="Xem ảnh chứng chỉ"><i class="feather-image"></i></a>{% else %}<span class="small text-muted">Không có</span>{% endif %}</td>
+                <td><span class="badge-status badge-{{ c.tone }}">{{ c.trang_thai_display }}</span>
+                    {% if c.hinh_thuc_xac_thuc %}<div class="small text-muted mt-1" title="{{ c.ma_tra_cuu }}">{{ c.hinh_thuc_xac_thuc_display }}{% if c.nguoi_xac_thuc %} · {{ c.nguoi_xac_thuc }}{% endif %}</div>{% endif %}
+                    {% if c.ghi_chu_xac_minh %}<div class="small mt-1"><i class="feather-message-square"></i> {{ c.ghi_chu_xac_minh }}</div>{% endif %}</td>
+                <td class="text-end text-nowrap">
+                    {% if c.trang_thai != 'DAT' %}<button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#duyetModal" data-id="{{ c.id }}" data-ten="{{ c.danh_muc.ten_danh_muc }} – {{ c.sv.ho_ten }}" data-diem="{{ c.diem_so|default_if_none:'' }}" aria-label="Xác thực, công nhận"><i class="feather-check"></i></button>{% endif %}
+                    {% if c.trang_thai == 'CHO' %}<button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#tuChoiModal" data-id="{{ c.id }}" data-ten="{{ c.danh_muc.ten_danh_muc }} – {{ c.sv.ho_ten }}" aria-label="Từ chối"><i class="feather-x"></i></button>{% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7"><div class="empty-state"><i class="feather-award"></i><strong>Không có chứng chỉ</strong>ở trạng thái này.</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div></div>
 </div>
 
-<!-- Modal từ chối -->
-<div class="modal fade" id="rejectModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Từ chối chứng chỉ</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <input type="hidden" id="rejectCertId">
-                <div class="form-group">
-                    <label for="rejectReason">Lý do từ chối:</label>
-                    <textarea id="rejectReason" class="form-control" rows="3" placeholder="Nhập lý do..."></textarea>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
-                <button type="button" class="btn btn-danger" onclick="confirmReject()">Xác nhận từ chối</button>
-            </div>
+<div class="modal fade" id="duyetModal" tabindex="-1" aria-labelledby="duyetTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" class="modal-content" id="duyetForm">{% csrf_token %}
+        <input type="hidden" name="action" value="approve"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <div class="modal-header"><h5 class="modal-title" id="duyetTitle">Xác thực và công nhận</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body">
+            <p class="small text-muted" id="duyetTen"></p>
+            <label class="form-label fw-semibold" for="ht">Hình thức xác thực *</label>
+            <select id="ht" name="hinh_thuc_xac_thuc" class="form-select mb-3" required>
+                <option value="">— Chọn —</option>{% for code, label in xac_thuc_choices %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+            </select>
+            <label class="form-label" for="mtc">Mã / đường dẫn tra cứu</label>
+            <input id="mtc" name="ma_tra_cuu" class="form-control mb-3" placeholder="vd mã TRF, link tra cứu, số công văn xác nhận">
+            <label class="form-label" for="ds">Điểm (sửa nếu SV nhập sai)</label>
+            <input id="ds" name="diem_so" class="form-control mb-3" inputmode="decimal">
+            <label class="form-label" for="gc">Ghi chú</label>
+            <textarea id="gc" name="ghi_chu" rows="2" class="form-control"></textarea>
         </div>
-    </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button class="btn btn-success" type="submit"><i class="feather-check"></i> Công nhận</button></div>
+    </form></div>
+</div>
+<div class="modal fade" id="tuChoiModal" tabindex="-1" aria-labelledby="tuChoiTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" class="modal-content" id="tuChoiForm">{% csrf_token %}
+        <input type="hidden" name="action" value="reject"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <div class="modal-header"><h5 class="modal-title" id="tuChoiTitle">Từ chối chứng chỉ</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body"><p class="small text-muted" id="tuChoiTen"></p>
+            <label class="form-label fw-semibold" for="ld">Lý do (sinh viên sẽ thấy) *</label>
+            <textarea id="ld" name="ghi_chu" rows="3" class="form-control" required placeholder="vd Không tra cứu được trên hệ thống của tổ chức cấp; thi Home Edition…"></textarea></div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button class="btn btn-danger" type="submit">Từ chối</button></div>
+    </form></div>
 </div>
 {% endblock %}
-
 {% block extra_js %}
 <script>
-    let currentCertId = null;
-
-    function viewCert(id) {
-        alert('Xem chi tiết chứng chỉ #' + id);
+(function () {
+    var base = '{% url "cert_verify" 0 %}';
+    function bind(modalId, formId, tenId) {
+        var m = document.getElementById(modalId);
+        m.addEventListener('show.bs.modal', function (e) {
+            var b = e.relatedTarget, f = document.getElementById(formId);
+            f.action = base.replace('/0/', '/' + b.dataset.id + '/');
+            document.getElementById(tenId).textContent = b.dataset.ten || '';
+            if (f.elements.diem_so) f.elements.diem_so.value = b.dataset.diem || '';
+        });
     }
-
-    function approveCert(id) {
-        if (confirm('Xác nhận duyệt chứng chỉ này?')) {
-            // Gửi request duyệt
-            alert('Đã duyệt chứng chỉ #' + id);
-            location.reload();
-        }
-    }
-
-    function showRejectModal(id) {
-        currentCertId = id;
-        document.getElementById('rejectCertId').value = id;
-        document.getElementById('rejectReason').value = '';
-        var modal = new bootstrap.Modal(document.getElementById('rejectModal'));
-        modal.show();
-    }
-
-    function confirmReject() {
-        var id = document.getElementById('rejectCertId').value;
-        var reason = document.getElementById('rejectReason').value.trim();
-        if (!reason) {
-            alert('Vui lòng nhập lý do từ chối.');
-            return;
-        }
-        // Gửi request từ chối với lý do
-        alert('Đã từ chối chứng chỉ #' + id + ' với lý do: ' + reason);
-        location.reload();
-    }
+    bind('duyetModal', 'duyetForm', 'duyetTen');
+    bind('tuChoiModal', 'tuChoiForm', 'tuChoiTen');
+})();
 </script>
 {% endblock %}

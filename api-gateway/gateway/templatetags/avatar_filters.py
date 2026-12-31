@@ -33,7 +33,10 @@ def _color(seed):
 
 def make_avatar_url(anh_dai_dien, ho_ten, ma_sv='', size=200):
     if anh_dai_dien:
-        return anh_dai_dien
+        # URL tuyệt đối theo host nội bộ của student-service -> /media/... qua Gateway (cần đăng nhập)
+        s = str(anh_dai_dien)
+        i = s.find('/media/')
+        return s[i:] if i >= 0 else s
     initials = _initials(ho_ten)
     color = _color(ma_sv or ho_ten)
     svg = (

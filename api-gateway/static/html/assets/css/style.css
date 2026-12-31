@@ -66,10 +66,7 @@ Version      : 1.0
 	1. General
 -----------------------*/
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;900&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Work+Sans:wght@100;200;300;400;500;600;700;800;900&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap');
+/* Font Inter được tự lưu trữ trong humg-ui.css (không tải Google Fonts). */
 
 html {
     height: 100%;
@@ -108,11 +105,7 @@ input:-webkit-autofill:focus {
 input,
 button,
 a {
-	transition: all 0.4s ease;
-	-moz-transition: all 0.4s ease;
-	-o-transition: all 0.4s ease;
-	-ms-transition: all 0.4s ease;
-	-webkit-transition: all 0.4s ease;
+	transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
 }
 button:focus {
 	outline: 0;

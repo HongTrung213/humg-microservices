@@ -1,7 +1,7 @@
 {% extends 'students/base.html' %}
 {% load static %}
 
-{% block title %}Lịch thi - Trung tâm Ngoại ngữ – Tin học HUMG{% endblock %}
+{% block title %}Lịch thi - {{ ten_viet_tat }}{% endblock %}
 
 {% block content %}
 <section class="student-page-hero">
@@ -23,7 +23,7 @@
     <div class="hu-panel" id="lich-cua-toi">
         <div class="hu-panel-head">
             <span class="hu-panel-icon is-orange"><i class="fa-regular fa-calendar-check"></i></span>
-            <div><h2>Lịch thi của tôi</h2><p>Ngày thi, giờ thi, phòng thi do Trung tâm xếp theo từng đợt</p></div>
+            <div><h2>Lịch thi của tôi</h2><p>Ngày thi, giờ thi, phòng thi do Trung tâm xếp theo từng đợt{% if nguon_kqt %} · lấy từ hệ thống tra cứu kết quả thi{% endif %}</p></div>
             <div class="hu-panel-actions"><span class="hu-pill {% if lich_cua_toi %}is-orange{% else %}is-gray{% endif %}">{{ lich_cua_toi|length }} lịch thi</span></div>
         </div>
         <div class="hu-panel-body">
@@ -52,7 +52,7 @@
                         <p class="small text-muted mb-2"><i class="fa-regular fa-calendar me-1"></i>{{ dot.ngay_bat_dau|date:"d/m/Y" }} – {{ dot.ngay_ket_thuc|date:"d/m/Y" }}</p>
                         <p class="small text-muted mb-0"><i class="fa-solid fa-hashtag me-1"></i>Mã đợt: {{ dot.ma_dot }}</p>
                         {% if dot.file_thong_bao %}
-                        <a href="{{ dot.file_thong_bao }}" class="btn btn-sm btn-outline-primary mt-3" target="_blank" rel="noopener"><i class="fa-solid fa-file-arrow-down"></i> Thông báo</a>
+                        <a href="{{ dot.file_thong_bao|media_url }}" class="btn btn-sm btn-outline-primary mt-3" target="_blank" rel="noopener"><i class="fa-solid fa-file-arrow-down"></i> Thông báo</a>
                         {% endif %}
                     </div>
                 </div>
@@ -72,7 +72,7 @@
     <div class="card student-section-card">
         <div class="card-header">
             <h2><i class="fa-solid fa-clock-rotate-left"></i>Đợt thi đã tổ chức</h2>
-            <a href="{% url 'students:tra_cuu' %}" class="btn btn-sm btn-outline-primary">Tra cứu kết quả</a>
+            <a href="{{ tra_cuu_url }}"{% if tra_cuu_ngoai %} target="_blank" rel="noopener"{% endif %} class="btn btn-sm btn-outline-primary">Tra cứu kết quả{% if tra_cuu_ngoai %} <i class="fa-solid fa-arrow-up-right-from-square"></i>{% endif %}</a>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">

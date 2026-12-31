@@ -1,0 +1,279 @@
+{% extends "admin/base.html" %}
+{% block title %}Đăng ký thi chuẩn đầu ra{% endblock %}
+{% block page_title %}<i class="fa-solid fa-file-signature"></i>Đăng ký thi chuẩn đầu ra{% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'dot_thi_list' %}">Đợt thi</a></li><li class="breadcrumb-item active" aria-current="page">Đăng ký dự thi</li>{% endblock %}
+{% block page_actions %}
+<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#taiKhoanModal"><i class="fa-solid fa-building-columns"></i> Tài khoản nhận lệ phí</button>
+{% if dot.id %}
+<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#cauHinhModal"><i class="fa-solid fa-sliders"></i> Cấu hình đợt</button>
+<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#themModal"><i class="fa-solid fa-user-plus"></i> Nhập hộ</button>
+<button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#saoKeModal"><i class="fa-solid fa-file-invoice-dollar"></i> Tải sao kê để đối chiếu</button>
+<div class="btn-group">
+    <button type="button" class="btn btn-outline-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="fa-solid fa-file-arrow-down"></i> Xuất Excel</button>
+    <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="{% url 'dkt_xuat' dot.id %}?kieu=du-thi">Danh sách dự thi (đã nộp lệ phí)</a></li>
+        <li><a class="dropdown-item" href="{% url 'dkt_xuat' dot.id %}">Danh sách để đối soát thủ công (cột Đã đối soát)</a></li>
+        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#doiSoatModal">Tải lên file đã đánh x…</button></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item" href="{% url 'dkt_xuat_hoan' %}">Đề nghị hoàn lệ phí (gửi Phòng TC-KT){% if cho_hoan %} – {{ cho_hoan }}{% endif %}</a></li>
+        <li><a class="dropdown-item" href="{% url 'dkt_xuat_hoan' %}?trang_thai=DA_HOAN_TIEN">Đã hoàn lệ phí</a></li>
+    </ul>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+{% if not tk.du %}<div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation"></i> <span>Chưa nhập <b>tài khoản nhận lệ phí</b> của Nhà trường nên sinh viên chưa có mã QR. Bấm "Tài khoản nhận lệ phí" để nhập, rồi quét thử bằng app ngân hàng trước khi mở đăng ký.</span></div>{% endif %}
+{% if cho_hoan %}<div class="alert alert-info"><i class="fa-solid fa-rotate-left"></i> <span>{{ cho_hoan }} đăng ký đang <b>chờ hoàn lệ phí</b> (mọi đợt). Xuất danh sách đề nghị hoàn gửi Phòng Tài chính – Kế toán; hoàn xong thì chọn các dòng > "Đã hoàn lệ phí".</span></div>{% endif %}
+
+<form method="get" class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    <label class="fw-semibold" for="chonDot">Đợt thi</label>
+    <select id="chonDot" name="dot" class="form-select form-select-sm" style="max-width:520px" onchange="this.form.submit()">
+        {% for d in dots %}<option value="{{ d.id }}" {% if d.id|stringformat:"s" == dot_id %}selected{% endif %}>{{ d.ten_dot }}{% if d.dang_mo %} · đang mở{% endif %}{% if d.dem.DA_DANG_KY or d.dem.DA_DOI_SOAT %} ({{ d.dem.DA_DANG_KY|default:0 }} chờ nộp, {{ d.dem.DA_DOI_SOAT|default:0 }} đã nộp){% endif %}</option>{% empty %}<option value="">Chưa có đợt CĐR – tạo ở mục Đợt thi</option>{% endfor %}
+    </select>
+    {% if dot.id %}<span class="badge-status badge-{% if dot.dang_mo %}success{% else %}secondary{% endif %}">{% if dot.dang_mo %}Đang mở đăng ký{% elif dot.mo_dang_ky %}Đã hết hạn đăng ký{% else %}Chưa mở đăng ký{% endif %}</span>
+    <span class="small">{{ dot.mon }} · Thi {{ dot.ngay_bat_dau }} · Hạn ĐK <b>{{ dot.han_dang_ky_text|default:"không đặt" }}</b> · Lệ phí <b>{{ dot.le_phi_text|default:"chưa nhập" }}</b> ({{ dot.ma_toan_phan }}){% if dot.nhan_bao_luu %}, bảo lưu <b>{{ dot.le_phi_bao_luu_text }}</b> ({{ dot.ma_bao_luu }}){% endif %} · Hạn hoàn {{ dot.han_hoan_text|default:"không đặt" }}</span>{% endif %}
+</form>
+
+{% if dot.id %}
+<ol class="dk-steps">
+    <li><b>Mở đăng ký</b><span>Đặt hạn, lệ phí trong Cấu hình đợt. Sinh viên đã đạt môn không đăng ký được.</span></li>
+    <li><b>Sinh viên quét QR nộp tiền</b><span>Mã QR có tài khoản Nhà trường, số tiền theo hình thức thi, nội dung theo cú pháp "{{ tk.mau_noi_dung }}".</span></li>
+    <li><b>Tải sao kê</b><span>Phần mềm tự khớp MSSV, mã lệ phí MS0x và số tiền phải nộp, xem trước rồi xác nhận Đã nộp lệ phí.</span></li>
+    <li><b>Xuất danh sách dự thi</b><span>Đã nộp lệ phí → xếp ca, phòng thi. Hủy sau khi nộp → hoàn lệ phí.</span></li>
+</ol>
+
+<div class="hu-mini-stats">
+    <div class="is-orange"><strong>{{ dot.dem.DA_DANG_KY|default:0 }}</strong><span>Chờ nộp lệ phí</span></div>
+    <div class="is-green"><strong>{{ dot.dem.DA_DOI_SOAT|default:0 }}</strong><span>Đã nộp lệ phí</span></div>
+    <div class="is-blue"><strong>{{ dot.dem.CHO_HOAN_TIEN|default:0 }}</strong><span>Chờ hoàn lệ phí</span></div>
+    <div class="is-gray"><strong>{{ dot.dem.DA_HOAN_TIEN|default:0 }}</strong><span>Đã hoàn lệ phí</span></div>
+</div>
+
+<div class="card">
+    <div class="card-header d-block">
+        <form method="get" class="dk-roster-filter">
+            <input type="hidden" name="dot" value="{{ dot_id }}">
+            <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Lọc trạng thái">
+                {% for k, t, n in tabs %}<input type="radio" class="btn-check" name="trang_thai" id="tt-{{ k }}" value="{{ k }}" {% if loc_tt == k %}checked{% endif %} onchange="this.form.submit()"><label class="btn btn-outline-primary" for="tt-{{ k }}">{{ t }} <span class="dk-tab-n">{{ n }}</span></label>{% endfor %}
+            </div>
+            <input type="search" name="q" value="{{ loc_q }}" class="form-control form-control-sm" placeholder="Tìm mã ĐK, MSSV, tên, lớp, SĐT" aria-label="Tìm đăng ký">
+            <select name="size" class="form-select form-select-sm dk-size" aria-label="Số dòng mỗi trang" onchange="this.form.submit()">{% for n in co_trang %}<option value="{{ n }}" {% if size == n %}selected{% endif %}>{{ n }} dòng</option>{% endfor %}</select>
+            <button class="btn btn-outline-primary btn-sm">Tìm kiếm</button>
+        </form>
+    </div>
+    <form method="post" action="{% url 'dkt_trang_thai' %}" id="bangForm">{% csrf_token %}
+        <input type="hidden" name="_dot" value="{{ dot_id }}"><input type="hidden" name="_trang_thai" value="{{ loc_tt }}"><input type="hidden" name="_q" value="{{ loc_q }}"><input type="hidden" name="_size" value="{{ size }}"><input type="hidden" name="_page" value="{{ trang.number }}">
+        <input type="hidden" name="trang_thai" id="ttMoi"><input type="hidden" name="ly_do" id="lyDo"><input type="hidden" name="so_tien_hoan" id="soTienHoan">
+        <div class="bd-bulk d-flex flex-wrap gap-2 align-items-center px-3 py-2 border-bottom">
+            <span class="small text-muted"><b id="soChon">0</b> đã chọn</span>
+            {% if tong %}<div class="form-check form-check-inline small mb-0"><input class="form-check-input" type="checkbox" name="tat_ca" value="1" id="tatCa"><label class="form-check-label" for="tatCa">Áp dụng cho tất cả <b>{{ tong }}</b> đăng ký đang lọc</label></div>{% endif %}
+            <button type="button" class="btn btn-success btn-sm" data-tt="DA_DOI_SOAT" disabled>Xác nhận đã nộp</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-tt="DA_DANG_KY" disabled>Trả về chờ nộp</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" data-tt="CHO_HOAN_TIEN" disabled>Chờ hoàn lệ phí</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" data-tt="DA_HOAN_TIEN" disabled>Đã hoàn lệ phí</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" data-tt="HUY" disabled>Hủy</button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 table-cards">
+                <thead><tr><th style="width:36px"><input type="checkbox" class="form-check-input" id="chonHet" aria-label="Chọn tất cả dòng trên trang"></th><th>Mã ĐK</th><th data-card="title">Sinh viên</th><th>Lớp / Khóa</th><th>Đăng ký</th><th>Lệ phí</th><th>Trạng thái</th></tr></thead>
+                <tbody>
+                {% for r in trang %}
+                <tr>
+                    <td><input type="checkbox" class="form-check-input dkt-chon" name="ids" value="{{ r.id }}" aria-label="Chọn {{ r.ho_ten }}"></td>
+                    <td class="text-nowrap fw-semibold">{{ r.ma_dang_ky }}</td>
+                    <td style="min-width:190px"><strong>{{ r.ho_ten }}</strong><div class="small text-muted text-nowrap">MSSV {{ r.ma_sv }}</div><div class="small">{% if r.bao_luu %}Bảo lưu {{ r.phan_bao_luu_label }} · thi lại <b>{{ r.phan_du_thi }}</b><span class="d-block text-muted">{{ r.dot_bao_luu }}</span>{% else %}Thi đủ các phần{% endif %}</div>{% if r.ngay_sinh_text or r.sdt %}<div class="small text-muted text-nowrap">{% if r.ngay_sinh_text %}NS {{ r.ngay_sinh_text }}{% endif %}{% if r.ngay_sinh_text and r.sdt %} · {% endif %}{{ r.sdt }}</div>{% endif %}{% if r.ghi_chu %}<div class="small text-muted">SV ghi chú: {{ r.ghi_chu }}</div>{% endif %}</td>
+                    <td class="small">{{ r.lop|default:"—" }}<div class="text-muted">{{ r.khoa }}</div></td>
+                    <td class="small text-nowrap">{{ r.ngay_dang_ky_text }}{% if r.nguoi_tao %}<div class="text-muted">cán bộ nhập hộ</div>{% endif %}</td>
+                    <td class="small">{% if r.trang_thai == 'DA_DANG_KY' %}<div class="text-nowrap">Phải nộp <b>{{ r.so_tien_phai_nop_text|default:"—" }}</b> · {{ r.ma_le_phi }}</div>{% else %}<div class="text-muted text-nowrap">{{ r.ma_le_phi }} · {{ r.so_tien_phai_nop_text }}</div>{% endif %}
+                        {% if r.trang_thai == 'DA_DANG_KY' %}<button type="button" class="btn btn-link btn-sm p-0" data-sua-ht="{{ r.id }}" data-ten="{{ r.ma_dang_ky }} – {{ r.ho_ten }}" data-ht="{{ r.hinh_thuc }}" data-dbl="{{ r.dot_bao_luu }}" data-pbl="{{ r.phan_bao_luu }}">Sửa hình thức</button>{% endif %}
+                        {% if r.so_tien_da_nop_text %}<div>Đã nộp {{ r.so_tien_da_nop_text }}</div>{% if r.ma_giao_dich %}<div class="text-muted text-nowrap">GD {{ r.ma_giao_dich|truncatechars:22 }}</div>{% endif %}{% if r.ngay_doi_soat_text %}<div class="text-muted">{{ r.ngay_doi_soat_text }} · {{ r.nguoi_doi_soat }}</div>{% endif %}{% endif %}
+                        {% if r.so_tien_hoan_text %}<div class="text-primary">Hoàn {{ r.so_tien_hoan_text }} · {{ r.ngay_hoan_text }}</div>{% endif %}</td>
+                    <td><span class="badge-status badge-{{ r.tone }}">{{ r.trang_thai_label }}</span>{% if r.ly_do %}<div class="small text-muted" style="white-space:normal;max-width:220px">{{ r.ly_do }}</div>{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7"><div class="empty-state"><i class="fa-solid fa-file-signature"></i><strong>Không có đăng ký phù hợp</strong>{% if dot.dang_mo %}Sinh viên đăng ký tại mục "Đăng ký thi CĐR" trên Cổng.{% else %}Mở đăng ký trong Cấu hình đợt để sinh viên đăng ký trên Cổng.{% endif %}</div></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </form>
+    {% if trang.paginator.num_pages > 1 %}
+    <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="small text-muted">{{ trang.start_index }}–{{ trang.end_index }} / {{ tong }} đăng ký</span>
+        <nav aria-label="Trang danh sách đăng ký"><ul class="pagination pagination-sm mb-0">
+            {% for n in trang.links %}{% if n == trang.paginator.ELLIPSIS %}<li class="page-item disabled"><span class="page-link">…</span></li>{% else %}<li class="page-item {% if n == trang.number %}active{% endif %}"><a class="page-link" href="?{{ giu_qs }}&page={{ n }}">{{ n }}</a></li>{% endif %}{% endfor %}
+        </ul></nav>
+    </div>
+    {% endif %}
+</div>
+
+{# ---------------------------------------------------------------- cấu hình đợt #}
+<div class="modal fade" id="cauHinhModal" tabindex="-1" aria-labelledby="cauHinhTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg"><form method="post" action="{% url 'dkt_cau_hinh' dot.id %}" class="modal-content">{% csrf_token %}
+        <div class="modal-header"><h5 class="modal-title" id="cauHinhTitle">Đăng ký dự thi – {{ dot.ten_dot }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body row g-3">
+            <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" name="mo_dang_ky" id="chMo" {% if dot.mo_dang_ky %}checked{% endif %}><label class="form-check-label fw-semibold" for="chMo">Mở đăng ký trên Cổng sinh viên</label></div></div>
+            <div class="col-md-4"><label class="form-label" for="chHan">Hạn đăng ký</label><input id="chHan" name="han_dang_ky" type="datetime-local" class="form-control" value="{{ dot.han_dang_ky }}"></div>
+            <div class="col-md-4"><label class="form-label" for="chHoan">Hạn hủy được hoàn lệ phí</label><input id="chHoan" name="han_hoan_tien" type="datetime-local" class="form-control" value="{{ dot.han_hoan_tien }}"><div class="form-text">Bỏ trống: lấy theo hạn đăng ký.</div></div>
+            <div class="col-md-4"><label class="form-label" for="chPhi">Lệ phí thi đủ ({{ dot.ma_toan_phan }})</label><input id="chPhi" name="le_phi" class="form-control" inputmode="numeric" value="{{ dot.le_phi|default_if_none:'' }}" placeholder="vd 250000"></div>
+            <div class="col-md-4"><label class="form-label" for="chPhiBl">Lệ phí bảo lưu một phần ({{ dot.ma_bao_luu }})</label><input id="chPhiBl" name="le_phi_bao_luu" class="form-control" inputmode="numeric" value="{{ dot.le_phi_bao_luu|default_if_none:'' }}" placeholder="vd 150000"><div class="form-text">Bỏ trống: đợt này không nhận thi bảo lưu.</div></div>
+            <div class="col-md-4"><label class="form-label" for="chDbl">Các đợt được bảo lưu</label><textarea id="chDbl" name="cac_dot_bao_luu" class="form-control" rows="3" placeholder="Mỗi dòng một đợt, như Câu 5 của form">{{ dot.cac_dot_bao_luu_text }}</textarea><div class="form-text">{% if dot.cac_dot_bao_luu_text %}Sinh viên chọn trong các dòng trên.{% elif dot.cac_dot_bao_luu %}Bỏ trống: lấy {{ dot.cac_dot_bao_luu|length }} đợt cùng môn trong 24 tháng ({{ dot.cac_dot_bao_luu|join:"; "|truncatechars:90 }}).{% else %}Bỏ trống mà phần mềm chưa có đợt cũ: sinh viên tự ghi tên đợt.{% endif %}</div></div>
+            <div class="col-12"><label class="form-label" for="chHd">Hướng dẫn nộp lệ phí (hiện dưới mã QR)</label><textarea id="chHd" name="huong_dan_nop_tien" class="form-control" rows="3" maxlength="4000">{{ dot.huong_dan_nop_tien }}</textarea></div>
+            <p class="small text-muted mb-0">Lệ phí thi nộp vào tài khoản của Nhà trường (nhập ở "Tài khoản nhận lệ phí"). Cán bộ vẫn nhập hộ được khi đã đóng hoặc hết hạn.</p>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-primary">Lưu</button></div>
+    </form></div>
+</div>
+
+{# ---------------------------------------------------------------- nhập hộ #}
+<div class="modal fade" id="themModal" tabindex="-1" aria-labelledby="themTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" action="{% url 'dkt_them' dot.id %}" class="modal-content">{% csrf_token %}
+        <input type="hidden" name="loai" value="{{ dot.loai }}">
+        <div class="modal-header"><h5 class="modal-title" id="themTitle">Nhập hộ đăng ký – {{ dot.ten_dot }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body row g-2">
+            <div class="col-6"><label class="form-label" for="tmMa">MSSV</label><input id="tmMa" name="ma_sv" class="form-control" inputmode="numeric" required pattern="[0-9 ]{8,20}"></div>
+            <div class="col-6"><label class="form-label" for="tmSdt">SĐT (nếu có)</label><input id="tmSdt" name="sdt" type="tel" class="form-control"></div>
+            {% include 'admin/dangkythi/_hinh_thuc.html' with p='tm' %}
+            <div class="col-12"><label class="form-label" for="tmGc">Ghi chú</label><input id="tmGc" name="ghi_chu" class="form-control" maxlength="255" placeholder="vd: nộp lệ phí tiền mặt tại Văn phòng"></div>
+            <p class="small text-muted mb-0">Họ tên, ngày sinh, lớp lấy theo hồ sơ. Sinh viên đã đạt môn của đợt không được thêm. Đăng ký mới ở trạng thái Chờ nộp lệ phí.</p>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-primary">Thêm</button></div>
+    </form></div>
+</div>
+
+{# ---------------------------------------------------------------- sửa hình thức dự thi (chưa nộp lệ phí) #}
+<div class="modal fade" id="hinhThucModal" tabindex="-1" aria-labelledby="hinhThucTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" action="{% url 'dkt_hinh_thuc' 0 %}" class="modal-content" id="hinhThucForm">{% csrf_token %}
+        <input type="hidden" name="_dot" value="{{ dot_id }}"><input type="hidden" name="_trang_thai" value="{{ loc_tt }}"><input type="hidden" name="_q" value="{{ loc_q }}">
+        <div class="modal-header"><h5 class="modal-title" id="hinhThucTitle">Sửa hình thức dự thi</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body row g-2">
+            <p class="col-12 fw-semibold mb-0" id="hinhThucTen"></p>
+            {% include 'admin/dangkythi/_hinh_thuc.html' with p='sh' %}
+            <p class="small text-muted mb-0">Dùng khi sinh viên chọn nhầm. Số tiền phải nộp, mã lệ phí và mã QR của sinh viên đổi theo. Chỉ sửa được khi chưa nộp lệ phí.</p>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-primary">Lưu</button></div>
+    </form></div>
+</div>
+<datalist id="dsDotBaoLuu">{% for o in dot.cac_dot_bao_luu %}<option value="{{ o }}">{% endfor %}</datalist>
+
+{# ---------------------------------------------------------------- sao kê #}
+<div class="modal fade" id="saoKeModal" tabindex="-1" aria-labelledby="saoKeTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" action="{% url 'dkt_sao_ke' %}" enctype="multipart/form-data" class="modal-content">{% csrf_token %}
+        <input type="hidden" name="dot" value="{{ dot.id }}">
+        <div class="modal-header"><h5 class="modal-title" id="saoKeTitle">Tải sao kê để đối chiếu lệ phí</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body">
+            <ol class="small ps-3">
+                <li>Lấy file sao kê tài khoản nhận lệ phí (Excel / CSV từ ngân hàng hoặc Phòng Tài chính – Kế toán).</li>
+                <li>Tải lên đây. Phần mềm tìm mã <b>DTxxxxx</b> (hoặc MSSV) trong nội dung chuyển khoản, so với lệ phí của đợt – áp dụng cho mọi đợt đang có đăng ký chờ nộp.</li>
+                <li>Xem trước rồi bấm Xác nhận. Giao dịch đã ghi nhận trước đó không tính lại; chuyển thiếu tiền được tách riêng.</li>
+            </ol>
+            <label class="form-label" for="skTep">File sao kê</label>
+            <input id="skTep" type="file" name="tep" class="form-control" accept=".xlsx,.xls,.csv" required>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-primary">Xem trước</button></div>
+    </form></div>
+</div>
+
+{# ---------------------------------------------------------------- file đánh x #}
+<div class="modal fade" id="doiSoatModal" tabindex="-1" aria-labelledby="doiSoatTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" action="{% url 'dkt_doi_soat' dot.id %}" enctype="multipart/form-data" class="modal-content">{% csrf_token %}
+        <div class="modal-header"><h5 class="modal-title" id="doiSoatTitle">Tải file đã đánh x</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body">
+            <p class="small">Dùng khi không có file sao kê: Xuất Excel > "Danh sách để đối soát thủ công", ghi <b>x</b> ở cột <b>Đã đối soát</b> cho sinh viên đã nộp, rồi tải lên.</p>
+            <label class="form-label" for="dsTep">File Excel (.xlsx)</label>
+            <input id="dsTep" type="file" name="tep" class="form-control" accept=".xlsx" required>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-primary">Xem trước</button></div>
+    </form></div>
+</div>
+{% endif %}
+
+{# ---------------------------------------------------------------- tài khoản nhận lệ phí #}
+<div class="modal fade" id="taiKhoanModal" tabindex="-1" aria-labelledby="taiKhoanTitle" aria-hidden="true">
+    <div class="modal-dialog"><form method="post" action="{% url 'dkt_tai_khoan' %}" class="modal-content">{% csrf_token %}
+        <input type="hidden" name="dot" value="{{ dot.id|default:'' }}">
+        <div class="modal-header"><h5 class="modal-title" id="taiKhoanTitle">Tài khoản nhận lệ phí thi (của Nhà trường)</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body row g-2">
+            <div class="col-12"><label class="form-label" for="tkNh">Ngân hàng</label><select id="tkNh" name="ngan_hang_bin" class="form-select"><option value="">— Chọn —</option>{% for n in tk.cac_ngan_hang %}<option value="{{ n.bin }}" {% if n.bin == tk.ngan_hang_bin %}selected{% endif %}>{{ n.ten }}</option>{% endfor %}</select></div>
+            <div class="col-12"><label class="form-label" for="tkSo">Số tài khoản</label><input id="tkSo" name="so_tai_khoan" class="form-control" inputmode="numeric" value="{{ tk.so_tai_khoan }}" maxlength="30"></div>
+            <div class="col-12"><label class="form-label" for="tkTen">Tên chủ tài khoản</label><input id="tkTen" name="ten_tai_khoan" class="form-control" value="{{ tk.ten_tai_khoan }}" maxlength="120"></div>
+            <div class="col-12"><label class="form-label" for="tkMau">Cú pháp nội dung chuyển khoản</label><input id="tkMau" name="mau_noi_dung" class="form-control font-monospace" value="{{ tk.mau_noi_dung }}" maxlength="100" aria-describedby="tkMauHd">
+                <div class="form-text" id="tkMauHd">Ghi đúng như thông báo trên form. Dùng được: {% for t in tk.tu_mau %}<code>{{ t.ma }}</code> {{ t.ten }}{% if not forloop.last %}, {% endif %}{% endfor %}. Bắt buộc có <code>{MSSV}</code>. Ví dụ hiện tại: <code>{{ tk.mau_vi_du }}</code>.</div></div>
+            <p class="small text-muted mb-0">Dùng để tạo mã VietQR cho từng đăng ký. Lấy đúng thông tin từ Phòng Tài chính – Kế toán và quét thử một mã QR bằng app ngân hàng trước khi mở đăng ký.{% if tk.nguoi_cap_nhat %} Cập nhật lần cuối bởi {{ tk.nguoi_cap_nhat }}.{% endif %}</p>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button><button class="btn btn-primary">Lưu</button></div>
+    </form></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var hop = document.querySelectorAll('.dkt-chon'), het = document.getElementById('chonHet'), tatCa = document.getElementById('tatCa');
+    var nut = document.querySelectorAll('[data-tt]'), so = document.getElementById('soChon');
+    if (!so) return;
+    function soLuong() { return tatCa && tatCa.checked ? {{ tong|default:0 }} : Array.prototype.filter.call(hop, function (x) { return x.checked; }).length; }
+    function dem() {
+        var n = soLuong();
+        so.textContent = n;
+        nut.forEach(function (b) { b.disabled = n === 0; });
+        if (het) het.checked = hop.length > 0 && Array.prototype.every.call(hop, function (x) { return x.checked; });
+    }
+    hop.forEach(function (x) { x.addEventListener('change', dem); });
+    if (het) het.addEventListener('change', function () { hop.forEach(function (x) { x.checked = het.checked; }); dem(); });
+    if (tatCa) tatCa.addEventListener('change', dem);
+    var ten = {DA_DOI_SOAT: 'Đã nộp lệ phí', DA_DANG_KY: 'Chờ nộp lệ phí', CHO_HOAN_TIEN: 'Chờ hoàn lệ phí', DA_HOAN_TIEN: 'Đã hoàn lệ phí', HUY: 'Đã hủy'};
+    nut.forEach(function (b) {
+        b.addEventListener('click', function () {
+            var tt = b.getAttribute('data-tt'), n = so.textContent;
+            document.getElementById('lyDo').value = '';
+            document.getElementById('soTienHoan').value = '';
+            if (tt === 'HUY') {
+                var ly = prompt('Lý do hủy ' + n + ' đăng ký (bắt buộc). Đăng ký đã nộp lệ phí mà hủy ở đây là KHÔNG hoàn tiền – muốn hoàn thì chọn "Chờ hoàn lệ phí".', '');
+                if (!ly || !ly.trim()) return;
+                document.getElementById('lyDo').value = ly.trim();
+            } else if (tt === 'CHO_HOAN_TIEN') {
+                var lh = prompt('Chuyển ' + n + ' đăng ký sang Chờ hoàn lệ phí. Lý do:', 'Sinh viên đề nghị hủy, hoàn lệ phí');
+                if (lh === null) return;
+                document.getElementById('lyDo').value = lh.trim();
+            } else if (tt === 'DA_HOAN_TIEN') {
+                var st = prompt('Đánh dấu ' + n + ' đăng ký Đã hoàn lệ phí.\nSố tiền hoàn mỗi đăng ký (để trống = hoàn đủ số đã nộp):', '');
+                if (st === null) return;
+                document.getElementById('soTienHoan').value = st.trim();
+            } else if (!confirm('Chuyển ' + n + ' đăng ký sang "' + ten[tt] + '"?')) { return; }
+            document.getElementById('ttMoi').value = tt;
+            document.getElementById('bangForm').submit();
+        });
+    });
+    dem();
+})();
+/* Hình thức dự thi: hiện ô đợt / phần bảo lưu khi chọn bảo lưu; mở hộp "Sửa hình thức" cho một đăng ký. */
+(function () {
+    function bat(sel) {
+        var f = sel.form, bl = sel.value === 'BAO_LUU';
+        f.querySelectorAll('[data-bl]').forEach(function (k) {
+            k.hidden = !bl;
+            k.querySelectorAll('input, select').forEach(function (el) { el.disabled = !bl; el.required = bl; });
+        });
+    }
+    document.querySelectorAll('select[data-ht]').forEach(function (s) { s.addEventListener('change', function () { bat(s); }); bat(s); });
+    var f = document.getElementById('hinhThucForm');
+    if (!f) return;
+    var goc = f.getAttribute('action');
+    document.querySelectorAll('[data-sua-ht]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            f.setAttribute('action', goc.replace('/0/', '/' + b.dataset.suaHt + '/'));
+            document.getElementById('hinhThucTen').textContent = b.dataset.ten;
+            var ht = f.querySelector('select[data-ht]');
+            ht.value = b.dataset.ht;
+            var d = f.querySelector('[name="dot_bao_luu"]'), p = f.querySelector('[name="phan_bao_luu"]');
+            if (d) d.value = b.dataset.dbl;
+            if (p) p.value = b.dataset.pbl;
+            bat(ht);
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('hinhThucModal')).show();
+        });
+    });
+})();
+</script>
+{% endblock %}

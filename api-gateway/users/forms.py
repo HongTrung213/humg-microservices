@@ -8,10 +8,10 @@ class UserUpdateForm(forms.ModelForm):
     """Form cập nhật User cơ bản."""
     class Meta:
         model = User
-        fields = ['first_name', 'last_name', 'email']
+        fields = ['last_name', 'first_name', 'email']      # last_name = Họ và đệm, first_name = Tên (như form Người dùng)
         widgets = {
-            'first_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Họ'}),
-            'last_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Tên'}),
+            'last_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Họ và đệm'}),
+            'first_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Tên'}),
             'email': forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'Email'}),
         }
 

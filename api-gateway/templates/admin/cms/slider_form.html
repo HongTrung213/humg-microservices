@@ -3,7 +3,7 @@
 {% block breadcrumb_items %}<li class="breadcrumb-item"><a href="{% url 'slider_list' %}">Slider</a></li><li class="breadcrumb-item active" aria-current="page">{% if instance %}Sửa{% else %}Thêm mới{% endif %}</li>{% endblock %}
 {% load static %}
 
-{% block title %}{% if instance %}Sửa{% else %}Thêm{% endif %} Slider | HUMG CMS{% endblock %}
+{% block title %}{% if instance %}Sửa{% else %}Thêm{% endif %} Slider{% endblock %}
 
 {% block content %}
 <div class="container-fluid">
@@ -29,42 +29,81 @@
                 <div class="card-header bg-primary text-white py-3">
                     <h5 class="mb-0 fw-bold"><i class="fa fa-image me-2"></i>Thông tin Slider</h5>
                 </div>
-                <form method="POST">
+                <form method="POST" enctype="multipart/form-data">
                     {% csrf_token %}
                     <div class="card-body p-4">
-
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Tiêu đề (dành cho quản lý) <span class="text-danger">*</span></label>
-                            <input type="text" name="tieu_de" class="form-control" required
-                                   value="{{ instance.tieu_de|default:'' }}"
-                                   placeholder="VD: Banner khai giảng">
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">URL ảnh banner</label>
-                            <input type="url" name="hinh_anh" class="form-control"
-                                   value="{{ instance.hinh_anh|default:'' }}"
-                                   placeholder="https://example.com/banner.jpg">
-                            <div class="form-text">Kích thước gợi ý: 1920x600px</div>
-                            {% if instance.hinh_anh %}
-                            <div class="mt-2">
-                                <img src="{{ instance.hinh_anh }}" class="img-fluid rounded border" style="max-height:150px;">
+                        <h6 class="fw-bold text-primary mb-3">Ảnh banner</h6>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold" for="anh">Tải ảnh lên</label>
+                                <input type="file" id="anh" name="anh" class="form-control" accept="image/*">
                             </div>
-                            {% endif %}
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold" for="hinh_anh">hoặc URL ảnh</label>
+                                <input type="text" id="hinh_anh" name="hinh_anh" class="form-control"
+                                       value="{{ instance.hinh_anh|default:'' }}" placeholder="https://… hoặc /media/…">
+                            </div>
+                        </div>
+                        <div class="form-text mb-2">Ảnh tràn ngang trang, tỉ lệ <strong>4:1</strong> (nên 1920×480 px). Nửa trái ảnh nên
+                            thoáng, ít chi tiết vì chữ đặt ở bên trái; nhân vật, tòa nhà… đặt ở nửa phải.</div>
+                        {% if instance.hinh_anh %}
+                        <img src="{{ instance.hinh_anh }}" alt="Ảnh hiện tại" class="img-fluid rounded border mb-3" style="aspect-ratio:4/1;object-fit:cover;width:100%">
+                        {% endif %}
+
+                        <h6 class="fw-bold text-primary mt-2 mb-3">Chữ trên ảnh</h6>
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" name="hien_chu" id="chk_chu" {% if instance.hien_chu or not instance %}checked{% endif %}>
+                            <label class="form-check-label" for="chk_chu">Hiện chữ trên ảnh <span class="text-muted">(tắt nếu ảnh đã có sẵn chữ; khi đó bấm vào ảnh sẽ mở Đường dẫn)</span></label>
+                        </div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label fw-bold" for="dong_tren">Dòng nhỏ phía trên</label>
+                                <input type="text" id="dong_tren" name="dong_tren" maxlength="80" class="form-control" value="{{ instance.dong_tren|default:'' }}" placeholder="VD: Tuyển sinh 2027">
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label fw-bold" for="tieu_de">Tiêu đề lớn <span class="text-danger">*</span></label>
+                                <input type="text" id="tieu_de" name="tieu_de" maxlength="100" class="form-control" required value="{{ instance.tieu_de|default:'' }}" placeholder="VD: Lớp ôn luyện chuẩn đầu ra Ngoại ngữ">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-bold" for="dong_duoi">Dòng nổi bật</label>
+                                <input type="text" id="dong_duoi" name="dong_duoi" maxlength="120" class="form-control" value="{{ instance.dong_duoi|default:'' }}" placeholder="VD: Khai giảng 05/01/2027">
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label fw-bold" for="mo_ta">Mô tả ngắn</label>
+                                <input type="text" id="mo_ta" name="mo_ta" maxlength="200" class="form-control" value="{{ instance.mo_ta|default:'' }}" placeholder="VD: Học online buổi tối · 10 buổi · luyện thêm trên LMS">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-bold" for="nhan">Nhãn</label>
+                                <input type="text" id="nhan" name="nhan" maxlength="200" class="form-control" value="{{ instance.nhan|default:'' }}" placeholder="VD: Ngoại ngữ, Tin học, Online">
+                                <div class="form-text">Cách nhau bởi dấu phẩy, mỗi nhãn hiện thành một ô nhỏ.</div>
+                            </div>
                         </div>
 
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Đường dẫn khi click (URL)</label>
-                            <input type="text" name="duong_dan" class="form-control"
-                                   value="{{ instance.duong_dan|default:'' }}"
-                                   placeholder="/danh-sach-lop/">
+                        <h6 class="fw-bold text-primary mt-2 mb-3">Nút bấm</h6>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label fw-bold" for="nut_chinh">Nút chính</label>
+                                <input type="text" id="nut_chinh" name="nut_chinh" maxlength="40" class="form-control" value="{{ instance.nut_chinh|default:'' }}" placeholder="VD: Đăng ký ngay">
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label fw-bold" for="duong_dan">Đường dẫn nút chính</label>
+                                <input type="text" id="duong_dan" name="duong_dan" maxlength="200" class="form-control" value="{{ instance.duong_dan|default:'' }}" placeholder="/danh-sach-lop/">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-bold" for="nut_phu">Nút phụ</label>
+                                <input type="text" id="nut_phu" name="nut_phu" maxlength="40" class="form-control" value="{{ instance.nut_phu|default:'' }}" placeholder="VD: Xem lịch thi">
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label fw-bold" for="duong_dan_phu">Đường dẫn nút phụ</label>
+                                <input type="text" id="duong_dan_phu" name="duong_dan_phu" maxlength="200" class="form-control" value="{{ instance.duong_dan_phu|default:'' }}" placeholder="/lich-thi/">
+                            </div>
                         </div>
+                        <div class="form-text mb-3">Để trống chữ trên nút thì nút đó không hiện.</div>
 
                         <div class="row g-3 mb-3">
                             <div class="col-md-6">
-                                <label class="form-label fw-bold">Thứ tự hiển thị</label>
-                                <input type="number" name="thu_tu" class="form-control"
-                                       value="{{ instance.thu_tu|default:0 }}">
+                                <label class="form-label fw-bold" for="thu_tu">Thứ tự hiển thị</label>
+                                <input type="number" id="thu_tu" name="thu_tu" class="form-control" value="{{ instance.thu_tu|default:0 }}">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-bold">Trạng thái</label>

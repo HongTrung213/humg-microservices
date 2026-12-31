@@ -1,0 +1,2 @@
+{# Giữ bộ lọc / trang của danh sách sinh viên khi gửi form (chỉ tham số đã biết). #}
+{% for k, v in giu.items %}<input type="hidden" name="_{{ k }}" value="{{ v }}">{% endfor %}{% if trang.number > 1 %}<input type="hidden" name="_page" value="{{ trang.number }}">{% endif %}

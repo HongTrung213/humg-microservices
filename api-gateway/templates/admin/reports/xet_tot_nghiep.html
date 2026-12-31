@@ -1,0 +1,40 @@
+{% extends "admin/base.html" %}
+{% block title %}Rà soát điều kiện CĐR xét tốt nghiệp{% endblock %}
+{% block page_title %}<i class="fas fa-user-graduate"></i>Rà soát điều kiện chuẩn đầu ra (giao đồ án / xét tốt nghiệp){% endblock %}
+{% block breadcrumb_items %}<li class="breadcrumb-item active" aria-current="page">Xét điều kiện CĐR</li>{% endblock %}
+{% block page_actions %}
+<a href="{% url 'dot_xet_list' %}" class="btn btn-outline-primary"><i class="fas fa-clipboard-check"></i> Danh sách gửi Phòng ĐT</a>
+<a href="{% url 'export_bao_cao' 'xet-tot-nghiep' %}?{{ qs }}&amp;mon={{ mon }}" class="btn btn-primary"><i class="fa-solid fa-file-excel"></i> Xuất Excel {{ ten_mon }} (đạt / chưa đạt)</a>
+{% endblock %}
+{% block content %}
+{% include "admin/reports/_mon_tabs.html" %}
+<p class="text-muted">Rà soát nhanh (không lưu). Mặc định lấy sinh viên <b>năm cuối trở lên</b>; chọn khóa, lớp hoặc mốc xét để rà soát cả nhóm. Từ <b>K69</b>: phải đạt từng chuẩn (CĐR Ngoại ngữ, CĐR Tin học) <b>trước khi nhận ĐA/KL</b> (CLC: bậc 3), xét lại khi công nhận tốt nghiệp (CLC: bậc 4); <b>K68 trở về trước</b>: trước khi công nhận tốt nghiệp. Kết quả phải còn hiệu lực tại <b>ngày xét</b>. Danh sách cung cấp cho Phòng Đào tạo: lập và chốt ở mục <a href="{% url 'dot_xet_list' %}">Danh sách CĐR gửi Phòng ĐT</a>.</p>
+<div class="hu-mini-stats">
+    <a class="text-decoration-none" href="?{{ qs }}&amp;trang_thai="><div><strong>{{ tong }}</strong><span>Sinh viên rà soát</span></div></a>
+    <a class="text-decoration-none" href="?{{ qs }}&amp;trang_thai=du"><div class="is-green"><strong>{{ du }}</strong><span>Đạt {{ ten_mon }}</span></div></a>
+    <a class="text-decoration-none" href="?{{ qs }}&amp;trang_thai=chua"><div class="is-red"><strong>{{ chua }}</strong><span>Chưa đạt {{ ten_mon }}</span></div></a>
+</div>
+<div class="card">
+    <div class="card-header d-block">{% include "admin/reports/_bo_loc.html" %}</div>
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead><tr><th>Sinh viên</th><th>Lớp / Khóa</th><th>{{ ten_mon }}</th><th>Kết luận</th><th></th></tr></thead>
+            <tbody>
+            {% for r in page %}
+            <tr>
+                <td><strong>{{ r.ho_ten }}</strong><div class="small text-muted">{{ r.ma_sv }} · {{ r.ten_nganh|default:r.ten_khoa|default:"—" }}</div></td>
+                <td>{{ r.lop|default:"—" }}<div class="small text-muted">{{ r.khoa_hoc }}{% if r.moc_ten %} · {{ r.moc_ten }}{% endif %}</div></td>
+                {% include "admin/reports/_cdr_cell_mon.html" %}
+                <td>{% if r.dat_mon %}<span class="badge-status badge-success">Đạt</span>{% else %}<span class="badge-status badge-danger">Chưa đạt</span>{% endif %}</td>
+                <td class="text-end"><a href="{% url 'student_detail' r.id %}" class="btn btn-info btn-sm" aria-label="Chi tiết {{ r.ho_ten }}"><i class="feather-eye"></i></a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5"><div class="empty-state"><i class="feather-users"></i><strong>Không có sinh viên</strong>Chọn khóa / lớp cần rà soát.</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include "admin/reports/_phan_trang.html" %}
+    </div>
+</div>
+{% endblock %}

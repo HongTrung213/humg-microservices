@@ -1,0 +1,6 @@
+{% comment %}V16: số buổi học thực tế của nhóm sau khi trừ ngày nghỉ chung. Biến: g (nhóm có lesson_total, lesson_off, lesson_actual, days_off){% endcomment %}
+{% if g.lesson_total %}
+<div class="dk-days-off small"><span><b>{{ g.lesson_actual }}</b> buổi học thực tế{% if g.lesson_off %} · trừ {{ g.lesson_off }} buổi nghỉ{% endif %}</span>
+    {% for h in g.days_off %}<span class="dk-off-item"><i class="fa-regular fa-calendar-xmark" aria-hidden="true"></i> Nghỉ {{ h.name }}</span>{% endfor %}
+</div>
+{% endif %}

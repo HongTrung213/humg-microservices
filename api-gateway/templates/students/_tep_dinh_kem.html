@@ -1,0 +1,70 @@
+{% comment %}
+Tệp đính kèm + xem nội dung PDF ngay trong trang (bài viết / văn bản).
+Biến: tep_dinh_kem (danh sách), pdf_hien_thi (các PDF được bật “hiện nội dung”), so_tep,
+      tep_goc (tuỳ chọn: tệp kiểu cũ của văn bản {ten, url, la_pdf})
+{% endcomment %}
+{% if tep_goc.la_pdf and not pdf_hien_thi %}
+<section class="pdfv" aria-label="Nội dung tệp {{ tep_goc.ten }}" data-src="{{ tep_goc.url }}?xem=1">
+    <div class="pdfv-bar">
+        <span class="pdfv-title"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> {{ tep_goc.ten }}</span>
+        <div class="pdfv-tools">
+            <span class="pdfv-page" aria-live="polite"><span data-trang>–</span>/<span data-tong>–</span></span>
+            <button type="button" class="pdfv-btn" data-zoom="-1" aria-label="Thu nhỏ" title="Thu nhỏ"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
+            <button type="button" class="pdfv-btn" data-zoom="1" aria-label="Phóng to" title="Phóng to"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
+            <a class="pdfv-btn" href="{{ tep_goc.url }}?xem=1" target="_blank" rel="noopener" aria-label="Mở toàn màn hình" title="Mở toàn màn hình"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></a>
+            <a class="pdfv-btn" href="{{ tep_goc.url }}" aria-label="Tải về" title="Tải về"><i class="fa-solid fa-download"></i></a>
+        </div>
+    </div>
+    <div class="pdfv-body" tabindex="0"><div class="pdfv-status"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải nội dung…</div>
+        <button type="button" class="pdfv-open" hidden><i class="fa-regular fa-file-pdf"></i> Xem nội dung tệp này</button></div>
+</section>
+{% endif %}
+{% for t in pdf_hien_thi %}
+<section class="pdfv" aria-label="Nội dung tệp {{ t.ten_goc }}" data-src="{% url 'students:tep_xem' t.id %}" {% if not forloop.first %}data-thu-gon{% endif %}>
+    <div class="pdfv-bar">
+        <span class="pdfv-title"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> {{ t.ten_goc }}</span>
+        <div class="pdfv-tools">
+            <span class="pdfv-page" aria-live="polite"><span data-trang>–</span>/<span data-tong>–</span></span>
+            <button type="button" class="pdfv-btn" data-zoom="-1" aria-label="Thu nhỏ" title="Thu nhỏ"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
+            <button type="button" class="pdfv-btn" data-zoom="1" aria-label="Phóng to" title="Phóng to"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
+            <a class="pdfv-btn" href="{% url 'students:tep_xem' t.id %}" target="_blank" rel="noopener" aria-label="Mở toàn màn hình (tìm kiếm, in)" title="Mở toàn màn hình"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></a>
+            <a class="pdfv-btn" href="{% url 'students:tep_tai' t.id %}" aria-label="Tải về" title="Tải về"><i class="fa-solid fa-download"></i></a>
+        </div>
+    </div>
+    <div class="pdfv-body" tabindex="0">
+        <div class="pdfv-status"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải nội dung…</div>
+        <button type="button" class="pdfv-open" hidden><i class="fa-regular fa-file-pdf"></i> Xem nội dung tệp này</button>
+    </div>
+</section>
+{% endfor %}
+
+{% if tep_dinh_kem or tep_goc %}
+<section class="post-files" aria-labelledby="tepTitle">
+    <h2 class="post-files-title" id="tepTitle"><i class="fa-solid fa-paperclip" aria-hidden="true"></i> Tệp đính kèm ({{ so_tep }})</h2>
+    <ul class="post-file-list">
+        {% if tep_goc %}
+        <li>
+            <i class="fa-solid {{ tep_goc.ten|bieu_tuong_tep }} post-file-ic" aria-hidden="true"></i>
+            <div class="post-file-main"><span class="post-file-name">{{ tep_goc.ten }}</span><span class="post-file-meta">{{ tep_goc.ten|duoi_tep }}</span></div>
+            <div class="post-file-actions">
+                {% if tep_goc.la_pdf %}<a class="btn btn-sm btn-outline-secondary" href="{{ tep_goc.url }}?xem=1" target="_blank" rel="noopener"><i class="fa-regular fa-eye"></i> Xem</a>{% endif %}
+                <a class="btn btn-sm btn-humg-blue" href="{{ tep_goc.url }}"><i class="fa-solid fa-download"></i> Tải về</a>
+            </div>
+        </li>
+        {% endif %}
+        {% for t in tep_dinh_kem %}
+        <li>
+            <i class="fa-solid {{ t.ten_goc|bieu_tuong_tep }} post-file-ic" aria-hidden="true"></i>
+            <div class="post-file-main">
+                <span class="post-file-name">{{ t.ten_goc }}</span>
+                <span class="post-file-meta">{{ t.ten_goc|duoi_tep }} · {{ t.kich_thuoc|dung_luong }}{% if t.luot_tai %} · {{ t.luot_tai }} lượt tải{% endif %}</span>
+            </div>
+            <div class="post-file-actions">
+                {% if t.la_pdf %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'students:tep_xem' t.id %}" target="_blank" rel="noopener" aria-label="Xem {{ t.ten_goc }}"><i class="fa-regular fa-eye"></i> Xem</a>{% endif %}
+                <a class="btn btn-sm btn-humg-blue" href="{% url 'students:tep_tai' t.id %}" aria-label="Tải {{ t.ten_goc }}"><i class="fa-solid fa-download"></i> Tải về</a>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}

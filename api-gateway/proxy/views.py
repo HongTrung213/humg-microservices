@@ -35,25 +35,24 @@ class ProxyView(View):
         except (InvalidToken, TokenError):
             pass
 
-        # 2. Fallback: Django session
+        # 2. Fallback: Django session – token có vai trò + phạm vi (khoa / lớp) như các trang của Gateway
         if hasattr(request, 'user') and request.user.is_authenticated:
-            token = request.session.get('access_token')
-            if not token:
-                # Không có JWT trong session → tạo mới từ user
-                try:
-                    refresh = RefreshToken.for_user(request.user)
-                    token = str(refresh.access_token)
-                    request.session['access_token'] = token
-                except Exception:
-                    return False
-            request.jwt_token = token
-            return True
+            from gateway.views import get_access_token
+            request.jwt_token = get_access_token(request, force_new=False)
+            return bool(request.jwt_token)
 
         return False
 
     def _check_permission(self, request, service):
         if not request.user.is_authenticated:
             return False, "Authentication required"
+        # Chỉ cán bộ dùng API chuyển tiếp. Sinh viên / khách chỉ dùng các trang của Gateway (đã kiểm tra quyền sở hữu).
+        from gateway.access import CAN_BO, vai_tro
+        if vai_tro(request.user) not in CAN_BO:
+            return False, "Chỉ cán bộ được dùng API"
+        from gateway.security import phai_doi_mat_khau
+        if phai_doi_mat_khau(request.user):
+            return False, "Phải đổi mật khẩu trước khi dùng API"
 
         # Admin có toàn quyền
         if IsAdmin().has_permission(request, self):
